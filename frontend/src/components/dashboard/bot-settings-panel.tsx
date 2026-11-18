@@ -221,7 +221,9 @@ export function BotSettingsPanel({
       }
     } catch (error: unknown) {
       // Critical Telegram fail (webhook / getMe) → HTTP error; never success toast.
+      // Token may already be saved and is_running flipped to false — refresh parent cache.
       showToast(apiErrorDetail(error, copy.saveFailed), "error");
+      onSaved?.();
     } finally {
       setSaving(false);
     }

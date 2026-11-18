@@ -61,11 +61,12 @@ const TELEGRAM_POLL_MAX_MS = 30_000;
 
 function resolveBotUiStatus(bot: Pick<BotResponse, "is_running" | "telegram">): BotUiStatus {
   if (!bot.is_running) return "stopped";
-  if (bot.telegram?.profile_ok === false) return "degraded";
-  const webhookOk = bot.telegram?.webhook_ok !== false;
-  const syncOk = bot.telegram?.sync_status === "ok";
-  if (webhookOk || syncOk) return "active";
-  return "degraded";
+  // Pre-rollout / empty fallback: no telegram block yet.
+  if (bot.telegram == null) return "active";
+  if (!bot.telegram.webhook_ok) return "degraded";
+  if (!bot.telegram.profile_ok) return "degraded";
+  if (bot.telegram.sync_status !== "ok") return "degraded";
+  return "active";
 }
 
 function apiErrorMessage(error: unknown, fallback: string): string {
@@ -269,6 +270,12 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
       mutateBot(next);
       if (wasRunning) {
         showToast(copy.stoppedToast, "success");
+        // stop returns 200 even if deleteWebhook failed — surface telegram error.
+        if (next.telegram?.last_error_code) {
+          const detail =
+            next.telegram.last_error_detail?.trim() || copy.stopFailed;
+          showToast(detail, "warning");
+        }
         return;
       }
       showToast(copy.startedToast, "success");
@@ -282,6 +289,8 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
         apiErrorMessage(error, wasRunning ? copy.stopFailed : copy.startFailed),
         "error",
       );
+      // BE may have persisted is_running/health before raising (e.g. start fail).
+      void reload();
     } finally {
       setBotBusy(false);
     }

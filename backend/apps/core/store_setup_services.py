@@ -7,9 +7,10 @@ from typing import Any
 from django.db import transaction
 
 from .bot_services import ensure_bot, update_bot
+from .crypto import decrypt_text
 from .exceptions import ClientError
 from .models import Store, StoreBot
-from .webhook_services import ensure_webhook_secret
+from .webhook_services import apply_running_bot_telegram_sync, ensure_webhook_secret
 
 
 def serialize_market_setup(store: Store | None) -> dict[str, Any]:
@@ -80,13 +81,21 @@ def complete_store_setup(
             bot.save(update_fields=["webhook_secret", "updated_at"])
 
     # Outside the store transaction so Telegram HTTP is not held under a DB lock.
-    # update_bot syncs critical+profile when the bot is already running.
+    # update_bot syncs critical+profile when token changes while running.
     bot_patch: dict[str, Any] = {
         "display_name": cleaned_name,
     }
     if token:
         bot_patch["token"] = token
     update_bot(store, bot_patch)
+
+    # If bot is running and token was not rotated, refresh webhook/menu with new store name.
+    store = Store.objects.select_related("bot").get(pk=store.id)
+    bot = getattr(store, "bot", None)
+    if bot is not None and bot.is_running and bot.token_encrypted and not token:
+        plain = decrypt_text(bot.token_encrypted)
+        if plain:
+            apply_running_bot_telegram_sync(store, bot, plain)
 
     from .services import invalidate_user_read_cache
 

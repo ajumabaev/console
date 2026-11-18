@@ -281,11 +281,49 @@ def sync_telegram_critical(*, store: Store, bot: StoreBot, token: str) -> str | 
     return username
 
 
+def sync_telegram_profile_only(*, store: Store, bot: StoreBot, token: str) -> bool:
+    """Best-effort setMyName / setMyDescription / setMyCommands (no getMe)."""
+    ok = True
+    name = ((bot.display_name or "").strip() or (store.name or "").strip())[:64]
+    if name:
+        try:
+            telegram_client.set_my_name(token=token, name=name)
+        except telegram_client.TelegramApiError:
+            logger.warning("telegram_set_my_name_failed store_id=%s", store.id)
+            ok = False
+
+    description = (bot.description or "").strip()[:512]
+    try:
+        telegram_client.set_my_description(token=token, description=description)
+    except telegram_client.TelegramApiError:
+        logger.warning("telegram_set_my_description_failed store_id=%s", store.id)
+        ok = False
+
+    try:
+        rows = list(
+            BotCommand.objects.filter(store_id=store.id, is_active=True)
+            .order_by("sort_order", "id")
+            .values_list("command", "description")
+        )
+        commands: list[dict[str, str]] = []
+        for raw_cmd, raw_desc in rows:
+            command = str(raw_cmd or "").strip().lstrip("/")[:32]
+            if not command:
+                continue
+            desc = str(raw_desc or "").strip()[:256] or command
+            commands.append({"command": command, "description": desc})
+        telegram_client.set_my_commands(token=token, commands=commands)
+    except telegram_client.TelegramApiError:
+        logger.warning("telegram_set_my_commands_failed store_id=%s", store.id)
+        ok = False
+
+    return ok
+
+
 def sync_telegram_profile(*, store: Store, bot: StoreBot, token: str) -> tuple[bool, str | None]:
-    """Best-effort setMyName / setMyDescription / setMyCommands (+ optional getMe username)."""
+    """Best-effort getMe username + setMyName / Description / Commands."""
     username: str | None = None
     ok = True
-
     try:
         me = telegram_client.get_me(token=token)
         username = str(me.get("username") or "").strip().lstrip("@")[:64] or None
@@ -293,79 +331,9 @@ def sync_telegram_profile(*, store: Store, bot: StoreBot, token: str) -> tuple[b
         logger.warning("telegram_get_me_failed store_id=%s", store.id)
         ok = False
 
-    name = ((bot.display_name or "").strip() or (store.name or "").strip())[:64]
-    if name:
-        try:
-            telegram_client.set_my_name(token=token, name=name)
-        except telegram_client.TelegramApiError:
-            logger.warning("telegram_set_my_name_failed store_id=%s", store.id)
-            ok = False
-
-    description = (bot.description or "").strip()[:512]
-    try:
-        telegram_client.set_my_description(token=token, description=description)
-    except telegram_client.TelegramApiError:
-        logger.warning("telegram_set_my_description_failed store_id=%s", store.id)
+    if not sync_telegram_profile_only(store=store, bot=bot, token=token):
         ok = False
-
-    try:
-        rows = list(
-            BotCommand.objects.filter(store_id=store.id, is_active=True)
-            .order_by("sort_order", "id")
-            .values_list("command", "description")
-        )
-        commands: list[dict[str, str]] = []
-        for raw_cmd, raw_desc in rows:
-            command = str(raw_cmd or "").strip().lstrip("/")[:32]
-            if not command:
-                continue
-            desc = str(raw_desc or "").strip()[:256] or command
-            commands.append({"command": command, "description": desc})
-        telegram_client.set_my_commands(token=token, commands=commands)
-    except telegram_client.TelegramApiError:
-        logger.warning("telegram_set_my_commands_failed store_id=%s", store.id)
-        ok = False
-
     return ok, username
-
-
-def sync_telegram_profile_only(*, store: Store, bot: StoreBot, token: str) -> tuple[bool, str | None]:
-    """Profile sync without a second getMe when username already known from critical path."""
-    ok = True
-    name = ((bot.display_name or "").strip() or (store.name or "").strip())[:64]
-    if name:
-        try:
-            telegram_client.set_my_name(token=token, name=name)
-        except telegram_client.TelegramApiError:
-            logger.warning("telegram_set_my_name_failed store_id=%s", store.id)
-            ok = False
-
-    description = (bot.description or "").strip()[:512]
-    try:
-        telegram_client.set_my_description(token=token, description=description)
-    except telegram_client.TelegramApiError:
-        logger.warning("telegram_set_my_description_failed store_id=%s", store.id)
-        ok = False
-
-    try:
-        rows = list(
-            BotCommand.objects.filter(store_id=store.id, is_active=True)
-            .order_by("sort_order", "id")
-            .values_list("command", "description")
-        )
-        commands: list[dict[str, str]] = []
-        for raw_cmd, raw_desc in rows:
-            command = str(raw_cmd or "").strip().lstrip("/")[:32]
-            if not command:
-                continue
-            desc = str(raw_desc or "").strip()[:256] or command
-            commands.append({"command": command, "description": desc})
-        telegram_client.set_my_commands(token=token, commands=commands)
-    except telegram_client.TelegramApiError:
-        logger.warning("telegram_set_my_commands_failed store_id=%s", store.id)
-        ok = False
-
-    return ok, None
 
 
 def delete_telegram_webhook_sync(*, token: str) -> None:
@@ -395,7 +363,7 @@ def apply_running_bot_telegram_sync(store: Store, bot: StoreBot, token: str) -> 
         )
         raise
 
-    profile_ok, _ = sync_telegram_profile_only(store=store, bot=bot, token=token)
+    profile_ok = sync_telegram_profile_only(store=store, bot=bot, token=token)
     persist_bot_telegram_health(
         bot,
         webhook_ok=True,

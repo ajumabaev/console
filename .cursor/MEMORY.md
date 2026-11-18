@@ -26,7 +26,8 @@
 - Nested fills in `bg-surface` boxes: `bg-inset` brighter than surface (dark `#26262b`; light toward canvas) — dashboard + landing. Icons on inset chips: `text-ink`. Billing plan card: `bg-surface` + manage `variant="outline"` (как Open bot).
 - Customers UI: `components/dashboard/customers-view.tsx` + copy `content/dashboard/customers.ts`.
 - Analytics UI: `components/dashboard/analytics-view.tsx` + copy `content/dashboard/analytics.ts`.
-- Bot UI: `components/dashboard/bot-view.tsx` + copy `content/dashboard/bot.ts`.
+- Bot UI: `components/dashboard/bot-view.tsx` + copy `content/dashboard/bot.ts`; status Active/Degraded/Stopped from `is_running` + `telegram` (`webhook_ok`/`profile_ok`/`sync_status`); start/stop toasts on `ApiError`.
+- Bot Telegram health: `StoreBot` fields + `serialize_telegram_health`; start sync `getMe`+`setWebhook` before `is_running=True`; profile best-effort; `POST /api/bot/telegram/resync`; migration `0009_storebot_telegram_health`.
 - Settings UI: `components/dashboard/settings-view.tsx` + copy `content/dashboard/settings.ts`.
 - Overview aside sticky: no `overflow-x-hidden` on shell root (breaks sticky). Dashboard scroll lock: `html.dashboard-scroll-lock` via layout boot script + shell `useLayoutEffect` (overflow-x:hidden promotes overflow-y → double scrollbar flash). Topbar not sticky; aside/create sticky `top-4`.
 - Toast (NikoVella-style store): `lib/toast-store.ts` + `components/toast/`; field errors under inputs, global via `showToast`.
@@ -70,7 +71,8 @@
 - Phase2–5 APIs (`catalog/orders/bot/analytics` services + routers): categories/products, orders/customers/overview, bot (Fernet token), analytics aggregates; money Decimal→str; seed `seed_demo`.
 - Phase1 multi-tenant TG: `Store.public_id` + `StoreBot.webhook_secret`; `telegram_client` / `webhook_services` / `public_storefront_services`; `POST /api/webhooks/telegram/{public_id}`, `GET /api/public/store/{slug}`; env `WEBHOOK_BASE_URL`, `STOREFRONT_BASE_DOMAIN`.
 - Public market Phase1: `GET/POST /api/public/store/{slug}/products|orders` in `public_storefront_services` + `api.py`; soft TG initData `telegram_webapp_auth.py`; guest upsert by phone; stock decrement → `out_of_stock`; money str; webapp URL remains `/s/{slug}`.
-- Bot profile sync: `sync_telegram_bot_profile_after_commit` (getMe→username, setMyName/Description/Commands); username only from Telegram; welcome placeholders `{user.first_name}`/`{user.last_name}`; category CI unique `core_category_store_name_ci_uniq` + `CATEGORY_NAME_TAKEN`.
+- Bot Telegram health: sync `getMe`+`setWebhook`(+menu) in-request on start/stop/token-while-running (`webhook_services.sync_telegram_critical` / `apply_running_bot_telegram_sync`); profile best-effort; `StoreBot` health fields + `serialize_bot.telegram`; errors `TELEGRAM_GET_ME_FAILED` / `TELEGRAM_WEBHOOK_FAILED` / `TELEGRAM_PROFILE_PARTIAL`; optional `POST /api/bot/telegram/resync`.
+- Bot profile sync: username only from Telegram getMe; welcome placeholders `{user.first_name}`/`{user.last_name}`; category CI unique `core_category_store_name_ci_uniq` + `CATEGORY_NAME_TAKEN`.
 - Phase6 billing/notifications: `billing_services` + `notification_services`; models `StoreSubscription`/`Invoice`/`Notification`/`UserNotificationPrefs`; plan gate `assert_plan_active` (403 `PLAN_REQUIRED`) except `/overview`, `/billing/*`, `/me`, `/stores`, `/notifications`; money Decimal→str; migration `0004_phase6_billing_notifications`; invoices only for amount>0 (Start/free trial = no invoice row).
 - Платежи и заказы: subscription invoices via `billing_services.select_plan`; order/customer notify helpers in `orders_services.create_order` / `create_customer`.
 - Формат API-ошибок: `{"detail": "...", "code": "ERROR_CODE"}`. Даты в ISO-8601. Деньги строкой `Decimal` или целым в минимальных единицах, не `float`.

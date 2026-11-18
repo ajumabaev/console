@@ -289,7 +289,7 @@ def start_bot(store: Store) -> dict[str, Any]:
             )
         raise
 
-    profile_ok, _ = sync_telegram_profile_only(store=store, bot=bot, token=plain)
+    profile_ok = sync_telegram_profile_only(store=store, bot=bot, token=plain)
     with transaction.atomic():
         bot = StoreBot.objects.select_for_update().get(pk=bot_pk)
         persist_bot_telegram_health(

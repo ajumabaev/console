@@ -58,6 +58,12 @@ def bot_stop(request):
     return bot_services.stop_bot(store)
 
 
+@router.post("/bot/telegram/resync")
+def bot_telegram_resync(request):
+    _user, store, _membership = require_store_user(request)
+    return bot_services.resync_telegram(store)
+
+
 @router.get("/bot/commands")
 def bot_commands_list(request):
     user, store, _membership = require_store_user(request)
