@@ -1,0 +1,245 @@
+import type { Locale } from "@/types/landing";
+
+export type AuthCopy = {
+  loginTitle: string;
+  loginSubtitle: string;
+  registerTitle: string;
+  registerSubtitle: string;
+  firstName: string;
+  lastName: string;
+  lastNameOptional: string;
+  phone: string;
+  password: string;
+  confirmPassword: string;
+  newPassword: string;
+  forgotPassword: string;
+  submit: string;
+  registerSubmit: string;
+  sendCode: string;
+  verifyCode: string;
+  savePassword: string;
+  noAccount: string;
+  register: string;
+  hasAccount: string;
+  signIn: string;
+  rememberedPassword: string;
+  toSignIn: string;
+  showPassword: string;
+  hidePassword: string;
+  acceptBefore: string;
+  acceptTerms: string;
+  acceptAnd: string;
+  acceptPrivacy: string;
+  acceptAfter: string;
+  recovery: {
+    title: string;
+    phoneSubtitle: string;
+    codeSubtitle: string;
+    codeLabel: string;
+    passwordSubtitle: string;
+  };
+  registerCodeTitle: string;
+  registerCodeSubtitle: string;
+  resendCode: string;
+  successLogin: string;
+  successRegister: string;
+  toastSessionExpired: string;
+  toastAuthRequired: string;
+  errors: {
+    firstNameRequired: string;
+    phoneRequired: string;
+    phoneInvalid: string;
+    passwordRequired: string;
+    passwordShort: string;
+    confirmRequired: string;
+    passwordMismatch: string;
+    codeRequired: string;
+    codeInvalid: string;
+    invalidCredentials: string;
+    phoneTaken: string;
+    generic: string;
+  };
+};
+
+export const authCopy: Record<Locale, AuthCopy> = {
+  en: {
+    loginTitle: "Sign in",
+    loginSubtitle: "Sign in to the admin panel",
+    registerTitle: "Registration",
+    registerSubtitle: "Create an account and get started",
+    firstName: "First name",
+    lastName: "Last name",
+    lastNameOptional: "(optional)",
+    phone: "Phone number",
+    password: "Password",
+    confirmPassword: "Confirm password",
+    newPassword: "New password",
+    forgotPassword: "Forgot password?",
+    submit: "Continue",
+    registerSubmit: "Register",
+    sendCode: "Send code",
+    verifyCode: "Confirm",
+    savePassword: "Save password",
+    noAccount: "Don't have an account?",
+    register: "Register",
+    hasAccount: "Already have an account?",
+    signIn: "Sign in",
+    rememberedPassword: "Remembered your password?",
+    toSignIn: "Sign in",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
+    acceptBefore: "By continuing, you accept the",
+    acceptTerms: "Terms of use",
+    acceptAnd: "and the",
+    acceptPrivacy: "Privacy policy",
+    acceptAfter: ".",
+    successLogin: "Welcome back!",
+    successRegister: "Account created. Welcome!",
+    toastSessionExpired: "Session expired — sign in again",
+    toastAuthRequired: "Please sign in to continue",
+    registerCodeTitle: "Confirm your phone",
+    registerCodeSubtitle: "Enter the 6-digit code sent to your number",
+    resendCode: "Resend code",
+    recovery: {
+      title: "Password recovery",
+      phoneSubtitle: "Enter the phone number linked to your account",
+      codeSubtitle: "Enter the 6-digit code we sent you",
+      codeLabel: "Confirmation code",
+      passwordSubtitle: "Create a new password",
+    },
+    errors: {
+      firstNameRequired: "Enter your first name",
+      phoneRequired: "Enter your phone number",
+      phoneInvalid: "Enter a complete number: 9 digits after +998",
+      passwordRequired: "Enter your password",
+      passwordShort: "Password must be at least 6 characters",
+      confirmRequired: "Confirm your password",
+      passwordMismatch: "Passwords do not match",
+      codeRequired: "Enter the confirmation code",
+      codeInvalid: "Enter the 6-digit code",
+      invalidCredentials: "Wrong phone or password",
+      phoneTaken: "This phone is already registered",
+      generic: "Something went wrong. Please try again.",
+    },
+  },
+  ru: {
+    loginTitle: "Вход",
+    loginSubtitle: "Войдите в админ-панель",
+    registerTitle: "Регистрация",
+    registerSubtitle: "Создайте аккаунт и начните работу",
+    firstName: "Имя",
+    lastName: "Фамилия",
+    lastNameOptional: "(необязательно)",
+    phone: "Номер телефона",
+    password: "Пароль",
+    confirmPassword: "Подтвердите пароль",
+    newPassword: "Новый пароль",
+    forgotPassword: "Забыли пароль?",
+    submit: "Продолжить",
+    registerSubmit: "Зарегистрироваться",
+    sendCode: "Отправить код",
+    verifyCode: "Подтвердить",
+    savePassword: "Сохранить пароль",
+    noAccount: "Нет аккаунта?",
+    register: "Регистрироваться",
+    hasAccount: "Уже есть аккаунт?",
+    signIn: "Войти",
+    rememberedPassword: "Вспомнили пароль?",
+    toSignIn: "К входу",
+    showPassword: "Показать пароль",
+    hidePassword: "Скрыть пароль",
+    acceptBefore: "Продолжая, вы принимаете",
+    acceptTerms: "Условия использования",
+    acceptAnd: "и",
+    acceptPrivacy: "Политику конфиденциальности",
+    acceptAfter: ".",
+    successLogin: "С возвращением!",
+    successRegister: "Аккаунт создан. Добро пожаловать!",
+    toastSessionExpired: "Сессия истекла — войдите снова",
+    toastAuthRequired: "Войдите, чтобы продолжить",
+    registerCodeTitle: "Подтвердите телефон",
+    registerCodeSubtitle: "Введите 6-значный код, отправленный на ваш номер",
+    resendCode: "Отправить код ещё раз",
+    recovery: {
+      title: "Восстановление пароля",
+      phoneSubtitle: "Укажите номер телефона, привязанный к аккаунту",
+      codeSubtitle: "Введите 6-значный код из сообщения",
+      codeLabel: "Код подтверждения",
+      passwordSubtitle: "Придумайте новый пароль",
+    },
+    errors: {
+      firstNameRequired: "Введите имя",
+      phoneRequired: "Введите номер телефона",
+      phoneInvalid: "Введите полный номер: 9 цифр после +998",
+      passwordRequired: "Введите пароль",
+      passwordShort: "Пароль должен быть не короче 6 символов",
+      confirmRequired: "Подтвердите пароль",
+      passwordMismatch: "Пароли не совпадают",
+      codeRequired: "Введите код подтверждения",
+      codeInvalid: "Введите 6-значный код",
+      invalidCredentials: "Неверный телефон или пароль",
+      phoneTaken: "Этот номер уже зарегистрирован",
+      generic: "Что-то пошло не так. Попробуйте ещё раз.",
+    },
+  },
+  uz: {
+    loginTitle: "Kirish",
+    loginSubtitle: "Admin paneliga kiring",
+    registerTitle: "Ro'yxatdan o'tish",
+    registerSubtitle: "Hisob yarating va ishni boshlang",
+    firstName: "Ism",
+    lastName: "Familiya",
+    lastNameOptional: "(ixtiyoriy)",
+    phone: "Telefon raqami",
+    password: "Parol",
+    confirmPassword: "Parolni tasdiqlang",
+    newPassword: "Yangi parol",
+    forgotPassword: "Parolni unutdingizmi?",
+    submit: "Davom etish",
+    registerSubmit: "Ro'yxatdan o'tish",
+    sendCode: "Kod yuborish",
+    verifyCode: "Tasdiqlash",
+    savePassword: "Parolni saqlash",
+    noAccount: "Hisobingiz yo'qmi?",
+    register: "Ro'yxatdan o'tish",
+    hasAccount: "Hisobingiz bormi?",
+    signIn: "Kirish",
+    rememberedPassword: "Parolni esladingizmi?",
+    toSignIn: "Kirishga",
+    showPassword: "Parolni ko'rsatish",
+    hidePassword: "Parolni yashirish",
+    acceptBefore: "Davom etib, siz",
+    acceptTerms: "Foydalanish shartlari",
+    acceptAnd: "va",
+    acceptPrivacy: "Maxfiylik siyosati",
+    acceptAfter: "ni qabul qilasiz.",
+    successLogin: "Xush kelibsiz!",
+    successRegister: "Hisob yaratildi. Xush kelibsiz!",
+    toastSessionExpired: "Sessiya tugadi — qayta kiring",
+    toastAuthRequired: "Davom etish uchun kiring",
+    registerCodeTitle: "Telefonni tasdiqlang",
+    registerCodeSubtitle: "Raqamingizga yuborilgan 6 xonali kodni kiriting",
+    resendCode: "Kodni qayta yuborish",
+    recovery: {
+      title: "Parolni tiklash",
+      phoneSubtitle: "Hisobingizga bog'langan telefon raqamini kiriting",
+      codeSubtitle: "Yuborilgan 6 xonali kodni kiriting",
+      codeLabel: "Tasdiqlash kodi",
+      passwordSubtitle: "Yangi parol o'ylab toping",
+    },
+    errors: {
+      firstNameRequired: "Ismingizni kiriting",
+      phoneRequired: "Telefon raqamingizni kiriting",
+      phoneInvalid: "To'liq raqam kiriting: +998 dan keyin 9 ta raqam",
+      passwordRequired: "Parolni kiriting",
+      passwordShort: "Parol kamida 6 belgidan iborat bo'lishi kerak",
+      confirmRequired: "Parolni tasdiqlang",
+      passwordMismatch: "Parollar mos kelmaydi",
+      codeRequired: "Tasdiqlash kodini kiriting",
+      codeInvalid: "6 xonali kodni kiriting",
+      invalidCredentials: "Telefon yoki parol noto'g'ri",
+      phoneTaken: "Bu raqam allaqachon ro'yxatdan o'tgan",
+      generic: "Xatolik yuz berdi. Qayta urinib ko'ring.",
+    },
+  },
+};

@@ -1,0 +1,412 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+
+import { ColorSwatches } from "@/market/components/product/color-swatches";
+import { ProductAccordion } from "@/market/components/product/product-accordion";
+import { ProductGalleryCarousel } from "@/market/components/product/product-gallery-carousel";
+import { ProductSuggestions } from "@/market/components/product/product-suggestions";
+import { SizeChips } from "@/market/components/product/size-chips";
+import { SizeSelect } from "@/market/components/product/size-select";
+import { RichText } from "@/market/components/ui/rich-text";
+import { useLocalizedRouter } from "@/market/components/ui/localized-link";
+import { trackAddToCart, trackProductView } from "@/market/lib/analytics";
+import { useCart } from "@/market/components/cart/cart-provider";
+import { useToast } from "@/market/components/toast/toast-provider";
+import type { ProductCard as ProductCardData, ProductDetail } from "@/market/lib/catalog";
+import { findCartItem } from "@/market/lib/cart";
+import { cn } from "@/market/lib/cn";
+import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
+import { dictionaries } from "@/market/lib/i18n";
+import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
+import {
+  findVariant,
+  optionAxes,
+  optionValueLabel,
+  optionValues,
+  productCareHtml,
+  productGallery,
+  productIngredientsHtml,
+  type OptionSelection,
+} from "@/market/lib/product";
+import { useClientLocale } from "@/market/lib/use-client-locale";
+import { useDisplayCurrency } from "@/market/lib/use-display-currency";
+
+export function ProductDetailView({
+  product,
+  currency: _currencyProp,
+  recommended,
+}: {
+  product: ProductDetail;
+  currency?: string;
+  recommended: ProductCardData[];
+}) {
+  const { locale } = useClientLocale();
+  const t = dictionaries[locale];
+  const { currency, formatUsd } = useDisplayCurrency();
+  const { addItem, cart, setQuantity, loading: cartLoading, ready: cartReady } = useCart();
+  const { toast } = useToast();
+  const router = useLocalizedRouter();
+  const variants = product.variants || [];
+  const shots = productGallery(product);
+  const axes = useMemo(
+    () => optionAxes(variants, product.option_defs, locale),
+    [variants, product.option_defs, locale],
+  );
+
+  const [selectedOpts, setSelectedOpts] = useState<OptionSelection>(() => {
+    const initial: OptionSelection = {};
+    for (const axis of optionAxes(variants, product.option_defs, locale)) {
+      const values = optionValues(variants, axis.slug, {});
+      if (values[0]) initial[axis.slug] = values[0];
+    }
+    return initial;
+  });
+  const [expanded, setExpanded] = useState(false);
+  const [openAccordion, setOpenAccordion] = useState<"information" | "materials" | null>(null);
+  const [needsMore, setNeedsMore] = useState(false);
+  const [hint, setHint] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [invalidSlug, setInvalidSlug] = useState<string | null>(null);
+  const descriptionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    trackProductView(product.slug, typeof window !== "undefined" ? window.location.pathname : "");
+  }, [product.slug]);
+
+  const description = (product.description || product.subtitle || "").trim();
+  const careHtml = productCareHtml(product);
+  const ingredientsHtml = productIngredientsHtml(product);
+  const requiredSlugs = axes.filter((axis) => optionValues(variants, axis.slug, selectedOpts).length > 0);
+  const selectionComplete = requiredSlugs.every((axis) => Boolean(selectedOpts[axis.slug]));
+  const selected = selectionComplete ? findVariant(variants, selectedOpts) : undefined;
+  const cartLine = useMemo(
+    () => (selected ? findCartItem(cart, product.slug, selected.sku, selected.id) : undefined),
+    [cart, product.slug, selected],
+  );
+  const price = selected?.price_usd || product.price_from_usd;
+  const unavailable = Boolean(selected && selected.available <= 0);
+  /** Wait for cart cache + first fetch so we never flash "Add" when the line is already in bag. */
+  const cartPending = !cartReady || (cartLoading && !cartLine);
+  const hasColorAxis = axes.some((axis) => axis.value_type === "color" || axis.slug === "color");
+  // Dropdown for every non-color axis when the product has 2+ axes
+  // (size+color, size+volume, etc.) — chips only for a single non-color axis.
+  const multiAxisUi = hasColorAxis || axes.length > 1;
+
+  const colorLabels = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const def of product.option_defs || []) {
+      if (def.value_type !== "color" && def.slug !== "color") continue;
+      for (const item of def.choices || []) {
+        if (typeof item === "string") {
+          map[item] = item;
+          continue;
+        }
+        const value = String(item.value ?? "");
+        if (!value) continue;
+        const labels = item.labels || {};
+        const label =
+          labels[locale] || labels.en || String(item.label ?? value);
+        map[value] = label;
+        map[value.toLowerCase()] = label;
+      }
+    }
+    return map;
+  }, [product.option_defs, locale]);
+
+  useLayoutEffect(() => {
+    const el = descriptionRef.current;
+    if (!el || expanded) return;
+    setNeedsMore(el.scrollHeight > el.clientHeight + 1);
+  }, [description, expanded]);
+
+  const onOptionChange = (slug: string, next: string) => {
+    setSelectedOpts((current) => {
+      const updated: OptionSelection = { ...current, [slug]: next };
+      for (const axis of axes) {
+        if (axis.slug === slug) continue;
+        const values = optionValues(variants, axis.slug, updated);
+        if (!values.length) {
+          delete updated[axis.slug];
+          continue;
+        }
+        if (!values.includes(updated[axis.slug] || "")) {
+          updated[axis.slug] = values[0];
+        }
+      }
+      return updated;
+    });
+    setHint("");
+    setInvalidSlug(null);
+  };
+
+  const onAdd = useCallback(async () => {
+    const missing = requiredSlugs.find((axis) => !selectedOpts[axis.slug]);
+    if (missing) {
+      setInvalidSlug(missing.slug);
+      setHint(t.selectSizeFirst);
+      return;
+    }
+    const variant = findVariant(variants, selectedOpts);
+    if (!variant || variant.available <= 0) {
+      setHint(t.outOfStock);
+      return;
+    }
+    setAdding(true);
+    setHint("");
+    try {
+      await withMinDelay(AUTH_BUSY_MIN_MS, async () => {
+        await addItem(variant.id, 1, currency, {
+          productSlug: product.slug,
+          sku: variant.sku,
+          name: product.name,
+          unitPriceUsd: String(variant.price_usd ?? product.price_from_usd ?? "0"),
+        });
+      });
+      trackAddToCart(product.slug);
+      toast("addedToBag");
+    } catch {
+      setHint(t.cartAddError);
+    } finally {
+      setAdding(false);
+    }
+  }, [addItem, currency, product.name, product.slug, requiredSlugs, selectedOpts, t.cartAddError, t.outOfStock, t.selectSizeFirst, toast, variants]);
+
+  const onQuantityChange = useCallback(
+    async (quantity: number) => {
+      if (!cartLine) return;
+      setHint("");
+      try {
+        await setQuantity(cartLine.id, quantity);
+      } catch {
+        setHint(t.cartAddError);
+      }
+    },
+    [cartLine, setQuantity, t.cartAddError],
+  );
+
+  const goCart = useCallback(() => {
+    router.push("/cart");
+  }, [router]);
+
+  const ctaQuantity = useMemo(
+    () =>
+      cartLine
+        ? {
+            value: cartLine.quantity,
+            max: selected?.available,
+            disabled: unavailable,
+            onChange: (next: number) => {
+              void onQuantityChange(next);
+            },
+          }
+        : undefined,
+    [cartLine, onQuantityChange, selected?.available, unavailable],
+  );
+
+  const onCtaClick = useCallback(() => {
+    if (cartLine) {
+      goCart();
+      return;
+    }
+    void onAdd();
+  }, [cartLine, goCart, onAdd]);
+
+  useBottomCta({
+    label: unavailable ? t.outOfStock : cartLine ? t.viewBag : t.placeInCart,
+    disabled: unavailable || cartPending,
+    loading: adding || cartPending,
+    onClick: onCtaClick,
+    quantity: ctaQuantity,
+  });
+
+  return (
+    <main
+      className="flex min-h-dvh flex-col bg-stone"
+      style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--tg-safe-top, 0px))" }}
+    >
+      <section className="rounded-b-card bg-cream">
+        <div>
+          <ProductGalleryCarousel
+            shots={shots}
+            productSlug={product.slug}
+            onOpen={(index) =>
+              router.push(`/product/${product.slug}/media?i=${index}`, { scroll: false })
+            }
+          />
+        </div>
+
+        <div>
+          <div className="flex flex-col px-6 py-12">
+            <div className="mx-auto w-full max-w-[34rem]">
+              {price ? (
+                <p className="text-balance font-display text-[1.5rem] font-extrabold leading-tight tracking-tight text-ink">
+                  {formatUsd(price)}
+                </p>
+              ) : null}
+              <h1
+                className={cn(
+                  "font-sans text-[13px] font-normal tracking-wide text-muted",
+                  price ? "mt-3" : null,
+                )}
+              >
+                {product.name}
+              </h1>
+
+              {axes.map((axis) => {
+                const allValues = optionValues(variants, axis.slug, {});
+                const values = optionValues(variants, axis.slug, selectedOpts);
+                const isColor = axis.value_type === "color" || axis.slug === "color";
+                if (allValues.length === 0) return null;
+                const displayValues = values.length ? values : allValues;
+                const label = axis.label || axis.slug;
+                const value = selectedOpts[axis.slug] || "";
+                const invalid = invalidSlug === axis.slug;
+                const chipLabels = displayValues.map((item) =>
+                  optionValueLabel(product.option_defs, axis.slug, item, locale),
+                );
+                const selectedLabel = optionValueLabel(
+                  product.option_defs,
+                  axis.slug,
+                  value || displayValues[0] || "",
+                  locale,
+                );
+                // Single choice on this product: show the label only, no picker.
+                if (allValues.length === 1) {
+                  return (
+                    <div key={axis.slug} className="mt-10">
+                      <div className="flex items-center gap-3 rounded-control border border-ink/10 bg-surface px-3.5 py-3.5">
+                        <p className="min-w-0 flex-1 font-sans text-[13px] font-semibold tracking-wide text-ink">
+                          {label}
+                        </p>
+                        <p className="shrink-0 font-sans text-[13px] font-normal tracking-wide text-muted">
+                          {selectedLabel}
+                        </p>
+                      </div>
+                    </div>
+                  );
+                }
+                const useDropdown = !isColor && multiAxisUi;
+                return (
+                  <div key={axis.slug} className="mt-10">
+                    {isColor ? (
+                      <ColorSwatches
+                        colors={displayValues}
+                        value={value}
+                        label={label}
+                        labels={colorLabels}
+                        onChange={(next) => onOptionChange(axis.slug, next)}
+                      />
+                    ) : useDropdown ? (
+                      <SizeSelect
+                        sizes={chipLabels}
+                        value={selectedLabel}
+                        label={label}
+                        sheetTitle={label}
+                        invalid={invalid}
+                        onChange={(next) => {
+                          const index = chipLabels.indexOf(next);
+                          onOptionChange(
+                            axis.slug,
+                            index >= 0 ? displayValues[index] : next,
+                          );
+                        }}
+                      />
+                    ) : (
+                      <SizeChips
+                        sizes={chipLabels}
+                        value={selectedLabel}
+                        label={label}
+                        invalid={invalid}
+                        onChange={(next) => {
+                          const index = chipLabels.indexOf(next);
+                          onOptionChange(axis.slug, index >= 0 ? displayValues[index] : next);
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+
+              {hint ? (
+                <p className="mt-6 font-sans text-[12px] font-normal tracking-wide text-muted">{hint}</p>
+              ) : null}
+
+              <p className="mt-10 font-sans text-[12px] font-normal leading-relaxed tracking-wide text-muted">
+                {t.complimentaryDelivery}
+              </p>
+
+              {description ? (
+                <div className="mt-10">
+                  <div className="relative">
+                    <div
+                      ref={descriptionRef}
+                      className={cn(!expanded && "line-clamp-3")}
+                    >
+                      <RichText
+                        html={description}
+                        className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted"
+                      />
+                    </div>
+                    {!expanded && needsMore ? (
+                      <span
+                        aria-hidden
+                        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-cream to-transparent"
+                      />
+                    ) : null}
+                  </div>
+                  {needsMore || expanded ? (
+                    <button
+                      type="button"
+                      className="link-line mt-3 pb-0.5 font-sans text-[11px] font-normal uppercase tracking-[0.18em] text-ink"
+                      onClick={() => setExpanded((current) => !current)}
+                    >
+                      {expanded ? t.readLess : t.readMore}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {careHtml || ingredientsHtml ? (
+                <div className="mt-14 flex flex-col gap-2">
+                  {careHtml ? (
+                    <ProductAccordion
+                      title={t.productInformation}
+                      open={openAccordion === "information"}
+                      onToggle={() =>
+                        setOpenAccordion((current) => (current === "information" ? null : "information"))
+                      }
+                    >
+                      <RichText
+                        html={careHtml}
+                        className="font-sans text-[13px] leading-relaxed text-muted"
+                      />
+                    </ProductAccordion>
+                  ) : null}
+                  {ingredientsHtml ? (
+                    <ProductAccordion
+                      title={t.materials}
+                      open={openAccordion === "materials"}
+                      onToggle={() =>
+                        setOpenAccordion((current) => (current === "materials" ? null : "materials"))
+                      }
+                    >
+                      <RichText
+                        html={ingredientsHtml}
+                        className="font-sans text-[13px] leading-relaxed text-muted"
+                      />
+                    </ProductAccordion>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
+
+      <ProductSuggestions currentSlug={product.slug} recommended={recommended} currency={currency} />
+    </main>
+  );
+}

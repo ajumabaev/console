@@ -1,0 +1,467 @@
+"use client";
+
+import { ApiError, apiFetch } from "@/lib/api-client";
+import type {
+  AnalyticsCustomersResponse,
+  AnalyticsOverviewResponse,
+  AnalyticsProductsResponse,
+  AnalyticsSalesResponse,
+  BillingSummaryResponse,
+  BotBroadcastsListResponse,
+  BotEventsListResponse,
+  BotCommandsListResponse,
+  BotPatchRequest,
+  BotResponse,
+  BotRunResponse,
+  BotTokenRevealResponse,
+  CategoriesListResponse,
+  CategoryCreateRequest,
+  CategoryDeleteResponse,
+  CategoryDetail,
+  CategoryPatchRequest,
+  CurrentStorePatchRequest,
+  CustomersListResponse,
+  MePatchRequest,
+  MePlan,
+  MeSettingsResponse,
+  MeShellResponse,
+  MeStore,
+  NavBadges,
+  NavSeenRequest,
+  NavSeenResponse,
+  NotificationListItem,
+  NotificationPrefs,
+  NotificationPrefsPatchRequest,
+  NotificationsListResponse,
+  OrderDetail,
+  OrderStatusPatchRequest,
+  OrdersListResponse,
+  OverviewPeriod,
+  OverviewResponse,
+  ProductCreateRequest,
+  ProductDeleteResponse,
+  ProductDetail,
+  ProductsListResponse,
+  PublicConfigResponse,
+  MarketSetup,
+  SelectPlanRequest,
+  StoreSelectRequest,
+  StoreSelectResponse,
+  StoreSetupRequest,
+  StoresListResponse,
+} from "@/types/api";
+
+export function fetchMeShell(): Promise<MeShellResponse> {
+  return apiFetch<MeShellResponse>("/api/me?view=shell");
+}
+
+export function fetchMeSettings(): Promise<MeSettingsResponse> {
+  return apiFetch<MeSettingsResponse>("/api/me?view=settings");
+}
+
+export function patchMe(body: MePatchRequest): Promise<MeSettingsResponse> {
+  return apiFetch<MeSettingsResponse>("/api/me", { method: "PATCH", body });
+}
+
+export function changePassword(body: {
+  current_password: string;
+  new_password: string;
+}): Promise<{ ok: boolean }> {
+  return apiFetch<{ ok: boolean }>("/api/me/password", {
+    method: "POST",
+    body,
+  });
+}
+
+export function patchNotificationPrefs(
+  body: NotificationPrefsPatchRequest,
+): Promise<NotificationPrefs> {
+  return apiFetch<NotificationPrefs>("/api/me/notification-prefs", {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function patchCurrentStore(
+  body: CurrentStorePatchRequest,
+): Promise<MeStore> {
+  return apiFetch<MeStore>("/api/stores/current", {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function completeStoreSetup(
+  body: StoreSetupRequest,
+): Promise<MarketSetup> {
+  return apiFetch<MarketSetup>("/api/stores/setup", {
+    method: "POST",
+    body,
+  });
+}
+
+function isNavBadges(value: unknown): value is NavBadges {
+  if (!value || typeof value !== "object") return false;
+  const record = value as Record<string, unknown>;
+  return typeof record.orders === "number" && typeof record.customers === "number";
+}
+
+/** POST /api/me/nav-seen — backend may return badges directly or `{ok, nav_badges}`. */
+export async function postNavSeen(
+  body: NavSeenRequest,
+): Promise<NavSeenResponse> {
+  const data = await apiFetch<NavBadges | NavSeenResponse>("/api/me/nav-seen", {
+    method: "POST",
+    body,
+  });
+  if ("nav_badges" in data && isNavBadges(data.nav_badges)) {
+    return { ok: "ok" in data ? Boolean(data.ok) : true, nav_badges: data.nav_badges };
+  }
+  if (isNavBadges(data)) {
+    return { ok: true, nav_badges: data };
+  }
+  return { ok: true, nav_badges: { orders: 0, customers: 0 } };
+}
+
+export function fetchNotifications(
+  query?: Record<string, string | number | undefined>,
+): Promise<NotificationsListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 20, ...query });
+  return fetchOrEmptyList(
+    () => apiFetch<NotificationsListResponse>(`/api/notifications${qs}`),
+    { ...emptyList(20), unread_count: 0 },
+  );
+}
+
+export function markNotificationRead(
+  id: number,
+): Promise<NotificationListItem> {
+  return apiFetch<NotificationListItem>(`/api/notifications/${id}/read`, {
+    method: "POST",
+    body: {},
+  });
+}
+
+export function markAllNotificationsRead(): Promise<{ ok: true; updated?: number }> {
+  return apiFetch<{ ok: true; updated?: number }>("/api/notifications/read-all", {
+    method: "POST",
+    body: {},
+  });
+}
+
+export function fetchBillingSummary(): Promise<BillingSummaryResponse> {
+  return apiFetch<BillingSummaryResponse>("/api/billing/summary");
+}
+
+export function selectBillingPlan(body: SelectPlanRequest): Promise<MePlan> {
+  return apiFetch<MePlan>("/api/billing/select-plan", {
+    method: "POST",
+    body,
+  });
+}
+
+export function fetchStoresList(): Promise<StoresListResponse> {
+  return apiFetch<StoresListResponse>("/api/stores");
+}
+
+export function selectStore(
+  body: StoreSelectRequest,
+): Promise<StoreSelectResponse> {
+  return apiFetch<StoreSelectResponse>("/api/stores/select", {
+    method: "POST",
+    body,
+  });
+}
+
+export function fetchPublicConfig(): Promise<PublicConfigResponse> {
+  return apiFetch<PublicConfigResponse>("/api/public/config");
+}
+
+function isNotFound(err: unknown): boolean {
+  return (
+    err instanceof ApiError &&
+    (err.status === 404 ||
+      err.code === "NOT_FOUND" ||
+      err.code === "HTTP_404")
+  );
+}
+
+/** Soft-fail 404 → empty list so dashboard paints empty state, not error. */
+export async function fetchOrEmptyList<T>(
+  fetcher: () => Promise<T>,
+  empty: T,
+): Promise<T> {
+  try {
+    return await fetcher();
+  } catch (err) {
+    if (isNotFound(err)) return empty;
+    throw err;
+  }
+}
+
+function emptyList(pageSize = 20): {
+  items: never[];
+  total: number;
+  page: number;
+  page_size: number;
+} {
+  return { items: [], total: 0, page: 1, page_size: pageSize };
+}
+
+export function fetchProductsList(
+  query?: Record<string, string | number | undefined>,
+): Promise<ProductsListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return fetchOrEmptyList(
+    () => apiFetch<ProductsListResponse>(`/api/products${qs}`),
+    {
+      ...emptyList(100),
+      tabs: { all: 0, in_stock: 0, out_of_stock: 0, archived: 0 },
+    },
+  );
+}
+
+export function createProduct(
+  body: ProductCreateRequest,
+): Promise<ProductDetail> {
+  return apiFetch<ProductDetail>("/api/products", { method: "POST", body });
+}
+
+export function deleteProduct(id: number): Promise<ProductDeleteResponse> {
+  return apiFetch<ProductDeleteResponse>(`/api/products/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchCategoriesList(
+  query?: Record<string, string | number | undefined>,
+): Promise<CategoriesListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return fetchOrEmptyList(
+    () => apiFetch<CategoriesListResponse>(`/api/categories${qs}`),
+    emptyList(100),
+  );
+}
+
+export function createCategory(
+  body: CategoryCreateRequest,
+): Promise<CategoryDetail> {
+  return apiFetch<CategoryDetail>("/api/categories", { method: "POST", body });
+}
+
+export function fetchCategory(id: number): Promise<CategoryDetail> {
+  return apiFetch<CategoryDetail>(`/api/categories/${id}`);
+}
+
+export function patchCategory(
+  id: number,
+  body: CategoryPatchRequest,
+): Promise<CategoryDetail> {
+  return apiFetch<CategoryDetail>(`/api/categories/${id}`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function deleteCategory(id: number): Promise<CategoryDeleteResponse> {
+  return apiFetch<CategoryDeleteResponse>(`/api/categories/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchOrdersList(
+  query?: Record<string, string | number | undefined>,
+): Promise<OrdersListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return fetchOrEmptyList(
+    () => apiFetch<OrdersListResponse>(`/api/orders${qs}`),
+    emptyList(100),
+  );
+}
+
+export function patchOrderStatus(
+  id: number,
+  body: OrderStatusPatchRequest,
+): Promise<OrderDetail> {
+  return apiFetch<OrderDetail>(`/api/orders/${id}`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function fetchCustomersList(
+  query?: Record<string, string | number | undefined>,
+): Promise<CustomersListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return fetchOrEmptyList(
+    () => apiFetch<CustomersListResponse>(`/api/customers${qs}`),
+    emptyList(100),
+  );
+}
+
+export function fetchOverview(
+  period: OverviewPeriod = "7d",
+): Promise<OverviewResponse> {
+  const qs = buildQuery({ period });
+  return fetchOrEmptyList(
+    () => apiFetch<OverviewResponse>(`/api/overview${qs}`),
+    {
+      metrics: {
+        orders_count: 0,
+        orders_delta_pct: "0",
+        revenue: "0",
+        revenue_delta_pct: "0",
+        customers_count: 0,
+        customers_delta_pct: "0",
+        products_count: 0,
+      },
+      sales_chart: { labels: [], values: [] },
+      recent_orders: [],
+      bot: { is_running: false, username: null },
+      conversion_pct: "0",
+      conversion_delta_pct: "0%",
+      conversion_funnel: [],
+    },
+  );
+}
+
+export function fetchBot(): Promise<BotResponse> {
+  return fetchOrEmptyList(
+    () => apiFetch<BotResponse>("/api/bot"),
+    {
+      display_name: "",
+      username: "",
+      description: "",
+      token_masked: "••••••••",
+      token_last4: "",
+      has_token: false,
+      welcome_enabled: true,
+      welcome_message: "",
+      is_running: false,
+      stats: { messages_7d: 0, users_7d: 0, orders_7d: 0 },
+      telegram: null,
+    },
+  );
+}
+
+export function patchBot(body: BotPatchRequest): Promise<BotResponse> {
+  return apiFetch<BotResponse>("/api/bot", { method: "PATCH", body });
+}
+
+export function startBot(): Promise<BotRunResponse> {
+  return apiFetch<BotRunResponse>("/api/bot/start", { method: "POST", body: {} });
+}
+
+export function stopBot(): Promise<BotRunResponse> {
+  return apiFetch<BotRunResponse>("/api/bot/stop", { method: "POST", body: {} });
+}
+
+export function revealBotToken(): Promise<BotTokenRevealResponse> {
+  return apiFetch<BotTokenRevealResponse>("/api/bot/token/reveal", {
+    method: "POST",
+    body: {},
+  });
+}
+
+export function fetchBotCommands(): Promise<BotCommandsListResponse> {
+  return fetchOrEmptyList(
+    () => apiFetch<BotCommandsListResponse>("/api/bot/commands"),
+    { items: [], total: 0 },
+  );
+}
+
+export function fetchBotBroadcasts(): Promise<BotBroadcastsListResponse> {
+  return fetchOrEmptyList(
+    () => apiFetch<BotBroadcastsListResponse>("/api/bot/broadcasts"),
+    { items: [], total: 0 },
+  );
+}
+
+export function fetchBotEvents(): Promise<BotEventsListResponse> {
+  return fetchOrEmptyList(
+    () => apiFetch<BotEventsListResponse>("/api/bot/events"),
+    { items: [], total: 0 },
+  );
+}
+
+export function fetchAnalyticsOverview(
+  period: string,
+): Promise<AnalyticsOverviewResponse> {
+  const qs = buildQuery({ period });
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsOverviewResponse>(`/api/analytics/overview${qs}`),
+    {
+      kpis: [],
+      dynamics: { value: "0", delta: "0", labels: [], series: [] },
+      growth_pct: "0",
+      repeat_pct: "0",
+      conversion_pct: "0",
+      categories: [],
+      top_products: [],
+    },
+  );
+}
+
+export function fetchAnalyticsSales(
+  period: string,
+  granularity: string,
+): Promise<AnalyticsSalesResponse> {
+  const qs = buildQuery({ period, granularity });
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsSalesResponse>(`/api/analytics/sales${qs}`),
+    {
+      kpis: [],
+      dynamics: { value: "0", delta: "0", labels: [], series: [] },
+      statuses: [],
+      statuses_total: 0,
+      recent_orders: [],
+    },
+  );
+}
+
+export function fetchAnalyticsProducts(
+  period: string,
+  table: string,
+): Promise<AnalyticsProductsResponse> {
+  const qs = buildQuery({ period, table });
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsProductsResponse>(`/api/analytics/products${qs}`),
+    {
+      kpis: [],
+      dynamics: { value: "0", delta: "0%", labels: [], series: [] },
+      categories: [],
+      categories_total: 0,
+      top: [],
+      table_rows: [],
+    },
+  );
+}
+
+export function fetchAnalyticsCustomers(
+  period: string,
+  series: string,
+): Promise<AnalyticsCustomersResponse> {
+  const qs = buildQuery({ period, series });
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsCustomersResponse>(`/api/analytics/customers${qs}`),
+    {
+      kpis: [],
+      series: { labels: [], values: [] },
+      dynamics: { value: "0", delta: "0%", labels: [], series: [] },
+      types: [],
+      top_customers: [],
+    },
+  );
+}
+
+function buildQuery(
+  params: Record<string, string | number | undefined | null>,
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || value === "") continue;
+    search.set(key, String(value));
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}

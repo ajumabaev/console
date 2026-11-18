@@ -1,0 +1,474 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { usePathname } from "next/navigation";
+
+import { apiFetch } from "@/market/lib/api";
+import { getActiveAccountId, subscribeAccountScope } from "@/market/lib/account-local-state";
+import {
+  applyCartItemQuantity,
+  applyOptimisticAdd,
+  cartCount,
+  EMPTY_CART,
+  readCartCache,
+  writeCartCache,
+  type CartPayload,
+} from "@/market/lib/cart";
+import { markQueryCacheStale } from "@/market/lib/query-cache";
+
+/** Idle before syncing coalesced intents to the backend. */
+const SYNC_IDLE_MS = 700;
+
+type AddMeta = { productSlug?: string; sku?: string; name?: string; unitPriceUsd?: string };
+
+type PendingAdd = {
+  variantId: number;
+  /** Absolute quantity to create/set via POST (server increments if line exists). */
+  quantity: number;
+  currency: string;
+  meta?: AddMeta;
+  tempItemId: number;
+};
+
+type CartContextValue = {
+  cart: CartPayload;
+  count: number;
+  loading: boolean;
+  /** True after first client hydrate of cache. */
+  ready: boolean;
+  /** Item ids currently mid-flight to the API (rare — UI stays free during debounce). */
+  pendingItemIds: ReadonlySet<number>;
+  refresh: () => Promise<void>;
+  /** Push optimistic cart → server now (checkout / leave). */
+  flushPending: () => Promise<void>;
+  addItem: (
+    variantId: number,
+    quantity: number,
+    currency: string,
+    meta?: AddMeta,
+  ) => Promise<CartPayload>;
+  setQuantity: (itemId: number, quantity: number) => Promise<CartPayload>;
+};
+
+const CartContext = createContext<CartContextValue | null>(null);
+
+/** Re-apply in-flight qty intents so a slow response can't resurrect deleted lines. */
+function withPendingQuantities(
+  cart: CartPayload,
+  desires: Map<number, number>,
+): CartPayload {
+  let next = cart;
+  for (const [id, qty] of desires) {
+    next = applyCartItemQuantity(next, id, qty);
+  }
+  return next;
+}
+
+/**
+ * User-bound cart (Telegram gate always authenticates).
+ *
+ * UI is always optimistic; network sync is coalesced and deferred until idle,
+ * navigation, tab hide, or an explicit flush (checkout).
+ */
+export function CartProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
+  const [cart, setCartState] = useState<CartPayload>(EMPTY_CART);
+  const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
+  const [pendingItemIds, setPendingItemIds] = useState<ReadonlySet<number>>(() => new Set());
+  const cartRef = useRef(cart);
+  const qtyDesired = useRef(new Map<number, number>());
+  const pendingAdds = useRef(new Map<number, PendingAdd>());
+  const tempIdSeq = useRef(-1);
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flushingRef = useRef(false);
+  const flushPromiseRef = useRef<Promise<void> | null>(null);
+  const pathFlushSkip = useRef(true);
+
+  cartRef.current = cart;
+
+  const commitCart = useCallback((next: CartPayload) => {
+    cartRef.current = next;
+    setCartState(next);
+    writeCartCache(next);
+  }, []);
+
+  const patchCart = useCallback((recipe: (prev: CartPayload) => CartPayload) => {
+    setCartState((prev) => {
+      const next = recipe(prev);
+      cartRef.current = next;
+      writeCartCache(next);
+      return next;
+    });
+  }, []);
+
+  const clearIdleTimer = useCallback(() => {
+    if (idleTimer.current != null) {
+      clearTimeout(idleTimer.current);
+      idleTimer.current = null;
+    }
+  }, []);
+
+  const hasPendingWork = useCallback(
+    () => qtyDesired.current.size > 0 || pendingAdds.current.size > 0,
+    [],
+  );
+
+  const runFlush = useCallback(async () => {
+    clearIdleTimer();
+
+    // 1) Coalesced adds (temp lines → server). Cancelled adds never reach here.
+    while (pendingAdds.current.size > 0) {
+      const batch = [...pendingAdds.current.values()];
+      pendingAdds.current.clear();
+
+      for (const add of batch) {
+        // User may have deleted the temp line after we snapped the batch.
+        const stillInCart = cartRef.current.items.some((row) => row.id === add.tempItemId);
+        if (!stillInCart) continue;
+
+        const quantity = Math.max(
+          1,
+          qtyDesired.current.get(add.tempItemId) ?? add.quantity,
+        );
+        qtyDesired.current.delete(add.tempItemId);
+
+        setPendingItemIds((prev) => new Set(prev).add(add.tempItemId));
+        try {
+          const next = await apiFetch<CartPayload>("/cart/items", {
+            method: "POST",
+            body: JSON.stringify({
+              variant_id: add.variantId,
+              quantity,
+              currency: add.currency,
+              ...(add.meta?.productSlug ? { product_slug: add.meta.productSlug } : {}),
+              ...(add.meta?.sku ? { sku: add.meta.sku } : {}),
+              ...(add.meta?.name ? { name: add.meta.name } : {}),
+            }),
+          });
+          const serverLine = next.items.find((row) => row.variant_id === add.variantId);
+          const desiredAfter = qtyDesired.current.get(add.tempItemId);
+          qtyDesired.current.delete(add.tempItemId);
+          if (
+            serverLine &&
+            desiredAfter !== undefined &&
+            desiredAfter !== serverLine.quantity
+          ) {
+            qtyDesired.current.set(serverLine.id, desiredAfter);
+          }
+          commitCart(withPendingQuantities(next, qtyDesired.current));
+          markQueryCacheStale("catalog:");
+        } catch {
+          // Re-queue failed add so a later flush / refresh can recover UI from server.
+          pendingAdds.current.set(add.variantId, { ...add, quantity });
+          try {
+            const fresh = await apiFetch<CartPayload>("/cart");
+            commitCart(withPendingQuantities(fresh, qtyDesired.current));
+          } catch {
+            /* keep optimistic */
+          }
+          throw new Error("cart_add_failed");
+        } finally {
+          setPendingItemIds((prev) => {
+            if (!prev.has(add.tempItemId)) return prev;
+            const n = new Set(prev);
+            n.delete(add.tempItemId);
+            return n;
+          });
+        }
+      }
+    }
+
+    // 2) Quantity / delete intents for real server ids (and any remapped leftovers).
+    while (qtyDesired.current.size > 0) {
+      const snapshot = [...qtyDesired.current.entries()];
+      let progressed = false;
+
+      for (const [itemId, quantity] of snapshot) {
+        if (qtyDesired.current.get(itemId) !== quantity) continue;
+        // Still a temp id waiting on an add — skip until add flush recreates work.
+        if (itemId < 0) continue;
+
+        setPendingItemIds((prev) => new Set(prev).add(itemId));
+        try {
+          const next = await apiFetch<CartPayload>(`/cart/items/${itemId}`, {
+            method: "PATCH",
+            body: JSON.stringify({ quantity }),
+          });
+          if (qtyDesired.current.get(itemId) === quantity) {
+            qtyDesired.current.delete(itemId);
+          }
+          commitCart(withPendingQuantities(next, qtyDesired.current));
+          progressed = true;
+        } catch {
+          qtyDesired.current.delete(itemId);
+          try {
+            const fresh = await apiFetch<CartPayload>("/cart");
+            commitCart(withPendingQuantities(fresh, qtyDesired.current));
+          } catch {
+            /* keep optimistic */
+          }
+          progressed = true;
+        } finally {
+          setPendingItemIds((prev) => {
+            if (!prev.has(itemId)) return prev;
+            const n = new Set(prev);
+            n.delete(itemId);
+            return n;
+          });
+        }
+      }
+
+      // Only temp ids left — wait for a future add or drop orphans.
+      if (!progressed) {
+        for (const [id] of qtyDesired.current) {
+          if (id < 0 && !pendingAdds.current.size) qtyDesired.current.delete(id);
+        }
+        break;
+      }
+    }
+  }, [clearIdleTimer, commitCart]);
+
+  const flushPending = useCallback((): Promise<void> => {
+    if (flushPromiseRef.current) return flushPromiseRef.current;
+    if (!hasPendingWork() && !flushingRef.current) return Promise.resolve();
+
+    flushingRef.current = true;
+    const done = (async () => {
+      try {
+        // Loop until idle — user may keep tapping during flush.
+        for (let i = 0; i < 8; i += 1) {
+          if (!hasPendingWork()) break;
+          await runFlush();
+        }
+      } finally {
+        flushingRef.current = false;
+        flushPromiseRef.current = null;
+        if (hasPendingWork()) {
+          // Reschedule leftover intents from mid-flush taps.
+          idleTimer.current = setTimeout(() => {
+            idleTimer.current = null;
+            void flushPending();
+          }, SYNC_IDLE_MS);
+        }
+      }
+    })();
+    flushPromiseRef.current = done;
+    return done;
+  }, [hasPendingWork, runFlush]);
+
+  const scheduleFlush = useCallback(() => {
+    clearIdleTimer();
+    idleTimer.current = setTimeout(() => {
+      idleTimer.current = null;
+      void flushPending();
+    }, SYNC_IDLE_MS);
+  }, [clearIdleTimer, flushPending]);
+
+  useLayoutEffect(() => {
+    if (!getActiveAccountId()) {
+      setReady(true);
+      return;
+    }
+    const cached = readCartCache();
+    if (cached) {
+      cartRef.current = cached;
+      setCartState(cached);
+    }
+    setReady(true);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    await flushPending();
+    const next = await apiFetch<CartPayload>("/cart");
+    commitCart(withPendingQuantities(next, qtyDesired.current));
+  }, [commitCart, flushPending]);
+
+  // Load cart only after account scope is known; reload on account switch.
+  useEffect(() => {
+    let active = true;
+
+    const loadForAccount = async (accountId: string | null) => {
+      qtyDesired.current.clear();
+      pendingAdds.current.clear();
+      clearIdleTimer();
+      if (!accountId) {
+        if (!active) return;
+        commitCart(EMPTY_CART);
+        setLoading(false);
+        return;
+      }
+      const cached = readCartCache();
+      if (cached && active) {
+        cartRef.current = cached;
+        setCartState(cached);
+      }
+      if (active) setLoading(true);
+      try {
+        const next = await apiFetch<CartPayload>("/cart");
+        if (active) commitCart(next);
+      } catch {
+        if (active) commitCart(EMPTY_CART);
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    void loadForAccount(getActiveAccountId());
+    const unsub = subscribeAccountScope((accountId) => {
+      void loadForAccount(accountId);
+    });
+
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [clearIdleTimer, commitCart]);
+
+  // Flush on route change (skip first paint), tab hide, and page teardown.
+  useEffect(() => {
+    if (pathFlushSkip.current) {
+      pathFlushSkip.current = false;
+      return;
+    }
+    void flushPending();
+  }, [pathname, flushPending]);
+
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === "hidden") void flushPending();
+    };
+    const onPageHide = () => {
+      void flushPending();
+    };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", onPageHide);
+      clearIdleTimer();
+      void flushPending();
+    };
+  }, [clearIdleTimer, flushPending]);
+
+  const addItem = useCallback(
+    async (
+      variantId: number,
+      quantity: number,
+      currency: string,
+      meta?: AddMeta,
+    ) => {
+      const addQty = Math.max(1, Math.floor(quantity) || 1);
+      const existing = cartRef.current.items.find((row) => row.variant_id === variantId);
+
+      if (existing) {
+        const nextQty = (Number(existing.quantity) || 0) + addQty;
+        patchCart((prev) => applyCartItemQuantity(prev, existing.id, nextQty));
+        if (existing.id < 0) {
+          const pending = pendingAdds.current.get(variantId);
+          if (pending) pending.quantity = nextQty;
+        } else {
+          qtyDesired.current.set(existing.id, nextQty);
+        }
+        scheduleFlush();
+        return cartRef.current;
+      }
+
+      const pending = pendingAdds.current.get(variantId);
+      if (pending) {
+        pending.quantity += addQty;
+        patchCart((prev) => applyCartItemQuantity(prev, pending.tempItemId, pending.quantity));
+        scheduleFlush();
+        return cartRef.current;
+      }
+
+      const tempItemId = tempIdSeq.current;
+      tempIdSeq.current -= 1;
+      pendingAdds.current.set(variantId, {
+        variantId,
+        quantity: addQty,
+        currency,
+        meta,
+        tempItemId,
+      });
+      patchCart((prev) =>
+        applyOptimisticAdd(prev, {
+          tempId: tempItemId,
+          variantId,
+          quantity: addQty,
+          currency,
+          name: meta?.name || `Item ${variantId}`,
+          productSlug: meta?.productSlug || "",
+          sku: meta?.sku || "",
+          unitPriceUsd: meta?.unitPriceUsd || "0",
+        }),
+      );
+      scheduleFlush();
+      return cartRef.current;
+    },
+    [patchCart, scheduleFlush],
+  );
+
+  const setQuantity = useCallback(
+    async (itemId: number, quantity: number) => {
+      const qty = Math.floor(quantity);
+      const line = cartRef.current.items.find((row) => row.id === itemId);
+      const variantId = line?.variant_id;
+
+      // Cancel a not-yet-synced add entirely — zero network.
+      if (itemId < 0 && variantId != null && pendingAdds.current.has(variantId)) {
+        if (qty <= 0) {
+          pendingAdds.current.delete(variantId);
+          qtyDesired.current.delete(itemId);
+          patchCart((prev) => applyCartItemQuantity(prev, itemId, 0));
+          if (!hasPendingWork()) clearIdleTimer();
+          return cartRef.current;
+        }
+        const pending = pendingAdds.current.get(variantId)!;
+        pending.quantity = qty;
+        patchCart((prev) => applyCartItemQuantity(prev, itemId, qty));
+        scheduleFlush();
+        return cartRef.current;
+      }
+
+      patchCart((prev) => applyCartItemQuantity(prev, itemId, qty));
+      qtyDesired.current.set(itemId, qty);
+      scheduleFlush();
+      return cartRef.current;
+    },
+    [clearIdleTimer, hasPendingWork, patchCart, scheduleFlush],
+  );
+
+  const value = useMemo(
+    () => ({
+      cart,
+      count: cartCount(cart),
+      loading,
+      ready,
+      pendingItemIds,
+      refresh,
+      flushPending,
+      addItem,
+      setQuantity,
+    }),
+    [addItem, cart, flushPending, loading, pendingItemIds, ready, refresh, setQuantity],
+  );
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+}
+
+export function useCart() {
+  const ctx = useContext(CartContext);
+  if (!ctx) throw new Error("useCart must be used within CartProvider");
+  return ctx;
+}

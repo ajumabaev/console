@@ -1,0 +1,47 @@
+# Development overlay — `npm run up:dev`
+
+services:
+  backend:
+    environment:
+      ENVIRONMENT: development
+    command: >
+      sh -c "python manage.py makemigrations core
+      && python manage.py migrate
+      && python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./backend:/app
+      - ./.env:/var/lib/storebox/host.env:ro
+    ports:
+      - "8000:8000"
+
+  frontend:
+    image: storebox-frontend:dev
+    build:
+      target: dev
+    environment:
+      ENVIRONMENT: development
+      NODE_ENV: development
+      API_INTERNAL_URL: http://backend:8000
+      API_PROXY_TARGET: http://backend:8000
+      NEXT_PUBLIC_SITE_URL: ${PUBLIC_ORIGIN}
+      # Host `{slug}.{STOREFRONT_BASE_DOMAIN}` → `/s/{slug}` in proxy.ts
+      STOREFRONT_BASE_DOMAIN: ${STOREFRONT_BASE_DOMAIN:-}
+      # Demo-only: set NEXT_PUBLIC_DESIGN_MODE=1 in .env to skip real auth API.
+      NEXT_PUBLIC_DESIGN_MODE: ${NEXT_PUBLIC_DESIGN_MODE:-0}
+      # Host path for Chrome DevTools workspace (container /app → illegal path on Windows).
+      CHROME_DEVTOOLS_WORKSPACE_ROOT: ${CHROME_DEVTOOLS_WORKSPACE_ROOT:-W:/projects/main/storebox/frontend}
+    # Seed Linux modules from image into the named volume (avoids npm OOM on Windows).
+    command: >
+      sh -c "if [ ! -x node_modules/.bin/next ]; then
+      echo 'Seeding node_modules from image…';
+      rm -rf node_modules/* node_modules/.[!.]* 2>/dev/null || true;
+      cp -a /opt/node_modules/. node_modules/;
+      fi && npm run dev"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    ports:
+      - "3000:3000"
+
+volumes:
+  frontend_node_modules:

@@ -1,0 +1,204 @@
+"use client";
+
+type CacheEntry = {
+  data: unknown;
+  updatedAt: number;
+};
+
+type CacheBucket = {
+  store: Map<string, CacheEntry>;
+  inflight: Map<string, Promise<unknown>>;
+  hydrated: boolean;
+  persistTimer: number;
+};
+
+const SESSION_KEY = "storebox-query-cache-v1";
+const MAX_KEYS = 80;
+const PERSIST_DEBOUNCE_MS = 200;
+
+function getBucket(): CacheBucket {
+  const g = globalThis as typeof globalThis & {
+    __storeboxQueryCache?: CacheBucket;
+  };
+  if (!g.__storeboxQueryCache) {
+    g.__storeboxQueryCache = {
+      store: new Map(),
+      inflight: new Map(),
+      hydrated: false,
+      persistTimer: 0,
+    };
+  }
+  const bucket = g.__storeboxQueryCache;
+  // Sync hydrate before first peek so reload paints from session, not skeleton.
+  if (!bucket.hydrated && typeof window !== "undefined") {
+    bucket.hydrated = true;
+    hydrateFromSession(bucket);
+  }
+  return bucket;
+}
+
+/** Eager client hydrate when this module loads in the browser. */
+if (typeof window !== "undefined") {
+  getBucket();
+}
+
+function hydrateFromSession(bucket: CacheBucket): void {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Array<[string, CacheEntry]>;
+    if (!Array.isArray(parsed)) return;
+    for (const row of parsed) {
+      if (!Array.isArray(row) || row.length !== 2) continue;
+      const [key, entry] = row;
+      if (typeof key !== "string" || !entry || typeof entry !== "object") continue;
+      if (!("data" in entry) || typeof entry.updatedAt !== "number") continue;
+      bucket.store.set(key, {
+        data: entry.data,
+        updatedAt: entry.updatedAt,
+      });
+    }
+  } catch {
+    /* ignore corrupt session cache */
+  }
+}
+
+function schedulePersist(bucket: CacheBucket): void {
+  if (typeof window === "undefined") return;
+  if (bucket.persistTimer) window.clearTimeout(bucket.persistTimer);
+  bucket.persistTimer = window.setTimeout(() => {
+    bucket.persistTimer = 0;
+    try {
+      const rows = [...bucket.store.entries()].slice(-MAX_KEYS);
+      window.sessionStorage.setItem(SESSION_KEY, JSON.stringify(rows));
+    } catch {
+      /* quota / private mode */
+    }
+  }, PERSIST_DEBOUNCE_MS);
+}
+
+function clearSessionPersist(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function peekQueryCache<T>(key: string): T | undefined {
+  const hit = getBucket().store.get(key);
+  return hit ? (hit.data as T) : undefined;
+}
+
+export function writeQueryCache<T>(key: string, data: T): void {
+  const bucket = getBucket();
+  const { store } = bucket;
+  store.set(key, { data, updatedAt: Date.now() });
+  if (store.size > MAX_KEYS) {
+    const overflow = store.size - MAX_KEYS;
+    const keys = store.keys();
+    for (let i = 0; i < overflow; i += 1) {
+      const next = keys.next();
+      if (next.done) break;
+      store.delete(next.value);
+    }
+  }
+  schedulePersist(bucket);
+}
+
+export function markQueryCacheStale(prefixOrKey?: string): void {
+  const bucket = getBucket();
+  const { store } = bucket;
+  if (!prefixOrKey) {
+    for (const [key, entry] of store) {
+      store.set(key, { ...entry, updatedAt: 0 });
+    }
+    schedulePersist(bucket);
+    return;
+  }
+  for (const [key, entry] of store) {
+    if (key === prefixOrKey || key.startsWith(prefixOrKey)) {
+      store.set(key, { ...entry, updatedAt: 0 });
+    }
+  }
+  schedulePersist(bucket);
+}
+
+export function invalidateQueryCache(prefixOrKey?: string): void {
+  const bucket = getBucket();
+  const { store, inflight } = bucket;
+  if (!prefixOrKey) {
+    store.clear();
+    inflight.clear();
+    clearSessionPersist();
+    return;
+  }
+  for (const key of [...store.keys()]) {
+    if (key === prefixOrKey || key.startsWith(prefixOrKey)) {
+      store.delete(key);
+    }
+  }
+  for (const key of [...inflight.keys()]) {
+    if (key === prefixOrKey || key.startsWith(prefixOrKey)) {
+      inflight.delete(key);
+    }
+  }
+  schedulePersist(bucket);
+}
+
+export function isQueryCacheFresh(key: string, staleMs: number): boolean {
+  const hit = getBucket().store.get(key);
+  if (!hit) return false;
+  return Date.now() - hit.updatedAt < staleMs;
+}
+
+export async function fetchQueryCache<T>(
+  key: string,
+  fetcher: () => Promise<T>,
+): Promise<T> {
+  const bucket = getBucket();
+  const existing = bucket.inflight.get(key);
+  if (existing) return existing as Promise<T>;
+
+  const promise = fetcher()
+    .then((data) => {
+      writeQueryCache(key, data);
+      return data;
+    })
+    .finally(() => {
+      bucket.inflight.delete(key);
+    });
+
+  bucket.inflight.set(key, promise);
+  return promise;
+}
+
+/** Cache key prefixes for invalidate on store select / logout. */
+export const QUERY_KEYS = {
+  meShell: "me:shell",
+  meSettings: "me:settings",
+  stores: "stores:list",
+  publicConfig: "public:config",
+  notifications: "notifications:list",
+  billingSummary: "billing:summary",
+  /** @deprecated Prefer real Phase2–5 keys. */
+  dashboardMock: (page: string) => `dashboard:mock:${page}`,
+  overview: (period = "7d") => `overview:${period}`,
+  products: "products:list",
+  categories: "categories:list",
+  category: (id: number | string) => `categories:detail:${id}`,
+  orders: "orders:list",
+  customers: "customers:list",
+  bot: "bot:settings",
+  botCommands: "bot:commands",
+  botBroadcasts: "bot:broadcasts",
+  botEvents: "bot:events",
+  analyticsOverview: (period: string) => `analytics:overview:${period}`,
+  analyticsSales: (period: string, granularity: string) =>
+    `analytics:sales:${period}:${granularity}`,
+  analyticsProducts: (period: string, table: string) =>
+    `analytics:products:${period}:${table}`,
+  analyticsCustomers: (period: string, series: string) =>
+    `analytics:customers:${period}:${series}`,
+} as const;

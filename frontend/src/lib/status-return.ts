@@ -1,0 +1,48 @@
+import { localizePath } from "@/lib/locale";
+import type { Locale } from "@/types/landing";
+
+const STATUS_RETURN_KEY = "storebox:status_return";
+
+function isStatusPath(pathname: string): boolean {
+  return /\/status(?:\/|$)/.test(pathname);
+}
+
+/** Remember where the user was before a status redirect. */
+export function rememberStatusReturn(pathnameWithSearch?: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    const value =
+      pathnameWithSearch ??
+      `${window.location.pathname}${window.location.search}`;
+    if (!value || isStatusPath(value)) return;
+    sessionStorage.setItem(STATUS_RETURN_KEY, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Consume saved return URL (or dashboard fallback). */
+export function consumeStatusReturn(locale: Locale): string {
+  if (typeof window === "undefined") {
+    return localizePath("/dashboard", locale);
+  }
+  try {
+    const saved = sessionStorage.getItem(STATUS_RETURN_KEY);
+    sessionStorage.removeItem(STATUS_RETURN_KEY);
+    if (saved && saved.startsWith("/") && !isStatusPath(saved)) {
+      return saved;
+    }
+  } catch {
+    /* ignore */
+  }
+  return localizePath("/dashboard", locale);
+}
+
+export function peekStatusReturn(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return sessionStorage.getItem(STATUS_RETURN_KEY);
+  } catch {
+    return null;
+  }
+}

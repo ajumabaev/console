@@ -1,0 +1,577 @@
+"""Analytics aggregates from Order / OrderItem / Product / StoreCustomer."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+from typing import Any
+
+from django.db.models import Count, Q, Sum
+from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncWeek
+
+from .exceptions import ClientError
+from .models import Order, OrderItem, Product, Store, StoreCustomer
+from .money import ZERO, money_str
+from .orders_services import serialize_order_list, _orders_base_qs
+from .period import parse_period, pct_delta, utc_now
+
+
+def _period_window(period: str | None) -> tuple[str, Any, Any, int]:
+    period_key, since = parse_period(period, allow_all=False, default="7d")
+    days = {"7d": 7, "30d": 30, "90d": 90}[period_key]
+    prev_since = since - timedelta(days=days)
+    return period_key, since, prev_since, days
+
+
+def _kpi(key: str, value: str, delta: str, *, amount: bool | None = None) -> dict[str, Any]:
+    item: dict[str, Any] = {"key": key, "value": value, "delta": delta}
+    if amount is not None:
+        item["amount"] = amount
+    return item
+
+
+def _completed_qs(store_id: int, *, since=None, until=None):
+    qs = Order.objects.filter(store_id=store_id, status=Order.Status.COMPLETED)
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
+    return qs
+
+
+def _series_daily(store_id: int, *, since, days: int) -> tuple[list[str], list[str]]:
+    start = since.date()
+    end = start + timedelta(days=days)
+    rows = (
+        _completed_qs(store_id, since=since)
+        .filter(created_at__date__lt=end)
+        .annotate(day=TruncDate("created_at"))
+        .values("day")
+        .annotate(s=Coalesce(Sum("total"), Decimal("0")))
+    )
+    by_day = {r["day"]: r["s"] or ZERO for r in rows}
+    labels: list[str] = []
+    series: list[str] = []
+    for i in range(days):
+        day = start + timedelta(days=i)
+        labels.append(day.isoformat())
+        series.append(money_str(by_day.get(day, ZERO)))
+    return labels, series
+
+
+def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
+    period_key, since, prev_since, days = _period_window(period)
+    prev_until = since
+
+    revenue = _completed_qs(store.id, since=since).aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"] or ZERO
+    prev_revenue = (
+        _completed_qs(store.id, since=prev_since, until=prev_until).aggregate(
+            s=Coalesce(Sum("total"), Decimal("0"))
+        )["s"]
+        or ZERO
+    )
+    orders_n = Order.objects.filter(store_id=store.id, created_at__gte=since).count()
+    prev_orders = Order.objects.filter(
+        store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
+    ).count()
+    customers_n = StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since).count()
+    prev_customers = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
+    ).count()
+    aov = (revenue / Decimal(orders_n)) if orders_n else ZERO
+
+    labels, series = _series_daily(store.id, since=since, days=days)
+
+    # Category share from order items in period
+    item_rows = (
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+            product__category_id__isnull=False,
+        )
+        .values("product__category_id", "product__category__name")
+        .annotate(qty=Coalesce(Sum("quantity"), 0))
+        .order_by("-qty")
+    )
+    item_list = list(item_rows)[:6]
+    total_qty = sum(int(r["qty"] or 0) for r in item_list)
+    categories: list[dict[str, Any]] = []
+    if total_qty > 0:
+        categories = [
+            {
+                "label": r["product__category__name"] or "Other",
+                "percent": round(100 * int(r["qty"] or 0) / total_qty),
+            }
+            for r in item_list
+        ]
+
+    top_rows = (
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+        )
+        .values("name", "tone")
+        .annotate(qty=Coalesce(Sum("quantity"), 0), revenue=Coalesce(Sum("line_total"), Decimal("0")))
+        .order_by("-revenue")[:5]
+    )
+    top_products = [
+        {
+            "name": r["name"],
+            "qty": int(r["qty"] or 0),
+            "revenue": money_str(r["revenue"] or ZERO),
+            "tone": r["tone"] or None,
+        }
+        for r in top_rows
+    ]
+
+    # Repeat buyers: customers with >1 completed order in period / customers with >=1
+    buyer_counts = (
+        _completed_qs(store.id, since=since)
+        .values("customer_id")
+        .annotate(c=Count("id"))
+    )
+    buyers = list(buyer_counts)
+    repeat_n = sum(1 for b in buyers if int(b["c"]) > 1)
+    repeat_pct = "0%"
+    if buyers:
+        pct = (Decimal(repeat_n) / Decimal(len(buyers))) * Decimal("100")
+        repeat_pct = f"{format(pct.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
+
+    completed_n = _completed_qs(store.id, since=since).count()
+    conversion = "0%"
+    if orders_n:
+        pct = (Decimal(completed_n) / Decimal(orders_n)) * Decimal("100")
+        conversion = f"{format(pct.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
+
+    growth = pct_delta(revenue, prev_revenue)
+
+    return {
+        "kpis": [
+            _kpi("revenue", money_str(revenue), pct_delta(revenue, prev_revenue), amount=True),
+            _kpi("orders", str(orders_n), pct_delta(orders_n, prev_orders)),
+            _kpi("customers", str(customers_n), pct_delta(customers_n, prev_customers)),
+            _kpi("aov", money_str(aov), "0%", amount=True),
+        ],
+        "dynamics": {
+            "value": money_str(revenue),
+            "delta": growth,
+            "labels": labels,
+            "series": series,
+        },
+        "growth_pct": growth,
+        "repeat_pct": repeat_pct,
+        "conversion_pct": conversion,
+        "categories": categories,
+        "top_products": top_products,
+    }
+
+
+def analytics_sales(
+    store: Store,
+    *,
+    period: str | None = None,
+    granularity: str | None = None,
+) -> dict[str, Any]:
+    period_key, since, prev_since, days = _period_window(period)
+    prev_until = since
+    gran = (granularity or "day").strip().lower()
+    if gran not in {"day", "week", "month"}:
+        raise ClientError("VALIDATION_ERROR", "Invalid granularity", 422)
+
+    revenue = _completed_qs(store.id, since=since).aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"] or ZERO
+    prev_revenue = (
+        _completed_qs(store.id, since=prev_since, until=prev_until).aggregate(
+            s=Coalesce(Sum("total"), Decimal("0"))
+        )["s"]
+        or ZERO
+    )
+    orders_n = Order.objects.filter(store_id=store.id, created_at__gte=since).count()
+    prev_orders = Order.objects.filter(
+        store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
+    ).count()
+
+    trunc = {"day": TruncDate, "week": TruncWeek, "month": TruncMonth}[gran]
+    rows = (
+        _completed_qs(store.id, since=since)
+        .annotate(bucket=trunc("created_at"))
+        .values("bucket")
+        .annotate(s=Coalesce(Sum("total"), Decimal("0")))
+        .order_by("bucket")
+    )
+    labels = [str(r["bucket"].date() if hasattr(r["bucket"], "date") else r["bucket"]) for r in rows]
+    series = [money_str(r["s"] or ZERO) for r in rows]
+    if not labels:
+        labels, series = _series_daily(store.id, since=since, days=min(days, 14))
+
+    status_rows = (
+        Order.objects.filter(store_id=store.id, created_at__gte=since)
+        .values("status")
+        .annotate(c=Count("id"))
+    )
+    by_status = {r["status"]: int(r["c"]) for r in status_rows}
+    total_status = sum(by_status.values())
+    denom = total_status or 1
+    statuses = [
+        {"key": key, "percent": round(100 * by_status.get(key, 0) / denom)}
+        for key in (Order.Status.COMPLETED, Order.Status.PROCESSING, Order.Status.CANCELLED)
+    ]
+    if total_status == 0:
+        statuses = []
+
+    recent = list(_orders_base_qs(store.id).order_by("-created_at", "-id")[:8])
+
+    return {
+        "kpis": [
+            _kpi("revenue", money_str(revenue), pct_delta(revenue, prev_revenue), amount=True),
+            _kpi("orders", str(orders_n), pct_delta(orders_n, prev_orders)),
+            _kpi(
+                "completed",
+                str(by_status.get(Order.Status.COMPLETED, 0)),
+                "0%",
+            ),
+            _kpi(
+                "cancelled",
+                str(by_status.get(Order.Status.CANCELLED, 0)),
+                "0%",
+            ),
+        ],
+        "dynamics": {
+            "value": money_str(revenue),
+            "delta": pct_delta(revenue, prev_revenue),
+            "labels": labels,
+            "series": series,
+        },
+        "statuses": statuses,
+        "statuses_total": total_status,
+        "recent_orders": [serialize_order_list(o) for o in recent],
+    }
+
+
+def analytics_products(
+    store: Store,
+    *,
+    period: str | None = None,
+    table: str | None = None,
+) -> dict[str, Any]:
+    _period_key, since, prev_since, days = _period_window(period)
+    prev_until = since
+    table_key = (table or "profitable").strip().lower()
+    if table_key not in {"profitable", "unpopular", "low_stock"}:
+        raise ClientError("VALIDATION_ERROR", "Invalid table", 422)
+
+    sold_n = (
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+        ).aggregate(q=Coalesce(Sum("quantity"), 0))["q"]
+        or 0
+    )
+    prev_sold = (
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=prev_since,
+            order__created_at__lt=prev_until,
+        ).aggregate(q=Coalesce(Sum("quantity"), 0))["q"]
+        or 0
+    )
+    revenue = (
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+        ).aggregate(s=Coalesce(Sum("line_total"), Decimal("0")))["s"]
+        or ZERO
+    )
+    products_n = Product.objects.filter(store_id=store.id).exclude(status=Product.Status.ARCHIVED).count()
+    low_stock_n = Product.objects.filter(store_id=store.id, stock__lte=5).exclude(status=Product.Status.ARCHIVED).count()
+
+    start = since.date()
+    sold_rows = (
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+        )
+        .annotate(day=TruncDate("order__created_at"))
+        .values("day")
+        .annotate(q=Coalesce(Sum("quantity"), 0))
+    )
+    sold_by_day = {r["day"]: int(r["q"] or 0) for r in sold_rows}
+    dynamics_labels = [(start + timedelta(days=i)).isoformat() for i in range(days)]
+    dynamics_series = [str(sold_by_day.get(start + timedelta(days=i), 0)) for i in range(days)]
+
+    cat_rows = list(
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+            product__category_id__isnull=False,
+        )
+        .values("product__category__name")
+        .annotate(qty=Coalesce(Sum("quantity"), 0))
+        .order_by("-qty")
+    )
+    total_qty = sum(int(r["qty"] or 0) for r in cat_rows)
+    tones = ["#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#0ea5e9", "#64748b"]
+    categories: list[dict[str, Any]] = []
+    if total_qty > 0:
+        categories = [
+            {
+                "label": r["product__category__name"] or "Other",
+                "percent": round(100 * int(r["qty"] or 0) / total_qty),
+                "tone": tones[i % len(tones)],
+            }
+            for i, r in enumerate(cat_rows[:6])
+        ]
+
+    top_rows = (
+        OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+        )
+        .values("name", "tone")
+        .annotate(sold=Coalesce(Sum("quantity"), 0))
+        .order_by("-sold")[:5]
+    )
+    top = [{"name": r["name"], "sold": int(r["sold"] or 0), "tone": r["tone"] or None} for r in top_rows]
+
+    sold_by_product = {
+        r["product_id"]: r
+        for r in OrderItem.objects.filter(
+            order__store_id=store.id,
+            order__status=Order.Status.COMPLETED,
+            order__created_at__gte=since,
+            product_id__isnull=False,
+        )
+        .values("product_id")
+        .annotate(sold=Coalesce(Sum("quantity"), 0), revenue=Coalesce(Sum("line_total"), Decimal("0")))
+    }
+
+    products = list(
+        Product.objects.filter(store_id=store.id)
+        .exclude(status=Product.Status.ARCHIVED)
+        .order_by("name", "id")
+    )
+
+    table_rows: list[dict[str, Any]] = []
+    if table_key == "low_stock":
+        for p in sorted(products, key=lambda x: x.stock)[:20]:
+            if p.stock > 5:
+                continue
+            meta = sold_by_product.get(p.id, {})
+            table_rows.append(
+                {
+                    "name": p.name,
+                    "sku": p.sku,
+                    "sold": int(meta.get("sold") or 0),
+                    "revenue": money_str(meta.get("revenue") or ZERO),
+                    "stock": p.stock,
+                }
+            )
+    elif table_key == "unpopular":
+        ranked = sorted(
+            products,
+            key=lambda p: int(sold_by_product.get(p.id, {}).get("sold") or 0),
+        )[:20]
+        for p in ranked:
+            meta = sold_by_product.get(p.id, {})
+            table_rows.append(
+                {
+                    "name": p.name,
+                    "sku": p.sku,
+                    "sold": int(meta.get("sold") or 0),
+                    "revenue": money_str(meta.get("revenue") or ZERO),
+                    "stock": p.stock,
+                }
+            )
+    else:  # profitable
+        ranked = sorted(
+            products,
+            key=lambda p: Decimal(str(sold_by_product.get(p.id, {}).get("revenue") or 0)),
+            reverse=True,
+        )[:20]
+        for p in ranked:
+            meta = sold_by_product.get(p.id, {})
+            table_rows.append(
+                {
+                    "name": p.name,
+                    "sku": p.sku,
+                    "sold": int(meta.get("sold") or 0),
+                    "revenue": money_str(meta.get("revenue") or ZERO),
+                    "stock": p.stock,
+                }
+            )
+
+    return {
+        "kpis": [
+            _kpi("sold", str(int(sold_n)), pct_delta(sold_n, prev_sold)),
+            _kpi("revenue", money_str(revenue), "0%", amount=True),
+            _kpi("products", str(products_n), "0%"),
+            _kpi("low_stock", str(low_stock_n), "0%"),
+        ],
+        "dynamics": {
+            "value": str(int(sold_n)),
+            "delta": pct_delta(sold_n, prev_sold),
+            "labels": dynamics_labels,
+            "series": dynamics_series,
+        },
+        "categories": categories,
+        "categories_total": int(sold_n),
+        "top": top,
+        "table_rows": table_rows,
+    }
+
+
+def analytics_customers(
+    store: Store,
+    *,
+    period: str | None = None,
+    series: str | None = None,
+) -> dict[str, Any]:
+    period_key, since, prev_since, days = _period_window(period)
+    prev_until = since
+    series_key = (series or "new").strip().lower()
+    if series_key not in {"new", "total", "active"}:
+        raise ClientError("VALIDATION_ERROR", "Invalid series", 422)
+
+    new_n = StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since).count()
+    prev_new = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
+    ).count()
+    total_n = StoreCustomer.objects.filter(store_id=store.id).count()
+    active_n = StoreCustomer.objects.filter(
+        store_id=store.id, last_order_at__gte=utc_now() - timedelta(days=30)
+    ).count()
+    spent = (
+        Order.objects.filter(store_id=store.id, status=Order.Status.COMPLETED, created_at__gte=since).aggregate(
+            s=Coalesce(Sum("total"), Decimal("0"))
+        )["s"]
+        or ZERO
+    )
+
+    start = since.date()
+    if series_key == "new":
+        rows = (
+            StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since)
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(c=Count("id"))
+        )
+        by_day = {r["day"]: int(r["c"]) for r in rows}
+        labels = [(start + timedelta(days=i)).isoformat() for i in range(days)]
+        values = [by_day.get(start + timedelta(days=i), 0) for i in range(days)]
+    elif series_key == "active":
+        rows = (
+            Order.objects.filter(store_id=store.id, created_at__gte=since)
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(c=Count("customer_id", distinct=True))
+        )
+        by_day = {r["day"]: int(r["c"]) for r in rows}
+        labels = [(start + timedelta(days=i)).isoformat() for i in range(days)]
+        values = [by_day.get(start + timedelta(days=i), 0) for i in range(days)]
+    else:
+        # cumulative total snapshot per day approx = total before period + new up to day
+        before = StoreCustomer.objects.filter(store_id=store.id, created_at__lt=since).count()
+        rows = (
+            StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since)
+            .annotate(day=TruncDate("created_at"))
+            .values("day")
+            .annotate(c=Count("id"))
+        )
+        by_day = {r["day"]: int(r["c"]) for r in rows}
+        labels = []
+        values = []
+        running = before
+        for i in range(days):
+            day = start + timedelta(days=i)
+            running += by_day.get(day, 0)
+            labels.append(day.isoformat())
+            values.append(running)
+
+    cutoff = utc_now() - timedelta(days=30)
+    inactive_n = StoreCustomer.objects.filter(store_id=store.id).filter(
+        Q(last_order_at__isnull=True) | Q(last_order_at__lt=cutoff)
+    ).count()
+    active_pool = max(0, total_n - inactive_n)
+    new_type_n = StoreCustomer.objects.filter(
+        store_id=store.id,
+        created_at__gte=since,
+    ).exclude(Q(last_order_at__isnull=True) | Q(last_order_at__lt=cutoff)).count()
+    new_type_n = min(new_type_n, active_pool)
+    regular_n = max(0, active_pool - new_type_n)
+    types: list[dict[str, Any]] = []
+    if total_n > 0:
+        types = [
+            {
+                "key": "new",
+                "percent": round(100 * new_type_n / total_n),
+                "tone": "#3b82f6",
+            },
+            {
+                "key": "regular",
+                "percent": round(100 * regular_n / total_n),
+                "tone": "#22c55e",
+            },
+            {
+                "key": "inactive",
+                "percent": round(100 * inactive_n / total_n),
+                "tone": "#94a3b8",
+            },
+        ]
+
+    top_rows = (
+        Order.objects.filter(
+            store_id=store.id,
+            status=Order.Status.COMPLETED,
+            created_at__gte=since,
+        )
+        .values("customer_id", "customer__display_name")
+        .annotate(
+            orders=Count("id"),
+            spent=Coalesce(Sum("total"), Decimal("0")),
+        )
+        .order_by("-spent")[:5]
+    )
+    tones = ["#3b82f6", "#22c55e", "#f59e0b", "#ef4444", "#0ea5e9"]
+    top_customers: list[dict[str, Any]] = []
+    for i, row in enumerate(top_rows):
+        name = (row["customer__display_name"] or "").strip() or "—"
+        parts = [p for p in name.split() if p]
+        initials = "".join(p[0] for p in parts[:2]).upper() or name[:1].upper() or "?"
+        orders_c = int(row["orders"] or 0)
+        spent_v = row["spent"] or ZERO
+        avg_v = (spent_v / Decimal(orders_c)) if orders_c else ZERO
+        top_customers.append(
+            {
+                "name": name,
+                "initials": initials,
+                "tone": tones[i % len(tones)],
+                "orders": orders_c,
+                "spent": money_str(spent_v),
+                "avg": money_str(avg_v),
+            }
+        )
+
+    return {
+        "kpis": [
+            _kpi("new", str(new_n), pct_delta(new_n, prev_new)),
+            _kpi("total", str(total_n), "0%"),
+            _kpi("active", str(active_n), "0%"),
+            _kpi("spent", money_str(spent), "0%", amount=True),
+        ],
+        "series": {"labels": labels, "values": values},
+        "dynamics": {
+            "value": str(new_n if series_key == "new" else active_n if series_key == "active" else total_n),
+            "delta": pct_delta(new_n, prev_new) if series_key == "new" else "0%",
+            "labels": labels,
+            "series": [str(v) for v in values],
+        },
+        "types": types,
+        "top_customers": top_customers,
+    }

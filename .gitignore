@@ -1,0 +1,44 @@
+# Dependencies & build
+node_modules/
+.next/
+.next-design/
+out/
+dist/
+build/
+coverage/
+.turbo
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+
+# Env & secrets — never commit real .env
+.env
+.env.*
+!.env.example
+!frontend/.env.example
+
+# Logs & OS
+*.log
+.DS_Store
+Thumbs.db
+
+# Python / Django
+__pycache__/
+*.py[cod]
+*.sqlite3
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+backend/.venv/
+backend/venv/
+backend/media/
+backend/staticfiles/
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# Docker / local overlays (if any)
+docker-compose.override.yml

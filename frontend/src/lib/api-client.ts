@@ -1,0 +1,273 @@
+import type { ApiErrorBody } from "@/types/api";
+
+export class ApiError extends Error {
+  readonly detail: string;
+  readonly code: string;
+  readonly status: number;
+
+  constructor(detail: string, code: string, status: number) {
+    super(detail);
+    this.name = "ApiError";
+    this.detail = detail;
+    this.code = code;
+    this.status = status;
+  }
+}
+
+type ApiFetchOptions = Omit<RequestInit, "body"> & {
+  body?: unknown;
+  /** Skip single refresh+retry on 401 (used for refresh itself and auth forms). */
+  skipAuthRefresh?: boolean;
+};
+
+function trimTrailingSlash(url: string): string {
+  return url.replace(/\/$/, "");
+}
+
+/** Origin only — strip accidental `/api` suffix so paths stay `/api/...` once. */
+function normalizeApiOrigin(url: string): string {
+  return trimTrailingSlash(url).replace(/\/api$/i, "");
+}
+
+/**
+ * Browser: relative `/api` (Next rewrite) unless `NEXT_PUBLIC_API_URL` is absolute.
+ * Server: `API_INTERNAL_URL` → `API_PROXY_TARGET` → `NEXT_PUBLIC_API_URL` → `http://127.0.0.1:8000`.
+ */
+export function getApiOrigin(): string {
+  if (typeof window === "undefined") {
+    const internal =
+      process.env.API_INTERNAL_URL ||
+      process.env.API_PROXY_TARGET ||
+      process.env.NEXT_PUBLIC_API_URL ||
+      "http://127.0.0.1:8000";
+    return normalizeApiOrigin(internal);
+  }
+  const publicUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (publicUrl && /^https?:\/\//i.test(publicUrl)) {
+    return normalizeApiOrigin(publicUrl);
+  }
+  return "";
+}
+
+/** Normalize to `/api/...` path. */
+export function normalizeApiPath(path: string): string {
+  if (path.startsWith("/api/")) return path;
+  if (path.startsWith("api/")) return `/${path}`;
+  if (path.startsWith("/")) return `/api${path}`;
+  return `/api/${path}`;
+}
+
+function apiUrl(path: string): string {
+  return `${getApiOrigin()}${normalizeApiPath(path)}`;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function parseErrorBody(data: unknown): ApiErrorBody {
+  if (!isRecord(data)) {
+    return { detail: "Request failed", code: "REQUEST_FAILED" };
+  }
+  const detail =
+    typeof data.detail === "string" && data.detail.trim()
+      ? data.detail
+      : "Request failed";
+  const code =
+    typeof data.code === "string" && data.code.trim()
+      ? data.code
+      : "REQUEST_FAILED";
+  return { detail, code };
+}
+
+let refreshPromise: Promise<boolean> | null = null;
+
+async function tryRefreshSession(): Promise<boolean> {
+  if (!refreshPromise) {
+    refreshPromise = (async () => {
+      try {
+        const res = await fetch(apiUrl("/api/auth/refresh"), {
+          method: "POST",
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (!res.ok) return false;
+        const data: unknown = await res.json().catch(() => null);
+        if (!isRecord(data)) return false;
+        return data.ok === true;
+      } catch {
+        return false;
+      }
+    })().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+function shouldAttemptRefresh(path: string, skip?: boolean): boolean {
+  if (skip) return false;
+  const normalized = normalizeApiPath(path);
+  if (normalized.startsWith("/api/auth/")) return false;
+  return true;
+}
+
+export async function apiFetch<T>(
+  path: string,
+  init: ApiFetchOptions = {},
+): Promise<T> {
+  const { body, skipAuthRefresh, headers: initHeaders, ...rest } = init;
+  const headers = new Headers(initHeaders);
+
+  if (body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/json");
+  }
+
+  const doFetch = () =>
+    fetch(apiUrl(path), {
+      ...rest,
+      headers,
+      credentials: "include",
+      cache: "no-store",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  let res: Response;
+  try {
+    res = await doFetch();
+  } catch {
+    throw new ApiError("Network error", "NETWORK_ERROR", 0);
+  }
+
+  if (res.status === 401 && shouldAttemptRefresh(path, skipAuthRefresh)) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      try {
+        res = await doFetch();
+      } catch {
+        throw new ApiError("Network error", "NETWORK_ERROR", 0);
+      }
+    }
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  const data: unknown = await res.json().catch(() => null);
+
+  if (!res.ok) {
+    const err = parseErrorBody(data);
+    throw new ApiError(err.detail, err.code, res.status);
+  }
+
+  return data as T;
+}
+
+function mergeCookieHeader(
+  cookieHeader: string,
+  setCookies: string[],
+): string {
+  const jar = new Map<string, string>();
+  for (const part of cookieHeader.split(";")) {
+    const trimmed = part.trim();
+    if (!trimmed) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq <= 0) continue;
+    jar.set(trimmed.slice(0, eq), trimmed.slice(eq + 1));
+  }
+  for (const sc of setCookies) {
+    const pair = sc.split(";", 1)[0] ?? "";
+    const eq = pair.indexOf("=");
+    if (eq <= 0) continue;
+    jar.set(pair.slice(0, eq).trim(), pair.slice(eq + 1));
+  }
+  return Array.from(jar.entries())
+    .map(([name, value]) => `${name}=${value}`)
+    .join("; ");
+}
+
+/** Server-side fetch forwarding the incoming Cookie jar to the backend. */
+export async function apiFetchServer<T>(
+  path: string,
+  init: ApiFetchOptions = {},
+): Promise<T> {
+  const { cookies } = await import("next/headers");
+  const jar = await cookies();
+  let cookieHeader = jar
+    .getAll()
+    .map((entry) => `${entry.name}=${entry.value}`)
+    .join("; ");
+
+  const { body, headers: initHeaders, skipAuthRefresh, ...rest } = init;
+  const headers = new Headers(initHeaders);
+  if (cookieHeader) headers.set("Cookie", cookieHeader);
+  if (body !== undefined && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "application/json");
+  }
+
+  const doFetch = (cookie: string) => {
+    const nextHeaders = new Headers(headers);
+    if (cookie) nextHeaders.set("Cookie", cookie);
+    else nextHeaders.delete("Cookie");
+    return fetch(apiUrl(path), {
+      ...rest,
+      headers: nextHeaders,
+      cache: "no-store",
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  };
+
+  let res: Response;
+  try {
+    res = await doFetch(cookieHeader);
+  } catch {
+    throw new ApiError("Network error", "NETWORK_ERROR", 0);
+  }
+
+  if (
+    res.status === 401 &&
+    shouldAttemptRefresh(path, skipAuthRefresh) &&
+    cookieHeader.includes("storebox_refresh=")
+  ) {
+    try {
+      const refreshRes = await fetch(apiUrl("/api/auth/refresh"), {
+        method: "POST",
+        headers: {
+          Accept: "application/json",
+          Cookie: cookieHeader,
+        },
+        cache: "no-store",
+      });
+      if (refreshRes.ok) {
+        const setCookies =
+          typeof refreshRes.headers.getSetCookie === "function"
+            ? refreshRes.headers.getSetCookie()
+            : [];
+        if (setCookies.length > 0) {
+          cookieHeader = mergeCookieHeader(cookieHeader, setCookies);
+        }
+        res = await doFetch(cookieHeader);
+      }
+    } catch {
+      // Keep original 401 response.
+    }
+  }
+
+  if (res.status === 204) {
+    return undefined as T;
+  }
+
+  const data: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const err = parseErrorBody(data);
+    throw new ApiError(err.detail, err.code, res.status);
+  }
+  return data as T;
+}

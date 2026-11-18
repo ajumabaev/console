@@ -1,0 +1,238 @@
+import type { Locale } from "@/types/landing";
+import type { ProductStatus } from "@/types/api";
+
+export type ProductCreateCopy = {
+  title: string;
+  basic: {
+    title: string;
+    name: string;
+    sku: string;
+    shortDescription: string;
+    shortMax: number;
+    fullDescription: string;
+    fullMax: number;
+  };
+  images: {
+    title: string;
+    add: string;
+    mainBadge: string;
+    remove: string;
+  };
+  preview: {
+    title: string;
+    addToCart: string;
+    noImage: string;
+    nameFallback: string;
+    currencySuffix: string;
+  };
+  pricing: {
+    title: string;
+    price: string;
+    currency: string;
+    limitedStock: string;
+    stock: string;
+    showStock: string;
+  };
+  visibility: {
+    title: string;
+    category: string;
+    noCategory: string;
+    status: string;
+    statuses: Record<ProductStatus, string>;
+    recommendations: string;
+  };
+  actions: {
+    saveDraft: string;
+    publish: string;
+  };
+  validation: {
+    nameRequired: string;
+    priceRequired: string;
+  };
+  toasts: {
+    published: string;
+    drafted: string;
+    saveFailed: string;
+  };
+};
+
+export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
+  en: {
+    title: "Create product",
+    basic: {
+      title: "Basic information",
+      name: "Name",
+      sku: "SKU (optional)",
+      shortDescription: "Short description",
+      shortMax: 160,
+      fullDescription: "Full description",
+      fullMax: 4000,
+    },
+    images: {
+      title: "Product images",
+      add: "Add photo",
+      mainBadge: "Main",
+      remove: "Remove image",
+    },
+    preview: {
+      title: "Preview",
+      addToCart: "Add to cart",
+      noImage: "No photo",
+      nameFallback: "Product name",
+      currencySuffix: " UZS",
+    },
+    pricing: {
+      title: "Price & stock",
+      price: "Price",
+      currency: "UZS",
+      limitedStock: "Limited stock",
+      stock: "Stock quantity",
+      showStock: "Show stock to customers",
+    },
+    visibility: {
+      title: "Category & visibility",
+      category: "Category",
+      noCategory: "No category",
+      status: "Product status",
+      statuses: {
+        active: "Published",
+        out_of_stock: "Out of stock",
+        archived: "Draft / archived",
+      },
+      recommendations: "Add to recommendations",
+    },
+    actions: {
+      saveDraft: "Save as draft",
+      publish: "Publish",
+    },
+    validation: {
+      nameRequired: "Enter a name",
+      priceRequired: "Enter a price",
+    },
+    toasts: {
+      published: "Product published",
+      drafted: "Saved as draft",
+      saveFailed: "Could not save product",
+    },
+  },
+  ru: {
+    title: "Создать товар",
+    basic: {
+      title: "Основная информация",
+      name: "Название",
+      sku: "Артикул (необязательно)",
+      shortDescription: "Краткое описание",
+      shortMax: 160,
+      fullDescription: "Полное описание",
+      fullMax: 4000,
+    },
+    images: {
+      title: "Изображения товара",
+      add: "Добавить фото",
+      mainBadge: "Основное",
+      remove: "Удалить фото",
+    },
+    preview: {
+      title: "Предпросмотр",
+      addToCart: "В корзину",
+      noImage: "Нет фото",
+      nameFallback: "Название",
+      currencySuffix: " сум",
+    },
+    pricing: {
+      title: "Цена и наличие",
+      price: "Цена",
+      currency: "Сум",
+      limitedStock: "Ограниченное наличие",
+      stock: "Наличие на складе",
+      showStock: "Отображать наличие товара",
+    },
+    visibility: {
+      title: "Категория и видимость",
+      category: "Категория",
+      noCategory: "Без категории",
+      status: "Статус товара",
+      statuses: {
+        active: "Опубликован",
+        out_of_stock: "Нет в наличии",
+        archived: "Черновик / архив",
+      },
+      recommendations: "Добавить в рекомендации",
+    },
+    actions: {
+      saveDraft: "Сохранить в черновик",
+      publish: "Опубликовать",
+    },
+    validation: {
+      nameRequired: "Укажите название",
+      priceRequired: "Укажите цену",
+    },
+    toasts: {
+      published: "Товар опубликован",
+      drafted: "Сохранено в черновик",
+      saveFailed: "Не удалось сохранить товар",
+    },
+  },
+  uz: {
+    title: "Mahsulot yaratish",
+    basic: {
+      title: "Asosiy ma’lumot",
+      name: "Nomi",
+      sku: "Artikul (ixtiyoriy)",
+      shortDescription: "Qisqa tavsif",
+      shortMax: 160,
+      fullDescription: "To‘liq tavsif",
+      fullMax: 4000,
+    },
+    images: {
+      title: "Mahsulot rasmlari",
+      add: "Rasm qo‘shish",
+      mainBadge: "Asosiy",
+      remove: "Rasmni o‘chirish",
+    },
+    preview: {
+      title: "Ko‘rib chiqish",
+      addToCart: "Savatga",
+      noImage: "Rasm yo‘q",
+      nameFallback: "Nomi",
+      currencySuffix: " so‘m",
+    },
+    pricing: {
+      title: "Narx va mavjudlik",
+      price: "Narx",
+      currency: "So‘m",
+      limitedStock: "Cheklangan mavjudlik",
+      stock: "Omboridagi soni",
+      showStock: "Mavjudlikni ko‘rsatish",
+    },
+    visibility: {
+      title: "Kategoriya va ko‘rinish",
+      category: "Kategoriya",
+      noCategory: "Kategoriyasiz",
+      status: "Mahsulot holati",
+      statuses: {
+        active: "Nashr qilingan",
+        out_of_stock: "Omborida yo‘q",
+        archived: "Qoralama / arxiv",
+      },
+      recommendations: "Tavsiyalarga qo‘shish",
+    },
+    actions: {
+      saveDraft: "Qoralamaga saqlash",
+      publish: "Nashr qilish",
+    },
+    validation: {
+      nameRequired: "Nomini kiriting",
+      priceRequired: "Narxni kiriting",
+    },
+    toasts: {
+      published: "Mahsulot nashr qilindi",
+      drafted: "Qoralamaga saqlandi",
+      saveFailed: "Mahsulotni saqlab bo‘lmadi",
+    },
+  },
+};
+
+export function getProductCreateCopy(locale: Locale): ProductCreateCopy {
+  return productCreateCopy[locale];
+}

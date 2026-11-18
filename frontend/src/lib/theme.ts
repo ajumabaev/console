@@ -1,0 +1,48 @@
+import type { ThemeMode, ThemePreference } from "@/types/landing";
+
+export const THEME_STORAGE_KEY = "storebox-theme";
+
+export function getSystemTheme(): ThemeMode {
+  if (typeof window === "undefined") return "light";
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+export function readStoredPreference(): ThemePreference {
+  if (typeof window === "undefined") return "system";
+  try {
+    const value = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (value === "light" || value === "dark" || value === "system") return value;
+  } catch {
+    /* ignore */
+  }
+  return "system";
+}
+
+export function resolveTheme(preference: ThemePreference): ThemeMode {
+  return preference === "system" ? getSystemTheme() : preference;
+}
+
+export function applyThemeClass(theme: ThemeMode): void {
+  if (typeof document === "undefined") return;
+  document.documentElement.classList.toggle("dark", theme === "dark");
+  document.documentElement.style.colorScheme = theme;
+}
+
+export function persistThemePreference(preference: ThemePreference): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function subscribeSystemTheme(onChange: (theme: ThemeMode) => void): () => void {
+  if (typeof window === "undefined") return () => undefined;
+  const media = window.matchMedia("(prefers-color-scheme: dark)");
+  const handler = (event: MediaQueryListEvent) => {
+    onChange(event.matches ? "dark" : "light");
+  };
+  media.addEventListener("change", handler);
+  return () => media.removeEventListener("change", handler);
+}

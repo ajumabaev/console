@@ -1,0 +1,1064 @@
+.market-root {
+  /* StoreBox — white/zinc storefront + ink CTA + blue accent */
+  --bg-main: #ffffff;
+  --surface: #f4f4f5;
+  --text-main: #09090b;
+  --muted: #71717a;
+  --gold: #2563eb;
+  --gold-hover: color-mix(in srgb, #2563eb 82%, #09090b);
+  --gold-muted: color-mix(in srgb, #2563eb 18%, #f4f4f5);
+  /* Primary actions: ink */
+  --cta: #09090b;
+  --cta-hover: #27272a;
+  --danger: #b33a3a;
+  --on-gold: #ffffff;
+  --on-cta: #ffffff;
+
+  /* Dark footer band */
+  --footer-bg: #050505;
+  --footer-text: #fcfcfc;
+  --footer-muted: #a3a3aa;
+
+  /* Tailwind semantic aliases (text-gold/bg-gold → accent via --gold) */
+  --cream: var(--bg-main);
+  --canvas: var(--bg-main);
+  --ink: var(--text-main);
+  --stone: #f4f4f5;
+  --rose: var(--gold-muted);
+  --rose-soft: color-mix(in srgb, var(--stone) 80%, var(--gold-muted));
+
+  --radius-card: 1.25rem;
+  --radius-control: 1rem;
+  --radius-pill: 999px;
+  --shadow-soft: 0 12px 32px rgba(10, 10, 10, 0.06);
+  --nav-float-shadow: 0 10px 28px rgba(10, 10, 10, 0.14);
+
+  --header-h: calc(3.75rem + env(safe-area-inset-top, 0px));
+  /* Floating pill nav (StarPay-style) — clearance includes gap above safe area. */
+  --bottom-nav-height: 3.5rem;
+  --bottom-nav-extra: 0px;
+  --bottom-nav-offset: 0.75rem;
+  --bottom-nav-h: calc(
+    var(--bottom-nav-height) + var(--bottom-nav-extra) + var(--bottom-nav-offset) + env(safe-area-inset-bottom, 0px) +
+      var(--tg-safe-bottom, 0px) + 0.5rem
+  );
+  --app-shell-max-width: 28rem;
+  --tg-safe-bottom: 0px;
+  /* Keyboard-stable layout height (set from Telegram viewportStableHeight). */
+  --app-height: 100dvh;
+}
+
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  .market-root {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+    /* Scroll ok; block pinch / double-tap zoom in WebKit & Telegram WebView. */
+    touch-action: manipulation;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    /* Instant scroll — smooth makes back/restore and Next navigations feel laggy in TG. */
+    scroll-behavior: auto;
+    scroll-padding-top: var(--header-h);
+    scroll-padding-bottom: var(--bottom-nav-h);
+    background: var(--bg-main);
+  }
+
+  .market-root.tg-webapp {
+    height: 100%;
+    overscroll-behavior: none;
+  }
+
+  /* Native scrollbars follow Telegram theme; app chrome stays light. */
+  .market-root[data-tg-color-scheme="dark"] {
+    color-scheme: dark;
+  }
+
+  .market-root {
+    margin: 0;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    background: var(--bg-main);
+    color: var(--text-main);
+    font-family: var(--font-body), Inter, system-ui, sans-serif;
+    font-weight: 400;
+    letter-spacing: 0.01em;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    touch-action: manipulation;
+    overscroll-behavior: none;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Keep typing/selection working in fields. */
+  input,
+  textarea,
+  [contenteditable="true"] {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  input[type="search"]::-webkit-search-decoration,
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* Centered phone-width frame (always — Mini App + browser preview). */
+  .app-shell {
+    width: 100%;
+    max-width: var(--app-shell-max-width);
+    margin-inline: auto;
+    min-height: 100dvh;
+    background: var(--bg-main);
+  }
+
+  /* Fixed chrome locked to the same shell width (StarPay parity). */
+  .fixed-frame {
+    left: 0;
+    right: 0;
+    width: auto;
+    max-width: var(--app-shell-max-width);
+    margin-inline: auto;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--gold) 35%, transparent);
+    color: var(--text-main);
+  }
+
+  img {
+    max-width: 100%;
+    display: block;
+  }
+
+  button,
+  a {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+
+.section-title {
+    font-family: var(--font-display), Plus Jakarta Sans, system-ui, sans-serif;
+    font-weight: 800;
+    font-size: clamp(1.5rem, 4.8vw, 2.75rem);
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    text-transform: none;
+    color: var(--text-main);
+    text-align: center;
+    text-wrap: balance;
+    padding-inline: 0.25rem;
+  }
+
+  @media (min-width: 768px) {
+    .section-title {
+      letter-spacing: -0.025em;
+      line-height: 1.1;
+    }
+  }
+
+  .editorial-photo {
+    filter: saturate(0.94) contrast(1.02) brightness(0.98);
+  }
+
+  /* Pickup map: Yandex logo under header (top-left); hide open-in-maps + terms. */
+  .pickup-ymap,
+  .pickup-ymap [class*="ymaps"] {
+    /* html uses touch-action:manipulation which blocks pinch-zoom — restore for map. */
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+
+  .pickup-ymap [class*="copyrights-pane"] {
+    top: calc(var(--header-h) + 0.45rem) !important;
+    bottom: auto !important;
+    left: 0.65rem !important;
+    right: auto !important;
+    z-index: 6 !important;
+    max-width: min(60vw, 14rem);
+    pointer-events: none;
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+
+  /* Keep the Yandex wordmark; drop “open in maps” promo + terms only. */
+  .pickup-ymap [class*="map-copyrights-promo"],
+  .pickup-ymap [class*="gototech"] {
+    display: none !important;
+  }
+
+  .pickup-ymap a[class*="gotoymaps"] {
+    /* Some builds wrap the logo in gotoymaps — keep logo, hide open-in-maps text. */
+    font-size: 0 !important;
+    line-height: 0 !important;
+    color: transparent !important;
+    text-decoration: none !important;
+  }
+
+  .pickup-ymap a[class*="gotoymaps"] img,
+  .pickup-ymap a[class*="gotoymaps"] [class*="copyright__logo"],
+  .pickup-ymap [class*="copyright__logo"],
+  .pickup-ymap [class*="copyright_logo"] {
+    display: inline-block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    color: #000 !important;
+  }
+
+  .pickup-ymap [class*="copyright__agreement"],
+  .pickup-ymap [class*="copyright"] a[href*="legal.yandex"],
+  .pickup-ymap [class*="copyright"] a[href*="/legal/"] {
+    display: none !important;
+  }
+
+  .home-hero {
+    height: 88dvh;
+    max-height: 88dvh;
+    min-height: 28rem;
+  }
+
+  .home-banner {
+    aspect-ratio: 3 / 4;
+    max-height: 88dvh;
+  }
+
+  @media (min-width: 768px) {
+    .home-hero,
+    .home-banner {
+      aspect-ratio: 844 / 474.95;
+      height: min(88dvh, calc(100vw * 474.95 / 844));
+      max-height: 88dvh;
+      min-height: 0;
+    }
+  }
+
+  @media (max-height: 480px) {
+    .home-hero {
+      height: 88dvh;
+      min-height: 0;
+    }
+  }
+
+  @keyframes niko-header-bg-scroll {
+    0% {
+      background-color: transparent;
+      border-bottom-color: transparent;
+    }
+    100% {
+      background-color: var(--bg-main);
+      border-bottom-color: color-mix(in srgb, var(--text-main) 12%, transparent);
+    }
+  }
+
+  .niko-header-scroll-bg {
+    border-bottom: 1px solid transparent;
+    animation: niko-header-bg-scroll linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 140px;
+  }
+
+  .niko-header-flush {
+    border-bottom-width: 0;
+    background-color: var(--bg-main);
+    animation: none;
+    animation-timeline: auto;
+    animation-range: normal;
+  }
+
+  .niko-header-ruled {
+    border-bottom: 1px solid color-mix(in srgb, var(--text-main) 12%, transparent);
+    background-color: var(--bg-main);
+    animation: none;
+    animation-timeline: auto;
+    animation-range: normal;
+  }
+
+  .niko-chips-scroll-bg {
+    border-bottom-width: 0;
+    background-color: var(--bg-main);
+    animation: none;
+    animation-timeline: auto;
+    animation-range: normal;
+  }
+
+  @supports not (animation-timeline: scroll(root)) {
+    .niko-header-scroll-bg.is-scrolled {
+      background-color: var(--bg-main);
+      border-bottom-color: color-mix(in srgb, var(--text-main) 12%, transparent);
+    }
+
+    .niko-header-flush.is-scrolled,
+    .niko-chips-scroll-bg.is-scrolled {
+      background-color: var(--bg-main);
+      border-bottom-color: transparent;
+    }
+  }
+
+  .niko-chrome-blur {
+    background-color: var(--bg-main);
+    border-color: color-mix(in srgb, var(--text-main) 12%, transparent);
+  }
+
+  .catalog-chips {
+    scrollbar-width: none;
+  }
+
+  .catalog-chips::-webkit-scrollbar {
+    display: none;
+  }
+
+  .site-wrap {
+    width: 100%;
+    margin-inline: auto;
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+
+  .hero-shop-cta {
+    position: relative;
+    display: inline-block;
+    padding-bottom: 6px;
+    font-family: var(--font-display), Plus Jakarta Sans, system-ui, sans-serif;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--gold);
+    text-decoration: none;
+  }
+
+  @media (min-width: 768px) {
+    .hero-shop-cta {
+      font-size: 11px;
+      letter-spacing: 0.28em;
+    }
+  }
+
+  .link-line {
+    position: relative;
+    display: inline-block;
+    cursor: pointer;
+    text-decoration: none;
+    transition: color 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .link-line::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: right;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .link-line-on::after {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .link-line:hover {
+      color: var(--gold);
+    }
+
+    .link-line:hover::after {
+      transform: scaleX(1);
+      transform-origin: left;
+    }
+
+    .link-line-on:hover::after {
+      transform: scaleX(0);
+      transform-origin: right;
+    }
+  }
+
+  @media (hover: none) {
+    .link-line:active {
+      color: var(--gold);
+    }
+  }
+
+  .niko-drawer-overlay {
+    opacity: 0;
+    pointer-events: none;
+    background: color-mix(in srgb, #000 72%, transparent);
+    transition: opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .niko-drawer-overlay.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .niko-drawer-overlay.is-leaving {
+    pointer-events: none;
+    transition-duration: 0.16s;
+    transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  .niko-drawer-panel {
+    transform: translate3d(100%, 0, 0);
+    transition: transform 0.68s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+  }
+
+  .niko-drawer-panel.is-open {
+    transform: translate3d(0, 0, 0);
+  }
+
+  .niko-drawer-panel.is-leaving {
+    transition-duration: 0.16s;
+    transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  .niko-modal-panel {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    transition:
+      opacity 0.42s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: opacity, transform;
+  }
+
+  .niko-modal-panel.is-open {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .niko-modal-panel.is-leaving {
+    transition-duration: 0.16s;
+    transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  .niko-action-sheet {
+    --sheet-drag: 0px;
+    /* Same calc shape open/closed so WebKit can interpolate (Telegram Mini App). */
+    transform: translate3d(0, calc(100% + var(--sheet-drag)), 0);
+    transition: transform 0.68s cubic-bezier(0.16, 1, 0.3, 1);
+    will-change: transform;
+    box-shadow: 0 -16px 40px rgba(18, 18, 18, 0.12);
+    border-top-left-radius: var(--radius-card);
+    border-top-right-radius: var(--radius-card);
+    overflow: hidden;
+  }
+
+  .niko-action-sheet.is-open {
+    transform: translate3d(0, calc(0% + var(--sheet-drag)), 0);
+  }
+
+  .niko-action-sheet.is-leaving {
+    transform: translate3d(0, calc(100% + var(--sheet-drag)), 0);
+    transition-duration: 0.16s;
+    transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+    pointer-events: none;
+  }
+
+  .niko-action-sheet.is-dragging {
+    transition: none;
+  }
+
+  .niko-search-sheet {
+    overflow: hidden;
+    background: var(--bg-main);
+    clip-path: inset(0 0 100% 0);
+    transition: clip-path 0.52s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .niko-search-sheet.is-open {
+    clip-path: inset(0);
+  }
+
+  .niko-search-sheet.is-ready:not(.is-leaving) {
+    overflow: auto;
+  }
+
+  .niko-search-sheet.is-leaving {
+    clip-path: inset(0 0 100% 0);
+    pointer-events: none;
+    transition-duration: 0.14s;
+    transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  .niko-search-content {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    pointer-events: none;
+    transition:
+      opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .niko-search-sheet.is-ready .niko-search-content {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+
+  .niko-search-sheet.is-leaving .niko-search-content {
+    opacity: 0;
+    transform: none;
+    transition-duration: 0.04s;
+  }
+
+  /* Product fullscreen media — fade open/close (soft URL like search). */
+  .niko-media-sheet {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .niko-media-sheet.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .niko-media-sheet.is-leaving {
+    opacity: 0;
+    pointer-events: none;
+    transition-duration: 0.18s;
+    transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  .niko-media-sheet.is-page {
+    opacity: 1;
+    pointer-events: auto;
+    transition: none;
+  }
+
+  .niko-media-dragging {
+    transition: none !important;
+  }
+
+  /* Hard /search document (reload / direct) — normal page, no sheet choreography. */
+  .niko-search-sheet.is-page {
+    clip-path: none;
+    overflow: auto;
+    transition: none;
+  }
+
+  .niko-search-sheet.is-page .niko-search-content {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+    transition: none;
+  }
+
+  .niko-search-sheet.is-page.is-leaving {
+    clip-path: none;
+    pointer-events: auto;
+  }
+
+  /* PDP size dropdown — same open/leave language as search sheet.
+     Shadow lives on the shell: overflow/clip on the menu would otherwise eat box-shadow. */
+  .niko-size-menu-shell {
+    filter: drop-shadow(0 14px 28px rgba(18, 18, 18, 0.14));
+  }
+
+  .niko-size-menu {
+    overflow: hidden;
+    background: var(--bg-main);
+    clip-path: inset(0 0 100% 0);
+    transition: clip-path 0.52s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .niko-size-menu.is-open {
+    clip-path: inset(0);
+  }
+
+  .niko-size-menu.is-leaving {
+    clip-path: inset(0 0 100% 0);
+    pointer-events: none;
+    transition-duration: 0.14s;
+    transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  .niko-size-menu-list {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+    transition:
+      opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .niko-size-menu.is-ready .niko-size-menu-list {
+    opacity: 1;
+    transform: none;
+  }
+
+  .niko-size-menu.is-leaving .niko-size-menu-list {
+    opacity: 0;
+    transform: none;
+    transition-duration: 0.04s;
+  }
+
+  .niko-search-line {
+    position: relative;
+  }
+
+  .niko-search-line::before,
+  .niko-search-line::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 1px;
+  }
+
+  .niko-search-line::before {
+    background: color-mix(in srgb, var(--text-main) 25%, transparent);
+  }
+
+  .niko-search-line::after {
+    background: var(--gold);
+    transform: scaleX(0);
+    transform-origin: center;
+    transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .niko-search-line.is-active::after {
+    transform: scaleX(1);
+  }
+
+  .niko-otp-row.is-invalid,
+  .niko-field.is-invalid {
+    animation: niko-otp-shake 0.42s ease;
+  }
+
+  @keyframes niko-otp-caret {
+    0%,
+    50% {
+      opacity: 1;
+    }
+    50.01%,
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes niko-otp-shake {
+    0%,
+    100% {
+      transform: translateX(0);
+    }
+    20% {
+      transform: translateX(-5px);
+    }
+    40% {
+      transform: translateX(5px);
+    }
+    60% {
+      transform: translateX(-3px);
+    }
+    80% {
+      transform: translateX(3px);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .niko-drawer-overlay,
+    .niko-drawer-panel,
+    .niko-modal-panel {
+      transition-duration: 0.18s;
+    }
+
+    .niko-action-sheet,
+    .niko-action-sheet.is-open,
+    .niko-action-sheet.is-leaving {
+      /* Shorten — do not zero. Telegram often reports reduce; sheets must still slide. */
+      transition-duration: 0.22s;
+      transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .niko-search-sheet,
+    .niko-search-sheet.is-open,
+    .niko-search-sheet.is-leaving {
+      transition-duration: 0.2s;
+    }
+
+    .niko-media-sheet,
+    .niko-media-sheet.is-open,
+    .niko-media-sheet.is-ready,
+    .niko-media-sheet.is-leaving {
+      transition-duration: 0.18s;
+    }
+
+    .niko-search-content {
+      transition-duration: 0.18s;
+    }
+
+    .niko-size-menu,
+    .niko-size-menu.is-open,
+    .niko-size-menu.is-leaving {
+      transition-duration: 0.18s;
+    }
+
+    .niko-size-menu-list {
+      transition-duration: 0.18s;
+    }
+
+    .niko-otp-caret,
+    .niko-otp-row.is-invalid,
+    .niko-field.is-invalid {
+      animation: none;
+    }
+  }
+
+  /* Dark luxury footer band */
+  .site-footer {
+    --ink: var(--footer-text);
+    --muted: var(--footer-muted);
+    background-color: var(--footer-bg);
+    border-color: color-mix(in srgb, var(--footer-text) 12%, transparent);
+    font-weight: 500;
+  }
+
+  .site-footer .link-line {
+    font-weight: 500;
+  }
+
+  .site-footer .footer-column-title {
+    color: var(--footer-text);
+    letter-spacing: 0.08em;
+  }
+
+  .nv-card {
+    background: var(--surface);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .nv-soft-shadow {
+    box-shadow: var(--shadow-soft);
+  }
+
+  /* Premium skeleton shimmer — StarPay-style sweep (no heavy blur: kills GPU on TG WebView) */
+  .niko-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: color-mix(in srgb, var(--stone) 78%, var(--ink) 9%);
+    border-radius: var(--radius-card);
+  }
+
+  @keyframes niko-skeleton-shimmer {
+    0% {
+      transform: translate3d(-100%, 0, 0);
+    }
+    100% {
+      transform: translate3d(100%, 0, 0);
+    }
+  }
+
+  @keyframes niko-skeleton-fade {
+    from {
+      opacity: 0.42;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .niko-skeleton-block {
+    animation: niko-skeleton-fade 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .niko-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent 34%,
+      color-mix(in srgb, var(--cream) 35%, transparent) 44%,
+      color-mix(in srgb, var(--cream) 70%, var(--gold) 12%) 50%,
+      color-mix(in srgb, var(--gold) 22%, transparent) 52%,
+      color-mix(in srgb, var(--cream) 35%, transparent) 58%,
+      transparent 68%,
+      transparent 100%
+    );
+    transform: translate3d(-100%, 0, 0);
+    will-change: transform;
+    animation: niko-skeleton-shimmer 1.5s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .niko-skeleton::after {
+      /* Soften — keep a slow sweep so bones don't look dead in Telegram. */
+      animation-duration: 2.4s;
+    }
+
+    .niko-skeleton-block {
+      animation-duration: 0.2s;
+    }
+  }
+
+  /* Button loading spinner (StarPay-style JS rotate + dash morph) */
+  .niko-btn-spinner {
+    display: block;
+    width: 56px;
+    height: 56px;
+    will-change: transform;
+    transform: translateZ(0);
+  }
+
+  .niko-btn-spinner__arc {
+    stroke-dasharray: 28 110;
+    stroke-dashoffset: 0;
+    transform-origin: 28px 28px;
+    transform-box: fill-box;
+    animation: niko-btn-spinner-dash 1.15s ease-in-out infinite;
+  }
+
+  @keyframes niko-btn-spinner-dash {
+    0% {
+      stroke-dasharray: 18 120;
+      stroke-dashoffset: 0;
+    }
+    50% {
+      stroke-dasharray: 92 46;
+      stroke-dashoffset: -28;
+    }
+    100% {
+      stroke-dasharray: 18 120;
+      stroke-dashoffset: -138;
+    }
+  }
+
+  /* Pagination / infinite-scroll — editorial thin rings + gold breath */
+  .niko-page-spinner {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    animation: niko-page-spinner-breathe 2.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
+  }
+
+  .niko-page-spinner__wheel {
+    width: 40px;
+    height: 40px;
+    will-change: transform;
+    transform: translateZ(0);
+  }
+
+  .niko-page-spinner__track {
+    fill: none;
+    stroke: color-mix(in srgb, var(--ink) 12%, transparent);
+    stroke-width: 1.25;
+  }
+
+  .niko-page-spinner__arc {
+    fill: none;
+    stroke: var(--gold);
+    stroke-width: 1.35;
+    stroke-linecap: round;
+    stroke-dasharray: 22 76;
+    stroke-dashoffset: 0;
+    transform-origin: 20px 20px;
+    transform-box: fill-box;
+    animation: niko-page-spinner-sweep 2.2s cubic-bezier(0.4, 0.05, 0.3, 1) infinite;
+  }
+
+  .niko-page-spinner__accent {
+    fill: none;
+    stroke: color-mix(in srgb, var(--gold) 55%, var(--ink) 10%);
+    stroke-width: 0.9;
+    stroke-linecap: round;
+    stroke-dasharray: 8 52;
+    stroke-dashoffset: 0;
+    transform-origin: 20px 20px;
+    transform-box: fill-box;
+    animation: niko-page-spinner-accent 2.2s cubic-bezier(0.4, 0.05, 0.3, 1) infinite;
+  }
+
+  @keyframes niko-page-spinner-breathe {
+    0%,
+    100% {
+      opacity: 0.72;
+      filter: saturate(0.95);
+    }
+    50% {
+      opacity: 1;
+      filter: saturate(1.08);
+    }
+  }
+
+  @keyframes niko-page-spinner-sweep {
+    0% {
+      stroke-dasharray: 14 84;
+      stroke-dashoffset: 0;
+    }
+    45% {
+      stroke-dasharray: 48 50;
+      stroke-dashoffset: -28;
+    }
+    100% {
+      stroke-dasharray: 14 84;
+      stroke-dashoffset: -98;
+    }
+  }
+
+  @keyframes niko-page-spinner-accent {
+    0% {
+      stroke-dasharray: 6 54;
+      stroke-dashoffset: 0;
+    }
+    50% {
+      stroke-dasharray: 22 38;
+      stroke-dashoffset: 36;
+    }
+    100% {
+      stroke-dasharray: 6 54;
+      stroke-dashoffset: 60;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .niko-btn-spinner__arc {
+      animation: none;
+    }
+
+    .niko-page-spinner {
+      animation: none;
+      opacity: 0.9;
+    }
+
+    .niko-page-spinner__arc,
+    .niko-page-spinner__accent {
+      animation: none;
+    }
+  }
+
+
+/* Product rich text (description / care / ingredients) */
+.rich-text-content p {
+  margin: 0 0 0.85rem;
+}
+
+.rich-text-content ul,
+.rich-text-content ol {
+  margin: 0 0 0.85rem;
+  padding-left: 1.25rem;
+}
+
+.rich-text-content li {
+  margin: 0.25rem 0;
+}
+
+.rich-text-content blockquote {
+  margin: 0 0 0.85rem;
+  padding-left: 0.9rem;
+  border-left: 2px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.rich-text-content h2,
+.rich-text-content h3,
+.rich-text-content h4 {
+  color: var(--ink);
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0.2rem 0 0.7rem;
+}
+
+.rich-text-content h2 {
+  font-size: 1.15rem;
+}
+
+.rich-text-content h3 {
+  font-size: 1.05rem;
+}
+
+.rich-text-content h4 {
+  font-size: 1rem;
+}
+
+.rich-text-content a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+
+.rich-text-content > :last-child {
+  margin-bottom: 0;
+}
+
+/* Toast — StarPay motion stack, StoreBox chrome */
+.nv-toast-viewport {
+  pointer-events: none;
+  position: fixed;
+  inset-inline: 0;
+  top: calc(env(safe-area-inset-top, 0px) + 1rem);
+  z-index: 200;
+  display: flex;
+  justify-content: center;
+  padding-inline: 1rem;
+  max-width: var(--app-shell-max-width);
+  margin-inline: auto;
+  width: auto;
+}
+
+.nv-toast-stack {
+  position: relative;
+  width: 100%;
+  max-width: 22rem;
+  min-height: 3.25rem;
+}
+
+.nv-toast {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 0.75rem;
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  background-color: var(--surface);
+  box-shadow: var(--nav-float-shadow);
+  color: var(--ink);
+  padding: 0.75rem 1rem 0.75rem 0.75rem;
+  font-family: var(--font-display), Plus Jakarta Sans, system-ui, sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.nv-toast__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 9999px;
+  background-color: var(--stone);
+}
+
+.nv-toast__message {
+  min-width: 0;
+  flex: 1;
+}
+

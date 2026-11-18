@@ -1,0 +1,2 @@
+/** Blocking boot: must run before first paint to avoid light→system flash. */
+export const themeBootScript = `(function(){try{var d=document.documentElement;var k='storebox-theme';var s=null;try{s=localStorage.getItem(k)}catch(e){}var dark=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',dark);d.style.colorScheme=dark?'dark':'light';d.dataset.themeBoot='1'}catch(e){}})();`;

@@ -1,0 +1,5 @@
+/** Head: expose stored avatar before body paint (for CSS + store hydrate). */
+export const avatarBootScript = `(function(){try{var d=document.documentElement;var k='storebox-profile-avatar';var u=null;try{u=localStorage.getItem(k)}catch(e){}if(u&&u.indexOf('data:image/')===0){window.__STOREBOX_PROFILE_AVATAR__=u;d.setAttribute('data-has-avatar','1')}else{window.__STOREBOX_PROFILE_AVATAR__=null;d.setAttribute('data-has-avatar','0')}}catch(e){try{document.documentElement.setAttribute('data-has-avatar','0')}catch(err){}}})();`;
+
+/** Body end: stamp src onto avatar slots before React paints over them. */
+export const avatarApplyScript = `(function(){try{var u=window.__STOREBOX_PROFILE_AVATAR__;var nodes=document.querySelectorAll('[data-avatar-image]');if(typeof u==='string'&&u.indexOf('data:image/')===0){for(var i=0;i<nodes.length;i++){nodes[i].setAttribute('src',u)}}document.documentElement.setAttribute('data-avatar-boot','1')}catch(e){try{document.documentElement.setAttribute('data-avatar-boot','1')}catch(err){}}})();`;

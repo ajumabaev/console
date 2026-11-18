@@ -1,0 +1,75 @@
+/** Single-language storefront UI copy (seller catalog content comes from API). */
+export const storefrontCopy = {
+  nav: {
+    home: "Home",
+    search: "Search",
+    cart: "Cart",
+    orders: "Orders",
+  },
+  catalog: {
+    emptyTitle: "Catalog is empty",
+    emptyBody: "This store has no products yet. Check back later.",
+    all: "All",
+    outOfStock: "Out of stock",
+  },
+  search: {
+    placeholder: "Search products",
+    emptyTitle: "No results",
+    emptyBody: "Try a different name or SKU.",
+    idleTitle: "Search the catalog",
+    idleBody: "Type a product name or SKU.",
+  },
+  product: {
+    addToCart: "Add to cart",
+    inCart: "In cart",
+    outOfStock: "Out of stock",
+    back: "Back",
+    notFoundTitle: "Product not found",
+    notFoundBody: "This product is unavailable in this store.",
+  },
+  cart: {
+    title: "Cart",
+    emptyTitle: "Cart is empty",
+    emptyBody: "Browse the catalog and add something you like.",
+    checkout: "Checkout",
+    total: "Total",
+    remove: "Remove",
+  },
+  checkout: {
+    title: "Checkout",
+    name: "Name",
+    namePlaceholder: "Your name",
+    phone: "Phone",
+    placeOrder: "Place order",
+    emptyTitle: "Nothing to checkout",
+    emptyBody: "Your cart is empty.",
+    successToast: "Order placed",
+    nameRequired: "Enter your name",
+    phoneRequired: "Enter a valid phone number",
+  },
+  orders: {
+    title: "Orders",
+    phoneHint: "Enter the phone used at checkout",
+    lookUp: "Find orders",
+    emptyTitle: "No orders yet",
+    emptyBody: "Orders placed with this phone will show up here.",
+    detailTitle: "Order",
+    items: "Items",
+    status: {
+      processing: "Processing",
+      completed: "Completed",
+      cancelled: "Cancelled",
+    },
+    notFoundTitle: "Order not found",
+    notFoundBody: "Check the order number and phone.",
+    phoneRequired: "Phone is required",
+  },
+  common: {
+    retry: "Try again",
+    loading: "Loading",
+    errorTitle: "Something went wrong",
+    currencySuffix: true,
+  },
+} as const;
+
+export type StorefrontCopy = typeof storefrontCopy;

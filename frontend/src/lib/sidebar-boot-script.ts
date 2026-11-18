@@ -1,0 +1,2 @@
+/** Blocking boot: apply stored sidebar width before first paint. */
+export const sidebarBootScript = `(function(){try{var d=document.documentElement;var k='storebox-sidebar-width';var raw=null;try{raw=localStorage.getItem(k)}catch(e){}var w=240;if(raw){var n=Number(raw);if(Number.isFinite(n))w=Math.min(280,Math.max(56,Math.round(n)))}d.style.setProperty('--sidebar-boot-width',w+'px');d.dataset.sidebarWidth=String(w);d.dataset.sidebarBoot='1'}catch(e){}})();`;

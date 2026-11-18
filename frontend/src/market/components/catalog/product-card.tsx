@@ -1,0 +1,79 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+import { Cover } from "@/market/components/media/cover";
+import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
+import { ProductCardSkeleton } from "@/market/components/ui/skeleton";
+import { mediaUrl, type ProductCard as ProductCardData } from "@/market/lib/catalog";
+import { observeProductPrefetch, prefetchProductIntent, warmProductHeroImages } from "@/market/lib/prefetch-product";
+import { useDisplayCurrency } from "@/market/lib/use-display-currency";
+
+export function ProductCard({
+  product,
+  currency: _currency,
+}: {
+  product: ProductCardData;
+  /** @deprecated Prefer profile/guest display currency via useDisplayCurrency. */
+  currency?: string;
+}) {
+  const { formatUsd } = useDisplayCurrency();
+  const router = useLocalizedRouter();
+  const rootRef = useRef<HTMLElement>(null);
+  const src = mediaUrl(product.cover);
+  const warmedRef = useRef(false);
+
+  const warmHero = () => {
+    if (src) warmProductHeroImages([src]);
+  };
+
+  const warmIntent = (includeRelated: boolean) => {
+    warmHero();
+    if (warmedRef.current) return;
+    warmedRef.current = true;
+    prefetchProductIntent(product.slug, {
+      coverUrl: src || undefined,
+      prefetchRoute: (href) => router.prefetch(href),
+      includeRelated,
+    });
+  };
+
+  // Viewport: light warm (no related). Hover/tap: hero + full intent.
+  useEffect(() => {
+    warmedRef.current = false;
+    return observeProductPrefetch(rootRef.current, () => warmIntent(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- warm once per slug mount
+  }, [product.slug]);
+
+  return (
+    <article
+      ref={rootRef}
+      className="min-w-0"
+      onPointerEnter={() => warmIntent(true)}
+      onFocus={() => warmIntent(true)}
+      onTouchStart={warmHero}
+    >
+      <LocalizedLink href={`/product/${product.slug}`} className="block min-w-0" prefetch>
+        <div className="relative aspect-[3/4] overflow-hidden rounded-card bg-surface">
+          {src ? (
+            <Cover src={src} alt={product.name} sizes="(min-width: 768px) 30vw, 50vw" quality={75} />
+          ) : (
+            <div className="h-full w-full bg-stone" />
+          )}
+        </div>
+        <div className="mt-3 space-y-1 text-left sm:mt-4 sm:space-y-1.5">
+          {product.price_from_usd ? (
+            <p className="font-display text-[15px] font-bold leading-snug tracking-tight text-ink sm:text-[16px]">
+              {formatUsd(product.price_from_usd)}
+            </p>
+          ) : null}
+          <h3 className="font-sans text-[13px] font-medium tracking-wide text-muted sm:text-[14px]">
+            {product.name}
+          </h3>
+        </div>
+      </LocalizedLink>
+    </article>
+  );
+}
+
+export { ProductCardSkeleton };

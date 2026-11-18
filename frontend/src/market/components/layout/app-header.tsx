@@ -1,0 +1,41 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+
+import { dictionaries } from "@/market/lib/i18n";
+import { useHeaderTitleState } from "@/market/lib/hooks/use-page-header-title";
+import { resolveAppHeaderTitle } from "@/market/lib/route-titles";
+import { useClientLocale } from "@/market/lib/use-client-locale";
+import { cn } from "@/market/lib/cn";
+import { Skeleton } from "@/market/components/ui/skeleton";
+
+/** Title-only top bar (StarPay-style page title; no search/cart/profile chrome). */
+export function AppHeader() {
+  const pathname = usePathname() || "/";
+  const { locale } = useClientLocale();
+  const t = dictionaries[locale];
+  const routeTitle = resolveAppHeaderTitle(pathname, t);
+  const titleState = useHeaderTitleState();
+  const title = titleState.mode === "title" ? titleState.title : routeTitle;
+  const titleLoading = titleState.mode === "loading";
+
+  return (
+    <header
+      className={cn(
+        "fixed-frame fixed inset-x-0 top-0 z-50 h-[var(--header-h)]",
+        "niko-header-flush bg-cream",
+        "pt-[env(safe-area-inset-top,0px)]",
+      )}
+    >
+      <div className="flex h-full items-center justify-center px-4">
+        {titleLoading ? (
+          <Skeleton className="h-4 w-36" />
+        ) : (
+          <h1 className="max-w-[80%] truncate text-center font-display text-base font-extrabold tracking-tight text-ink">
+            {title}
+          </h1>
+        )}
+      </div>
+    </header>
+  );
+}
