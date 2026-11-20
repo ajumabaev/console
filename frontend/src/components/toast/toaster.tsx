@@ -19,7 +19,7 @@ const TOAST_ICON: Record<
 > = {
   success: { Icon: CheckCircle2, tint: "var(--success)" },
   error: { Icon: XCircle, tint: "var(--danger)" },
-  warning: { Icon: AlertTriangle, tint: "var(--accent)" },
+  warning: { Icon: AlertTriangle, tint: "#f59e0b" },
   info: { Icon: Info, tint: "var(--accent)" },
 };
 
@@ -34,18 +34,20 @@ function ToastItemUI({ toast, index }: { toast: ToastItem; index: number }) {
   return (
     <div
       className={cn(
-        "pointer-events-auto absolute inset-x-0 transition-[opacity,transform] duration-300 ease-out",
-        index === 0 ? "z-30 translate-y-0 scale-100 opacity-100" : "",
-        index === 1 ? "z-20 translate-y-3 scale-[0.97] opacity-95" : "",
-        index >= 2 ? "z-10 translate-y-6 scale-[0.94] opacity-0" : "",
+        "pointer-events-auto absolute inset-x-0",
+        index === 0 && "z-30 animate-toast-in",
+        index === 1 &&
+          "z-20 translate-y-3 scale-[0.97] opacity-95 transition-[opacity,transform] duration-150 ease-out",
+        index >= 2 &&
+          "z-10 translate-y-6 scale-[0.94] opacity-0 transition-[opacity,transform] duration-150 ease-out",
       )}
       role={toast.type === "error" ? "alert" : "status"}
     >
-      <div className="flex w-full items-center gap-3 rounded-full border border-border bg-canvas px-3 py-3 shadow-sm">
+      <div className="flex w-full items-center gap-3 rounded-full bg-[#1a1a1d] px-3 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.45)]">
         <span
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
           style={{
-            backgroundColor: `color-mix(in srgb, ${tint} 16%, var(--surface))`,
+            backgroundColor: `color-mix(in srgb, ${tint} 18%, transparent)`,
             color: tint,
           }}
           aria-hidden

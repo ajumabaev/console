@@ -13,6 +13,8 @@ type TablePaginationProps = {
   onPageChange: (page: number) => void;
   previousLabel?: string;
   nextLabel?: string;
+  /** Inside `bg-surface` boxes use inset so controls stay visible. */
+  controlsTone?: "surface" | "inset";
 };
 
 export function TablePagination({
@@ -23,6 +25,7 @@ export function TablePagination({
   onPageChange,
   previousLabel = "Previous page",
   nextLabel = "Next page",
+  controlsTone = "surface",
 }: TablePaginationProps) {
   if (total === 0) return null;
 
@@ -30,6 +33,7 @@ export function TablePagination({
   const canPrev = page > 1;
   const canNext = page < pageCount;
   const showControls = pageCount > 1;
+  const controlBg = controlsTone === "inset" ? "bg-inset" : "bg-surface";
 
   return (
     <div
@@ -45,7 +49,10 @@ export function TablePagination({
             type="button"
             disabled={!canPrev}
             onClick={() => onPageChange(page - 1)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted transition-colors hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+            className={cn(
+              "inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:pointer-events-none disabled:opacity-40",
+              controlBg,
+            )}
             aria-label={previousLabel}
           >
             <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
@@ -65,7 +72,7 @@ export function TablePagination({
                   "inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-sm tabular-nums transition-colors",
                   token === page
                     ? "bg-accent font-semibold text-on-accent"
-                    : "bg-surface font-medium text-muted hover:text-ink",
+                    : cn(controlBg, "font-medium text-muted hover:text-ink"),
                 )}
               >
                 {token}
@@ -76,7 +83,10 @@ export function TablePagination({
             type="button"
             disabled={!canNext}
             onClick={() => onPageChange(page + 1)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted transition-colors hover:text-ink disabled:pointer-events-none disabled:opacity-40"
+            className={cn(
+              "inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:pointer-events-none disabled:opacity-40",
+              controlBg,
+            )}
             aria-label={nextLabel}
           >
             <ChevronRight className="h-4 w-4" strokeWidth={1.75} />

@@ -27,7 +27,7 @@ export function LoginReasonToast({ copy, reason }: LoginReasonToastProps) {
       reason === "session_expired"
         ? copy.toastSessionExpired
         : copy.toastAuthRequired,
-      "error",
+      reason === "session_expired" ? "warning" : "info",
     );
 
     const next = new URLSearchParams(searchParams.toString());

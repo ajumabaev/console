@@ -10,6 +10,8 @@ export type ProductsPageCopy = {
   allCategories: string;
   sortNew: string;
   tabs: Record<ProductTabKey, { label: string; count: string }>;
+  /** Mobile card header, e.g. "Товар №{id}". */
+  cardTitle: string;
   columns: {
     product: string;
     category: string;
@@ -32,8 +34,8 @@ export type ProductsPageCopy = {
     confirm: string;
   };
   confirm: {
-    deleteOne: string;
-    deleteSelected: string;
+    deleteOne: { title: string; description: string };
+    deleteSelected: { title: string; description: string };
   };
   toasts: {
     deleted: string;
@@ -64,6 +66,7 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
       outOfStock: { label: "Out of stock", count: "4" },
       archived: { label: "Archive", count: "6" },
     },
+    cardTitle: "Product №{id}",
     columns: {
       product: "Product",
       category: "Category",
@@ -78,8 +81,8 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     },
     currencySuffix: " UZS",
     skuPrefix: "SKU ",
-    showing: "Showing {from}–{to} of {total} products",
-    showingTotal: "Showing {total} products",
+    showing: "Showing {from}–{to} of {total}",
+    showingTotal: "Showing {total}",
     empty: {
       title: "No products found",
       description: "Try another filter or add your first product.",
@@ -93,8 +96,14 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
       confirm: "Confirm",
     },
     confirm: {
-      deleteOne: "Delete this product? This cannot be undone.",
-      deleteSelected: "Delete selected products? This cannot be undone.",
+      deleteOne: {
+        title: "Delete this product?",
+        description: "This action cannot be undone.",
+      },
+      deleteSelected: {
+        title: "Delete selected products?",
+        description: "This action cannot be undone.",
+      },
     },
     toasts: {
       deleted: "Product deleted",
@@ -195,6 +204,7 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
       outOfStock: { label: "Нет в наличии", count: "4" },
       archived: { label: "Архив", count: "6" },
     },
+    cardTitle: "Товар №{id}",
     columns: {
       product: "Товар",
       category: "Категория",
@@ -209,8 +219,8 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     },
     currencySuffix: " сум",
     skuPrefix: "Арт. ",
-    showing: "Показано {from}–{to} из {total} товаров",
-    showingTotal: "Показано {total} товаров",
+    showing: "Показано {from}–{to} из {total}",
+    showingTotal: "Показано {total}",
     empty: {
       title: "Товаров не найдено",
       description: "Попробуйте другой фильтр или добавьте первый товар.",
@@ -224,8 +234,14 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
       confirm: "Подтвердить",
     },
     confirm: {
-      deleteOne: "Удалить этот товар? Это действие нельзя отменить.",
-      deleteSelected: "Удалить выбранные товары? Это действие нельзя отменить.",
+      deleteOne: {
+        title: "Удалить этот товар?",
+        description: "Это действие нельзя отменить.",
+      },
+      deleteSelected: {
+        title: "Удалить выбранные товары?",
+        description: "Это действие нельзя отменить.",
+      },
     },
     toasts: {
       deleted: "Товар удалён",
@@ -326,6 +342,7 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
       outOfStock: { label: "Tugagan", count: "4" },
       archived: { label: "Arxiv", count: "6" },
     },
+    cardTitle: "Mahsulot №{id}",
     columns: {
       product: "Mahsulot",
       category: "Kategoriya",
@@ -340,8 +357,8 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     },
     currencySuffix: " so‘m",
     skuPrefix: "Art. ",
-    showing: "{from}–{to} / {total} mahsulot ko‘rsatilmoqda",
-    showingTotal: "{total} ta mahsulot ko‘rsatilmoqda",
+    showing: "{total} dan {from}–{to} ko‘rsatilmoqda",
+    showingTotal: "Ko‘rsatilmoqda: {total}",
     empty: {
       title: "Mahsulot topilmadi",
       description: "Boshqa filtrni sinab ko‘ring yoki birinchi mahsulotni qo‘shing.",
@@ -355,8 +372,14 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
       confirm: "Tasdiqlash",
     },
     confirm: {
-      deleteOne: "Bu mahsulotni o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.",
-      deleteSelected: "Tanlangan mahsulotlarni o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.",
+      deleteOne: {
+        title: "Bu mahsulotni o‘chirasizmi?",
+        description: "Bu amalni qaytarib bo‘lmaydi.",
+      },
+      deleteSelected: {
+        title: "Tanlangan mahsulotlarni o‘chirasizmi?",
+        description: "Bu amalni qaytarib bo‘lmaydi.",
+      },
     },
     toasts: {
       deleted: "Mahsulot o‘chirildi",

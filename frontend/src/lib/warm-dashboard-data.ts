@@ -12,12 +12,16 @@ import {
   fetchBotEvents,
   fetchCategoriesList,
   fetchCategory,
+  fetchCustomer,
   fetchCustomersList,
   fetchMeSettings,
+  fetchOrder,
   fetchOrdersList,
   fetchOverview,
+  fetchProduct,
   fetchProductsList,
 } from "@/lib/api-queries";
+import { isStoreDataEnabled } from "@/lib/dashboard-gate";
 import { fetchQueryCache, QUERY_KEYS } from "@/lib/query-cache";
 
 export const DASHBOARD_PRIMARY_ROUTES = [
@@ -49,6 +53,8 @@ function bareDashboardPath(href: string): string {
  */
 export function warmDashboardRoute(href: string): void {
   if (typeof window === "undefined") return;
+  // Plan / market gate — backend 403s these until setup is done.
+  if (!isStoreDataEnabled()) return;
 
   const bare = bareDashboardPath(href);
 
@@ -68,6 +74,21 @@ export function warmDashboardRoute(href: string): void {
       fetchQueryCache(QUERY_KEYS.categories, () => fetchCategoriesList()),
     );
     return;
+  }
+  {
+    const productMatch = bare.match(/^\/dashboard\/products\/(\d+)$/);
+    if (productMatch) {
+      const productId = Number(productMatch[1]);
+      run(() =>
+        fetchQueryCache(QUERY_KEYS.categories, () => fetchCategoriesList()),
+      );
+      run(() =>
+        fetchQueryCache(QUERY_KEYS.product(productId), () =>
+          fetchProduct(productId),
+        ),
+      );
+      return;
+    }
   }
   if (
     bare === "/dashboard/categories" ||
@@ -99,6 +120,28 @@ export function warmDashboardRoute(href: string): void {
     );
     return;
   }
+  {
+    const customerMatch = bare.match(/^\/dashboard\/customers\/(\d+)$/);
+    if (customerMatch) {
+      const customerId = Number(customerMatch[1]);
+      run(() =>
+        fetchQueryCache(QUERY_KEYS.customer(customerId), () =>
+          fetchCustomer(customerId),
+        ),
+      );
+      return;
+    }
+  }
+  {
+    const orderMatch = bare.match(/^\/dashboard\/orders\/(\d+)$/);
+    if (orderMatch) {
+      const orderId = Number(orderMatch[1]);
+      run(() =>
+        fetchQueryCache(QUERY_KEYS.order(orderId), () => fetchOrder(orderId)),
+      );
+      return;
+    }
+  }
   if (bare === "/dashboard/analytics") {
     run(async () => {
       await Promise.allSettled([
@@ -111,8 +154,20 @@ export function warmDashboardRoute(href: string): void {
         fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "profitable"), () =>
           fetchAnalyticsProducts("7d", "profitable"),
         ),
+        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "unpopular"), () =>
+          fetchAnalyticsProducts("7d", "unpopular"),
+        ),
+        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "low_stock"), () =>
+          fetchAnalyticsProducts("7d", "low_stock"),
+        ),
         fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "new"), () =>
           fetchAnalyticsCustomers("7d", "new"),
+        ),
+        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "active"), () =>
+          fetchAnalyticsCustomers("7d", "active"),
+        ),
+        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "total"), () =>
+          fetchAnalyticsCustomers("7d", "total"),
         ),
       ]);
     });
@@ -142,6 +197,7 @@ export function warmDashboardRoute(href: string): void {
 /** Boot idle layer: warm primary dashboard APIs in the background. */
 export function warmDashboardApp(): void {
   if (typeof window === "undefined") return;
+  if (!isStoreDataEnabled()) return;
   for (const href of DASHBOARD_PRIMARY_ROUTES) {
     warmDashboardRoute(href);
   }
@@ -150,6 +206,7 @@ export function warmDashboardApp(): void {
 /** Secondary idle layer: analytics / bot / settings payloads. */
 export function warmDashboardSecondary(): void {
   if (typeof window === "undefined") return;
+  if (!isStoreDataEnabled()) return;
   for (const href of DASHBOARD_SECONDARY_ROUTES) {
     warmDashboardRoute(href);
   }
@@ -158,6 +215,7 @@ export function warmDashboardSecondary(): void {
 /** Warm routes near the current nav item (prev/next + current). */
 export function warmDashboardNeighbors(currentHref: string): void {
   if (typeof window === "undefined") return;
+  if (!isStoreDataEnabled()) return;
   const order = [
     ...DASHBOARD_PRIMARY_ROUTES,
     ...DASHBOARD_SECONDARY_ROUTES,

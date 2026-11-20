@@ -13,6 +13,13 @@ export type FilterCopy = {
   statusPrefix: string;
   categoryAll: string;
   customersAll: string;
+  /** ActionSheet headers (not the selected trigger label). */
+  sheetPeriod: string;
+  sheetStatus: string;
+  sheetCategory: string;
+  sheetSort: string;
+  sheetKind: string;
+  sheetAction: string;
 };
 
 const filtersCopy: Record<Locale, FilterCopy> = {
@@ -41,6 +48,12 @@ const filtersCopy: Record<Locale, FilterCopy> = {
     statusPrefix: "Status: ",
     categoryAll: "All categories",
     customersAll: "All customers",
+    sheetPeriod: "Choose period",
+    sheetStatus: "Choose status",
+    sheetCategory: "Choose category",
+    sheetSort: "Choose sort",
+    sheetKind: "Choose type",
+    sheetAction: "Choose action",
   },
   ru: {
     periods: {
@@ -67,6 +80,12 @@ const filtersCopy: Record<Locale, FilterCopy> = {
     statusPrefix: "Статус: ",
     categoryAll: "Все категории",
     customersAll: "Все клиенты",
+    sheetPeriod: "Выберите период",
+    sheetStatus: "Выберите статус",
+    sheetCategory: "Выберите категорию",
+    sheetSort: "Выберите сортировку",
+    sheetKind: "Выберите тип",
+    sheetAction: "Выберите действие",
   },
   uz: {
     periods: {
@@ -93,6 +112,12 @@ const filtersCopy: Record<Locale, FilterCopy> = {
     statusPrefix: "Holat: ",
     categoryAll: "Barcha kategoriyalar",
     customersAll: "Barcha mijozlar",
+    sheetPeriod: "Davrni tanlang",
+    sheetStatus: "Holatni tanlang",
+    sheetCategory: "Kategoriyani tanlang",
+    sheetSort: "Saralashni tanlang",
+    sheetKind: "Turini tanlang",
+    sheetAction: "Amalni tanlang",
   },
 };
 

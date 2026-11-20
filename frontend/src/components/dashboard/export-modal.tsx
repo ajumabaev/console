@@ -10,6 +10,7 @@ import {
   type ExportFormat,
 } from "@/content/dashboard/export";
 import { cn } from "@/lib/cn";
+import { useDashboardLayer } from "@/lib/dashboard-layer";
 import {
   downloadExportFile,
   type ExportColumn,
@@ -37,6 +38,8 @@ export function ExportModal({
   const copy = useMemo(() => getExportModalCopy(locale), [locale]);
   const titleId = useId();
   const [format, setFormat] = useState<ExportFormat>("csv");
+
+  useDashboardLayer(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -66,7 +69,7 @@ export function ExportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
       <button
         type="button"
         className="absolute inset-0 bg-black/50"
@@ -77,7 +80,7 @@ export function ExportModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-5 text-ink shadow-[0_16px_48px_rgb(0_0_0/0.14)] dark:shadow-[0_16px_48px_rgb(0_0_0/0.45)]"
+        className="relative z-10 w-full max-w-md rounded-t-2xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-[0_16px_48px_rgb(0_0_0/0.14)] dark:shadow-[0_16px_48px_rgb(0_0_0/0.45)] sm:rounded-2xl sm:pb-5"
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
@@ -126,7 +129,7 @@ export function ExportModal({
         </fieldset>
 
         <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="ghost" className="rounded-full" onClick={onClose}>
+          <Button type="button" variant="outline" className="rounded-full" onClick={onClose}>
             {copy.cancel}
           </Button>
           <Button

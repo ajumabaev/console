@@ -9,6 +9,7 @@ import type {
 /** Companion cookie — UX gate for proxy/RSC. JWT cookies are the trust boundary. */
 export const AUTH_SESSION_COOKIE = "storebox-session";
 
+/** Match backend SESSION_TTL_DAYS / REFRESH_TTL_DAYS (30d). */
 const MAX_AGE_SEC = 60 * 60 * 24 * 30;
 
 export type AuthRole = SessionRole;

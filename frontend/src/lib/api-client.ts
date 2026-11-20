@@ -1,4 +1,10 @@
+import { clearAuthSessionCookie } from "@/lib/auth-session";
 import type { ApiErrorBody } from "@/types/api";
+import {
+  DEFAULT_LOCALE,
+  getLocaleFromPathname,
+  localizePath,
+} from "@/lib/locale";
 
 export class ApiError extends Error {
   readonly detail: string;
@@ -67,15 +73,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function parseErrorBody(data: unknown): ApiErrorBody {
   if (!isRecord(data)) {
-    return { detail: "Request failed", code: "REQUEST_FAILED" };
+    return { detail: "", code: "REQUEST_FAILED" };
   }
   const detail =
     typeof data.detail === "string" && data.detail.trim()
-      ? data.detail
-      : "Request failed";
+      ? data.detail.trim()
+      : "";
   const code =
     typeof data.code === "string" && data.code.trim()
-      ? data.code
+      ? data.code.trim()
       : "REQUEST_FAILED";
   return { detail, code };
 }
@@ -112,14 +118,28 @@ function shouldAttemptRefresh(path: string, skip?: boolean): boolean {
   return true;
 }
 
+function redirectToLogin(): void {
+  if (typeof window === "undefined") return;
+  const { pathname, search } = window.location;
+  if (pathname.includes("/login")) return;
+  clearAuthSessionCookie();
+  const locale = getLocaleFromPathname(pathname) ?? DEFAULT_LOCALE;
+  const next = encodeURIComponent(`${pathname}${search}`);
+  window.location.assign(
+    localizePath(`/login?next=${next}&reason=auth`, locale),
+  );
+}
+
 export async function apiFetch<T>(
   path: string,
   init: ApiFetchOptions = {},
 ): Promise<T> {
   const { body, skipAuthRefresh, headers: initHeaders, ...rest } = init;
   const headers = new Headers(initHeaders);
+  const isFormData =
+    typeof FormData !== "undefined" && body instanceof FormData;
 
-  if (body !== undefined && !headers.has("Content-Type")) {
+  if (body !== undefined && !isFormData && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   if (!headers.has("Accept")) {
@@ -132,14 +152,19 @@ export async function apiFetch<T>(
       headers,
       credentials: "include",
       cache: "no-store",
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body:
+        body === undefined
+          ? undefined
+          : isFormData
+            ? (body as FormData)
+            : JSON.stringify(body),
     });
 
   let res: Response;
   try {
     res = await doFetch();
   } catch {
-    throw new ApiError("Network error", "NETWORK_ERROR", 0);
+    throw new ApiError("", "NETWORK_ERROR", 0);
   }
 
   if (res.status === 401 && shouldAttemptRefresh(path, skipAuthRefresh)) {
@@ -148,7 +173,7 @@ export async function apiFetch<T>(
       try {
         res = await doFetch();
       } catch {
-        throw new ApiError("Network error", "NETWORK_ERROR", 0);
+        throw new ApiError("", "NETWORK_ERROR", 0);
       }
     }
   }
@@ -161,6 +186,13 @@ export async function apiFetch<T>(
 
   if (!res.ok) {
     const err = parseErrorBody(data);
+    if (
+      res.status === 401 &&
+      typeof window !== "undefined" &&
+      !skipAuthRefresh
+    ) {
+      redirectToLogin();
+    }
     throw new ApiError(err.detail, err.code, res.status);
   }
 

@@ -15,11 +15,24 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react"],
   },
+  // Avoid packing webpack cache to disk in Docker — SIGKILL on restart
+  // was corrupting pack JSON (Unexpected non-whitespace after JSON.parse).
+  webpack: (config, { dev }) => {
+    if (dev) {
+      config.cache = false;
+    }
+    return config;
+  },
   async rewrites() {
+    const backendOrigin = apiProxyTarget.replace(/\/api\/?$/, "");
     return [
       {
         source: "/api/:path*",
         destination: `${apiProxyTarget}/api/:path*`,
+      },
+      {
+        source: "/media/:path*",
+        destination: `${backendOrigin}/media/:path*`,
       },
     ];
   },

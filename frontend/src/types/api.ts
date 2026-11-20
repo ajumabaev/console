@@ -125,12 +125,26 @@ export type NavBadges = {
   customers: number;
 };
 
+export type PaymentMethodBrand = "humo" | "uzcard" | "unknown";
+
+/** Safe payment method surface — never includes full PAN. */
+export type PaymentMethodPublic = {
+  last4: string;
+  holder_first_name: string;
+  holder_last_name: string;
+  brand: PaymentMethodBrand;
+};
+
 export type MarketSetup = {
   required: boolean;
   store_name: string;
   description: string;
   bot_username: string;
   has_token: boolean;
+  /** False until start_bot succeeds — gate must not skip to payment on token alone. */
+  bot_running: boolean;
+  has_payment_method: boolean;
+  payment_method: PaymentMethodPublic | null;
   notify_telegram: string;
 };
 
@@ -139,7 +153,37 @@ export type StoreSetupRequest = {
   description?: string;
   bot_token?: string;
   bot_username: string;
+};
+
+export type PaymentMethodPutRequest = {
+  card_number: string;
+  holder_first_name: string;
+  holder_last_name: string;
+};
+
+export type PaymentMethodPutResponse = {
+  has_payment_method: boolean;
+  payment_method: PaymentMethodPublic;
+  market_setup: MarketSetup;
+};
+
+export type StoreNotifyPatchRequest = {
   notify_telegram: string;
+};
+
+export type StoreNotifyPatchResponse = {
+  notify_telegram: string;
+  verified: boolean;
+};
+
+export type StoreNotifyVerifyRequest = {
+  notify_telegram: string;
+};
+
+export type StoreNotifyVerifyResponse = {
+  ok: true;
+  notify_telegram: string;
+  verified: true;
 };
 
 export type NotificationPrefs = {
@@ -168,6 +212,7 @@ export type MeShellResponse = {
   plan: MePlan | null;
   nav_badges: NavBadges;
   market_setup: MarketSetup;
+  photo_url?: string;
 };
 
 /** GET /api/me?view=settings — account / store settings screen (no store list). */
@@ -194,6 +239,8 @@ export type MePatchRequest = {
   first_name?: string;
   last_name?: string;
   photo_url?: string;
+  /** Preferred: MediaAsset id from POST /api/media (same as product covers). */
+  photo_media_id?: string | null;
   locale?: string;
   timezone?: string;
 };
@@ -225,6 +272,9 @@ export type NotificationListItem = {
   id: number;
   kind: NotificationKind;
   title: string;
+  /** i18n key for localized title templates (optional until backend ships it). */
+  title_key?: string;
+  title_params?: Record<string, string | number>;
   created_at: string;
   read_at: string | null;
   important: boolean;
@@ -241,6 +291,14 @@ export type BillingInvoice = {
   status: BillingInvoiceStatus;
   amount: string;
   currency: string;
+  /** Snapshotted plan code; null on legacy rows. */
+  plan_code: string | null;
+  plan_name: string | null;
+  tax_amount: string;
+  discount_amount: string;
+  total_amount: string;
+  payee_name: string | null;
+  payee_details: string | null;
   is_latest: boolean;
   created_at?: string;
 };
@@ -405,7 +463,13 @@ export type BillingSummaryResponse = {
 };
 
 export type ProductStatus = "active" | "out_of_stock" | "archived";
-export type OrderStatus = "processing" | "completed" | "cancelled";
+export type OrderStatus =
+  | "new"
+  | "confirmed"
+  | "assembling"
+  | "delivering"
+  | "completed"
+  | "cancelled";
 export type CustomerStatus = "regular" | "active" | "inactive";
 export type AnalyticsPeriod = "7d" | "30d" | "90d";
 export type OverviewPeriod = AnalyticsPeriod;
@@ -453,11 +517,17 @@ export type ProductListItem = {
   stock: number;
   status: ProductStatus;
   tone: string | null;
+  cover_url: string | null;
 };
 
 export type ProductDetail = ProductListItem & {
   created_at: string;
   updated_at: string;
+};
+
+export type MediaAssetResponse = {
+  id: string;
+  url: string;
 };
 
 export type ProductCreateRequest = {
@@ -468,6 +538,18 @@ export type ProductCreateRequest = {
   stock?: number;
   status?: ProductStatus | null;
   tone?: string | null;
+  cover_media_id?: string | null;
+};
+
+export type ProductPatchRequest = {
+  name?: string;
+  sku?: string;
+  category_id?: number | null;
+  price?: string;
+  stock?: number;
+  status?: ProductStatus | null;
+  tone?: string | null;
+  cover_media_id?: string | null;
 };
 
 export type ProductDeleteResponse = {
@@ -489,6 +571,7 @@ export type OrderProductPreview = {
   name: string;
   qty: number;
   tone: string | null;
+  image_url: string | null;
 };
 
 export type OrderListItem = {
@@ -507,16 +590,48 @@ export type OrderDetailCustomer = {
   display_name: string;
   username: string;
   phone: string | null;
+  email: string | null;
+};
+
+export type OrderDetailDelivery = {
+  method: string | null;
+  address: string | null;
+  /** Money string; may be "0". */
+  cost: string;
+  /** ISO date (YYYY-MM-DD) or null. */
+  date: string | null;
 };
 
 export type OrderDetailItem = {
   id: number;
   product_id: number | null;
   name: string;
+  /** Snapshotted at order create; null only on legacy rows without backfill. */
+  sku: string | null;
+  category_id: number | null;
+  image_url: string | null;
+  /** Blank → null from API. */
+  variant_label: string | null;
+  discount_amount: string;
   quantity: number;
   unit_price: string;
   line_total: string;
   tone: string | null;
+};
+
+export type OrderStatusEventActor = {
+  user_id: number | null;
+  display_name: string | null;
+  role: string | null;
+};
+
+export type OrderStatusEvent = {
+  /** Previous status; null/blank on first event or legacy rows. */
+  from_status: string | null;
+  status: OrderStatus;
+  at: string;
+  comment: string | null;
+  actor: OrderStatusEventActor | null;
 };
 
 export type OrderDetail = {
@@ -528,13 +643,22 @@ export type OrderDetail = {
   created_at: string;
   updated_at: string;
   customer: OrderDetailCustomer;
+  delivery: OrderDetailDelivery;
   items: OrderDetailItem[];
+  /** Chronological status transitions; empty on legacy cached payloads. */
+  status_events?: OrderStatusEvent[];
 };
 
 export type OrdersListResponse = ListEnvelope<OrderListItem>;
 
 export type OrderStatusPatchRequest = {
   status: OrderStatus;
+  comment?: string | null;
+};
+
+export type CustomerPresence = {
+  online: boolean;
+  last_seen_at: string | null;
 };
 
 export type CustomerListItem = {
@@ -545,15 +669,78 @@ export type CustomerListItem = {
   total_spent: string;
   last_order_at: string | null;
   status: CustomerStatus;
+  is_frozen?: boolean;
+  is_blocked?: boolean;
+  presence: CustomerPresence;
 };
 
-export type CustomerDetail = CustomerListItem & {
+export type CustomerLastSession = {
+  device_label: string;
+  location: string;
+  started_at: string;
+};
+
+export type CustomerDetail = {
+  id: number;
+  first_name: string;
+  last_name: string;
+  /** Empty string when unset (backend never returns null). */
+  username: string;
+  display_name: string;
   phone: string | null;
   telegram_id: number | null;
+  orders_count: number;
+  total_spent: string;
+  last_order_at: string | null;
+  status: CustomerStatus;
   created_at: string;
+  is_frozen?: boolean;
+  is_blocked?: boolean;
+  presence?: CustomerPresence;
+  last_session?: CustomerLastSession | null;
+};
+
+export type CustomerSessionItem = {
+  id: number;
+  client_session_id: string;
+  device_label: string;
+  device_type: string;
+  ip_address: string;
+  location: string;
+  started_at: string;
+  last_active_at: string;
+  ended_at: string | null;
+  active: boolean;
+};
+
+export type CustomerSessionsListResponse = ListEnvelope<CustomerSessionItem>;
+
+export type CustomerPatchRequest = {
+  first_name?: string;
+  last_name?: string;
+  /** Empty string clears username; omit to leave unchanged. */
+  username?: string;
+  is_frozen?: boolean;
+  is_blocked?: boolean;
 };
 
 export type CustomersListResponse = ListEnvelope<CustomerListItem>;
+
+export type CustomerActivityKind =
+  | "order_created"
+  | "product_viewed"
+  | "cart_added"
+  | "login"
+  | "category_viewed";
+
+export type CustomerActivityItem = {
+  id: number;
+  kind: CustomerActivityKind;
+  detail: string;
+  created_at: string;
+};
+
+export type CustomerActivityListResponse = ListEnvelope<CustomerActivityItem>;
 
 export type OverviewMetrics = {
   orders_count: number;
@@ -576,7 +763,7 @@ export type OverviewBotSummary = {
 };
 
 export type OverviewConversionFunnelBar = {
-  key: "orders" | "active" | "paid" | string;
+  key: "viewed" | "cart" | "ordered" | "completed";
   percent: number;
 };
 
@@ -710,6 +897,7 @@ export type AnalyticsCategorySlice = {
 };
 
 export type AnalyticsTopProduct = {
+  id?: number;
   name: string;
   qty: number;
   revenue: string;
@@ -727,7 +915,7 @@ export type AnalyticsOverviewResponse = {
 };
 
 export type AnalyticsSalesStatus = {
-  key: "completed" | "processing" | "cancelled";
+  key: OrderStatus;
   percent: number;
 };
 
@@ -740,6 +928,7 @@ export type AnalyticsSalesResponse = {
 };
 
 export type AnalyticsProductTableRow = {
+  id?: number;
   name: string;
   sku?: string;
   sold?: number;
@@ -763,6 +952,7 @@ export type AnalyticsCustomerTypeSlice = {
 };
 
 export type AnalyticsTopCustomer = {
+  id?: number;
   name: string;
   initials: string;
   tone: string | null;

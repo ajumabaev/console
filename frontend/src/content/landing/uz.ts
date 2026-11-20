@@ -166,7 +166,7 @@ export const landingUz: LandingContent = {
           "Integratsiyalar va migratsiya",
           "Ishga tushirishdan keyin qo'llab-quvvatlash",
         ],
-        cta: { label: "Bog'lanish", href: "/login" },
+        cta: { label: "Bog'lanish", href: "https://t.me/asadbek_d1v" },
       },
     ],
   },

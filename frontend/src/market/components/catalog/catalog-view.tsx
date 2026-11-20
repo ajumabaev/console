@@ -17,6 +17,7 @@ import { dictionaries } from "@/market/lib/i18n";
 import { CATALOG_PAGE_SIZE, catalogProductsPath } from "@/market/lib/load-catalog";
 import { prefetchProductIntent } from "@/market/lib/prefetch-product";
 import { useClientLocale } from "@/market/lib/use-client-locale";
+import { trackCategoryView } from "@/market/lib/analytics";
 import { warmRouteData } from "@/market/lib/warm-app-data";
 
 function cacheKey(locale: string, slug: string | null) {
@@ -62,6 +63,14 @@ export function CatalogView({
   /** Chips only make sense with a real choice — hide until at least two categories. */
   const showCategoryChips = categories.length >= 2;
   const showSkeleton = loading && items.length === 0;
+
+  useEffect(() => {
+    if (!categorySlug) return;
+    trackCategoryView(
+      categorySlug,
+      typeof window !== "undefined" ? window.location.pathname : undefined,
+    );
+  }, [categorySlug]);
 
   // Eager-warm first fold only; IO + hover cover the rest (avoids scroll freezes).
   useEffect(() => {

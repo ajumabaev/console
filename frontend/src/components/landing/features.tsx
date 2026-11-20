@@ -28,7 +28,7 @@ export function Features({ content }: FeaturesProps) {
 
         <div className="mt-10 grid grid-cols-1 sm:mt-16 sm:grid-cols-2">
           {content.items.map((item, index) => {
-            const Icon = iconMap[item.icon];
+            const Icon = iconMap[item.icon] ?? Bot;
             const isLeftCol = index % 2 === 0;
             const isTopRow = index < 2;
             const isLast = index === content.items.length - 1;

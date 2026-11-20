@@ -63,8 +63,8 @@ function daysAgo(days: number): string {
 
 const MOCK_ORDERS: Order[] = [
   {
-    id: "00000000-0000-4000-8000-000000000001",
-    number: 1042,
+    id: 1,
+    number: "SB-1042",
     status: "fulfilling",
     currency: "UZS",
     subtotal: usdToUzs(188),
@@ -111,8 +111,8 @@ const MOCK_ORDERS: Order[] = [
     ],
   },
   {
-    id: "00000000-0000-4000-8000-000000000002",
-    number: 1031,
+    id: 2,
+    number: "SB-1031",
     status: "completed",
     currency: "UZS",
     subtotal: usdToUzs(240),
@@ -333,13 +333,12 @@ export function designMockFetch<T>(
     const body = parseBody(init);
     const shipping = (body.shipping || {}) as Record<string, unknown>;
     const cart = serializeMockCart();
-    const orderId = `00000000-0000-4000-8000-${String(mockOrderSeq).padStart(12, "0")}`;
+    const orderId = mockOrderSeq++;
     const paymentId = `10000000-0000-4000-8000-${String(mockPaymentSeq).padStart(12, "0")}`;
     mockPaymentSeq += 1;
-    const number = mockOrderSeq++;
     const order: Order = {
       id: orderId,
-      number,
+      number: `SB-${orderId}`,
       status: "fulfilling",
       currency: "UZS",
       subtotal: usdToUzs(cart.subtotal_usd),
@@ -373,7 +372,7 @@ export function designMockFetch<T>(
     MOCK_PAYMENTS[paymentId] = {
       id: paymentId,
       status: "succeeded",
-      order_id: orderId,
+      order_id: String(orderId),
       amount: order.total,
       currency: "UZS",
       pay_url: "",
@@ -383,7 +382,7 @@ export function designMockFetch<T>(
       already_paid: true,
       pay_url: "",
       payment_id: paymentId,
-      order_id: orderId,
+      order_id: String(orderId),
       amount: order.total,
       currency: "UZS",
     } as T;
@@ -394,11 +393,10 @@ export function designMockFetch<T>(
     const body = parseBody(init);
     const shipping = (body.shipping || {}) as Record<string, unknown>;
     const cart = serializeMockCart();
-    const orderId = `00000000-0000-4000-8000-${String(mockOrderSeq).padStart(12, "0")}`;
-    const number = mockOrderSeq++;
+    const orderId = mockOrderSeq++;
     const order: Order = {
       id: orderId,
-      number,
+      number: `SB-${orderId}`,
       status: "pending_payment",
       currency: "UZS",
       subtotal: usdToUzs(cart.subtotal_usd),
@@ -449,7 +447,7 @@ export function designMockFetch<T>(
 
   const payMatch = pathname.match(/^\/orders\/([^/]+)\/pay$/);
   if (payMatch && method === "POST") {
-    const id = decodeURIComponent(payMatch[1]);
+    const id = Number(decodeURIComponent(payMatch[1]));
     const order = MOCK_ORDERS.find((row) => row.id === id);
     if (!order) mockError("ORDER_NOT_FOUND", 404, "Order not found");
     // Design mode: instant successful capture for UI testing (production uses inPAY).
@@ -458,7 +456,7 @@ export function designMockFetch<T>(
     return {
       already_paid: true,
       pay_url: "",
-      order_id: order.id,
+      order_id: String(order.id),
     } as T;
   }
 
@@ -482,7 +480,7 @@ export function designMockFetch<T>(
 
   const orderMatch = pathname.match(/^\/orders\/([^/]+)$/);
   if (orderMatch && method === "GET") {
-    const id = decodeURIComponent(orderMatch[1]);
+    const id = Number(decodeURIComponent(orderMatch[1]));
     const order = MOCK_ORDERS.find((row) => row.id === id);
     if (!order) mockError("NOT_FOUND", 404, "Order not found");
     return order as T;

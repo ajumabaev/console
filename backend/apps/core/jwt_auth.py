@@ -15,13 +15,17 @@ from django.http import HttpRequest, HttpResponse
 ACCESS_COOKIE = "storebox_access"
 REFRESH_COOKIE = "storebox_refresh"
 SESSION_COOKIE = "storebox-session"
-REFRESH_COOKIE_PATH = "/api/auth"
+# path=/ so Next proxy/middleware sees refresh on /dashboard and can rotate
+# access after restart or TTL expiry (path=/api/auth is invisible there).
+REFRESH_COOKIE_PATH = "/"
 ACCESS_TTL_MINUTES = 30
-REFRESH_TTL_DAYS = 7
-SESSION_TTL_DAYS = 7
+REFRESH_TTL_DAYS = 30
+SESSION_TTL_DAYS = 30
 _DENY_PREFIX = "storebox:jwt:deny:"
+# Clear legacy path-scoped refresh cookies from older builds too.
 _REFRESH_CLEAR_PATHS = (
-    REFRESH_COOKIE_PATH,
+    "/",
+    "/api/auth",
     "/api/auth/",
     "/api/auth/refresh",
     "/api/auth/refresh/",
@@ -127,15 +131,30 @@ def set_auth_cookies(response: HttpResponse, *, access: str, refresh: str) -> No
         secure=secure,
         path="/",
     )
+    refresh_kwargs = {
+        "max_age": REFRESH_TTL_DAYS * 24 * 60 * 60,
+        "httponly": True,
+        "samesite": "Lax",
+        "secure": secure,
+    }
     response.set_cookie(
         REFRESH_COOKIE,
         refresh,
-        max_age=REFRESH_TTL_DAYS * 24 * 60 * 60,
-        httponly=True,
-        samesite="Lax",
-        secure=secure,
         path=REFRESH_COOKIE_PATH,
+        **refresh_kwargs,
     )
+    # Drop legacy path so browsers do not keep a stale /api/auth copy.
+    if REFRESH_COOKIE_PATH != "/api/auth":
+        response.set_cookie(
+            REFRESH_COOKIE,
+            "",
+            max_age=0,
+            expires="Thu, 01 Jan 1970 00:00:00 GMT",
+            httponly=True,
+            samesite="Lax",
+            secure=secure,
+            path="/api/auth",
+        )
 
 
 def set_session_cookie(response: HttpResponse, session: dict[str, Any]) -> None:

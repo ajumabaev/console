@@ -56,7 +56,10 @@ export const storefrontCopy = {
     detailTitle: "Order",
     items: "Items",
     status: {
-      processing: "Processing",
+      new: "New",
+      confirmed: "Confirmed",
+      assembling: "Assembling",
+      delivering: "Delivering",
       completed: "Completed",
       cancelled: "Cancelled",
     },

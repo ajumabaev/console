@@ -10,6 +10,7 @@ from django.db.models import Count, Q, QuerySet
 from django.utils.text import slugify
 
 from .exceptions import ClientError
+from .media_services import attach_product_cover, product_cover_url
 from .models import Category, Product, Store
 from .money import money_str, parse_money
 from .pagination import list_envelope, paginate_queryset
@@ -82,6 +83,7 @@ def serialize_category_detail(cat: Category, *, products_count: int) -> dict[str
 
 
 def serialize_product_list(product: Product) -> dict[str, Any]:
+    cover = product_cover_url(product)
     return {
         "id": product.id,
         "name": product.name,
@@ -92,6 +94,7 @@ def serialize_product_list(product: Product) -> dict[str, Any]:
         "stock": product.stock,
         "status": product.status,
         "tone": product.tone or None,
+        "cover_url": cover or None,
     }
 
 
@@ -256,7 +259,7 @@ def list_products(
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
-    qs = Product.objects.filter(store_id=store.id).select_related("category")
+    qs = Product.objects.filter(store_id=store.id).select_related("category", "cover")
     if q:
         term = q.strip()
         qs = qs.filter(Q(name__icontains=term) | Q(sku__icontains=term) | Q(category__name__icontains=term))
@@ -292,7 +295,11 @@ def list_products(
 
 
 def get_product(store: Store, product_id: int) -> dict[str, Any]:
-    product = Product.objects.filter(store_id=store.id, pk=product_id).select_related("category").first()
+    product = (
+        Product.objects.filter(store_id=store.id, pk=product_id)
+        .select_related("category", "cover")
+        .first()
+    )
     if product is None:
         raise ClientError("PRODUCT_NOT_FOUND", "Product not found", 404)
     return serialize_product_detail(product)
@@ -336,7 +343,15 @@ def create_product(store: Store, data: dict[str, Any]) -> dict[str, Any]:
         status=status,
         tone=str(tone)[:16],
     )
-    product = Product.objects.select_related("category").get(pk=product.pk)
+    # Optional media path when UI/upload is wired (cover_media_id / cover_upload / cover_url).
+    if data.get("cover_upload") is not None or data.get("cover_media_id") or data.get("cover_url"):
+        attach_product_cover(
+            product,
+            upload=data.get("cover_upload"),
+            media_id=str(data["cover_media_id"]) if data.get("cover_media_id") else None,
+            external_url=str(data["cover_url"]) if data.get("cover_url") else None,
+        )
+    product = Product.objects.select_related("category", "cover").get(pk=product.pk)
     return serialize_product_detail(product)
 
 
@@ -344,7 +359,7 @@ def create_product(store: Store, data: dict[str, Any]) -> dict[str, Any]:
 def update_product(store: Store, product_id: int, data: dict[str, Any]) -> dict[str, Any]:
     product = (
         Product.objects.select_for_update()
-        .select_related("category")
+        .select_related("category", "cover")
         .filter(store_id=store.id, pk=product_id)
         .first()
     )
@@ -365,7 +380,7 @@ def update_product(store: Store, product_id: int, data: dict[str, Any]) -> dict[
         product.sku = sku
     if "category_id" in data:
         product.category = _resolve_category(store, data["category_id"])
-    if "price" in data and data["price"] is not None:
+    if "price" in data:
         product.price = parse_money(data["price"], field="price")
     if "stock" in data and data["stock"] is not None:
         stock = int(data["stock"])
@@ -380,7 +395,14 @@ def update_product(store: Store, product_id: int, data: dict[str, Any]) -> dict[
         product.status = _apply_product_status(product.stock, status_in if status_in is not None else product.status)
 
     product.save()
-    product = Product.objects.select_related("category").get(pk=product.pk)
+    if data.get("cover_upload") is not None or data.get("cover_media_id") or data.get("cover_url"):
+        attach_product_cover(
+            product,
+            upload=data.get("cover_upload"),
+            media_id=str(data["cover_media_id"]) if data.get("cover_media_id") else None,
+            external_url=str(data["cover_url"]) if data.get("cover_url") else None,
+        )
+    product = Product.objects.select_related("category", "cover").get(pk=product.pk)
     return serialize_product_detail(product)
 
 

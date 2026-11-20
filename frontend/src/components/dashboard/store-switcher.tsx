@@ -15,6 +15,7 @@ type StoreSwitcherProps = {
   stores: readonly MeStoreSummary[];
   currentStoreId: number | null;
   label: string;
+  switchFailed: string;
   className?: string;
 };
 
@@ -22,6 +23,7 @@ export function StoreSwitcher({
   stores,
   currentStoreId,
   label,
+  switchFailed,
   className,
 }: StoreSwitcherProps) {
   const router = useRouter();
@@ -42,10 +44,7 @@ export function StoreSwitcher({
           router.refresh();
         });
       } catch (error) {
-        showToast(
-          clientToastMessage(error, "Could not switch store. Please try again."),
-          "error",
-        );
+        showToast(clientToastMessage(error, switchFailed), "error");
       } finally {
         setBusyId(null);
       }

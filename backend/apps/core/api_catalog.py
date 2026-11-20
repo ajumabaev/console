@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from django.http import JsonResponse
-from ninja import Router, Schema
+from ninja import File, Router, Schema
+from ninja.files import UploadedFile
 
 from . import catalog_services
 from .api_helpers import require_store_user
+from .exceptions import ClientError
+from .media_services import create_media_from_upload, serialize_media_asset
 
 router = Router(tags=["catalog"])
 
@@ -37,6 +40,7 @@ class ProductCreateIn(Schema):
     stock: int = 0
     status: str | None = None
     tone: str | None = None
+    cover_media_id: str | None = None
 
 
 class ProductPatchIn(Schema):
@@ -47,6 +51,7 @@ class ProductPatchIn(Schema):
     stock: int | None = None
     status: str | None = None
     tone: str | None = None
+    cover_media_id: str | None = None
 
 
 @router.get("/categories")
@@ -113,6 +118,15 @@ def products_list(
         page=page,
         page_size=page_size,
     )
+
+
+@router.post("/media")
+def media_create(request, file: UploadedFile = File(...)):
+    user, store, _membership = require_store_user(request)
+    if file is None:
+        raise ClientError("VALIDATION_ERROR", "file is required", 422)
+    asset = create_media_from_upload(upload=file, store=store, uploaded_by=user)
+    return _created(serialize_media_asset(asset))
 
 
 @router.post("/products")

@@ -23,11 +23,13 @@ export type BotPageCopy = {
   startFailed: string;
   stopFailed: string;
   profilePartial: string;
+  usernameLabel: string;
   tokenLabel: string;
   tokenMasked: string;
   openBot: string;
   openBotHref: string;
   copied: string;
+  copyUsername: string;
   copyToken: string;
   commandsTitle: string;
   commands: Array<{ name: string; percent: number }>;
@@ -37,6 +39,8 @@ export type BotPageCopy = {
     selectAll: string;
     selectRow: string;
     rowActions: string;
+    /** Mobile card header, e.g. "Команда №{id}". */
+    cardTitle: string;
     empty: { title: string; description: string };
     emptyFilter: { title: string; description: string };
     statusFilterAll: string;
@@ -62,6 +66,8 @@ export type BotPageCopy = {
   eventOrder: string;
   eventCustomer: string;
   eventBroadcast: string;
+  eventKinds: Record<"order" | "customer" | "broadcast", string>;
+  eventGroups: { today: string; yesterday: string };
   stubSoon: string;
   empty: {
     chartTitle: string;
@@ -75,7 +81,7 @@ const commandRowsEn: BotPageCopy["commandsPage"]["rows"] = [
   {
     id: "cmd-start",
     name: "/start",
-    description: "Start the bot and open the main menu",
+    description: "Hello",
     usage: 1486,
     conversion: "18.4%",
     status: "active",
@@ -126,7 +132,7 @@ const commandRowsRu: BotPageCopy["commandsPage"]["rows"] = [
   {
     id: "cmd-start",
     name: "/start",
-    description: "Запуск бота и главное меню",
+    description: "Привет",
     usage: 1486,
     conversion: "18,4%",
     status: "active",
@@ -177,7 +183,7 @@ const commandRowsUz: BotPageCopy["commandsPage"]["rows"] = [
   {
     id: "cmd-start",
     name: "/start",
-    description: "Botni ishga tushirish va asosiy menyu",
+    description: "Salom",
     usage: 1486,
     conversion: "18,4%",
     status: "active",
@@ -258,11 +264,13 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     startFailed: "Failed to start bot",
     stopFailed: "Failed to stop bot",
     profilePartial: "Bot is running, but Telegram profile sync is incomplete",
+    usernameLabel: "Username",
     tokenLabel: "Token",
     tokenMasked: "••••••••••••••••••••",
     openBot: "Open bot",
     openBotHref: "https://t.me/storebox_bot",
     copied: "Copied",
+    copyUsername: "Copy username",
     copyToken: "Copy token",
     commandsTitle: "Popular commands",
     commands: [
@@ -278,6 +286,7 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
       selectAll: "Select all commands",
       selectRow: "Select command",
       rowActions: "Actions",
+      cardTitle: "Command №{id}",
       empty: {
         title: "No commands yet",
         description: "Commands appear after bot setup.",
@@ -302,6 +311,15 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     eventOrder: "New order {ref}",
     eventCustomer: "New user {ref}",
     eventBroadcast: "Broadcast: {ref}",
+    eventKinds: {
+      order: "New order",
+      customer: "New user",
+      broadcast: "Broadcast",
+    },
+    eventGroups: {
+      today: "Today",
+      yesterday: "Yesterday",
+    },
     stubSoon: "This section is coming soon.",
     empty: {
       chartTitle: "No activity yet",
@@ -338,7 +356,7 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     activityValue: "28 430 сообщений",
     activityDelta: "+18%",
     chartLabels: ["18 окт", "25 окт", "1 ноя", "8 ноя", "17 ноя"],
-    botName: "Telegram-бот",
+    botName: "Телеграм-бот",
     active: "Активен",
     degraded: "Ограничен",
     stopped: "Остановлен",
@@ -348,12 +366,14 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     stoppedToast: "Бот остановлен",
     startFailed: "Не удалось запустить бота",
     stopFailed: "Не удалось остановить бота",
-    profilePartial: "Бот работает, но профиль Telegram синхронизирован не полностью",
+    profilePartial: "Бот работает, но профиль Телеграм синхронизирован не полностью",
+    usernameLabel: "Юзернейм",
     tokenLabel: "Токен",
     tokenMasked: "••••••••••••••••••••",
     openBot: "Открыть бота",
     openBotHref: "https://t.me/storebox_bot",
     copied: "Скопировано",
+    copyUsername: "Копировать юзернейм",
     copyToken: "Копировать токен",
     commandsTitle: "Популярные команды",
     commands: [
@@ -369,6 +389,7 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
       selectAll: "Выбрать все команды",
       selectRow: "Выбрать команду",
       rowActions: "Действия",
+      cardTitle: "Команда №{id}",
       empty: {
         title: "Команд пока нет",
         description: "Появятся после настройки бота.",
@@ -393,6 +414,15 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     eventOrder: "Новый заказ {ref}",
     eventCustomer: "Новый пользователь {ref}",
     eventBroadcast: "Рассылка: {ref}",
+    eventKinds: {
+      order: "Новый заказ",
+      customer: "Новый пользователь",
+      broadcast: "Рассылка",
+    },
+    eventGroups: {
+      today: "Сегодня",
+      yesterday: "Вчера",
+    },
     stubSoon: "Раздел скоро будет доступен.",
     empty: {
       chartTitle: "Пока нет активности",
@@ -440,11 +470,13 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     startFailed: "Botni ishga tushirib bo‘lmadi",
     stopFailed: "Botni to‘xtatib bo‘lmadi",
     profilePartial: "Bot ishlayapti, lekin Telegram profili to‘liq sinxronlanmadi",
+    usernameLabel: "Username",
     tokenLabel: "Token",
     tokenMasked: "••••••••••••••••••••",
     openBot: "Botni ochish",
     openBotHref: "https://t.me/storebox_bot",
     copied: "Nusxa olindi",
+    copyUsername: "Usernameni nusxalash",
     copyToken: "Tokenni nusxalash",
     commandsTitle: "Mashhur buyruqlar",
     commands: [
@@ -460,6 +492,7 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
       selectAll: "Barcha buyruqlarni tanlash",
       selectRow: "Buyruqni tanlash",
       rowActions: "Amallar",
+      cardTitle: "Buyruq №{id}",
       empty: {
         title: "Hali buyruqlar yo‘q",
         description: "Bot sozlangandan keyin chiqadi.",
@@ -484,6 +517,15 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     eventOrder: "Yangi buyurtma {ref}",
     eventCustomer: "Yangi foydalanuvchi {ref}",
     eventBroadcast: "Tarqatma: {ref}",
+    eventKinds: {
+      order: "Yangi buyurtma",
+      customer: "Yangi foydalanuvchi",
+      broadcast: "Tarqatma",
+    },
+    eventGroups: {
+      today: "Bugun",
+      yesterday: "Kecha",
+    },
     stubSoon: "Bu bo‘lim tez orada chiqadi.",
     empty: {
       chartTitle: "Hali faollik yo‘q",

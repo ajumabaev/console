@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { OverviewAside } from "@/components/dashboard/overview-aside";
 import { OverviewMetrics } from "@/components/dashboard/overview-metrics";
 import { QueryError } from "@/components/dashboard/query-error";
@@ -8,8 +10,11 @@ import { SalesChart } from "@/components/dashboard/sales-chart";
 import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import type { DashboardCopy } from "@/content/dashboard/messages";
 import { fetchOverview } from "@/lib/api-queries";
+import { useStoreQueriesEnabled } from "@/lib/dashboard-gate";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { QUERY_KEYS } from "@/lib/query-cache";
+import type { PeriodKey } from "@/lib/table-filters";
+import type { OverviewResponse } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
 type OverviewViewProps = {
@@ -17,45 +22,82 @@ type OverviewViewProps = {
   locale: Locale;
 };
 
+/** Zeroed shell while plan/market gates block store APIs. */
+const EMPTY_OVERVIEW: OverviewResponse = {
+  metrics: {
+    orders_count: 0,
+    orders_delta_pct: "0",
+    revenue: "0",
+    revenue_delta_pct: "0",
+    customers_count: 0,
+    customers_delta_pct: "0",
+    products_count: 0,
+  },
+  sales_chart: { labels: [], values: [] },
+  recent_orders: [],
+  bot: { is_running: false, username: null },
+  conversion_pct: "0",
+  conversion_delta_pct: "0%",
+  conversion_funnel: [
+    { key: "viewed", percent: 0 },
+    { key: "cart", percent: 0 },
+    { key: "ordered", percent: 0 },
+    { key: "completed", percent: 0 },
+  ],
+};
+
 export function OverviewView({ copy, locale }: OverviewViewProps) {
+  const storeQueriesEnabled = useStoreQueriesEnabled();
+  const [period, setPeriod] = useState<PeriodKey>("7d");
+  const apiPeriod = period === "all" ? "90d" : period;
   const { data, loading, error, reload } = useCachedQuery(
-    QUERY_KEYS.overview("7d"),
-    () => fetchOverview("7d"),
+    QUERY_KEYS.overview(apiPeriod),
+    () => fetchOverview(apiPeriod),
     { staleMs: 45_000 },
   );
 
-  if (loading && !data) {
+  const display = data ?? (!storeQueriesEnabled ? EMPTY_OVERVIEW : undefined);
+
+  if (loading && !display) {
     return <DashboardPageSkeleton label="Loading overview" />;
   }
 
-  if (error && !data) {
+  if (error && !display) {
     return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
+  const aside = (
+    <OverviewAside
+      copy={copy}
+      locale={locale}
+      bot={display?.bot ?? null}
+      conversionPct={display?.conversion_pct ?? null}
+      conversionDeltaPct={display?.conversion_delta_pct ?? null}
+      conversionFunnel={display?.conversion_funnel ?? []}
+    />
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <OverviewMetrics copy={copy} metrics={data?.metrics ?? null} />
+      <OverviewMetrics copy={copy} metrics={display?.metrics ?? null} />
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_17.5rem] xl:items-start">
         <div className="flex min-w-0 flex-col gap-4">
           <SalesChart
             copy={copy}
             locale={locale}
-            chart={data?.sales_chart ?? null}
+            chart={display?.sales_chart ?? null}
+            period={period}
+            onPeriodChange={setPeriod}
           />
+          {/* After chart on mobile/sm; sidebar column on xl. */}
+          <div className="xl:hidden">{aside}</div>
           <RecentOrders
             copy={copy}
             locale={locale}
-            orders={data?.recent_orders ?? null}
+            orders={display?.recent_orders ?? []}
           />
         </div>
-        <OverviewAside
-          copy={copy}
-          locale={locale}
-          bot={data?.bot ?? null}
-          conversionPct={data?.conversion_pct ?? null}
-          conversionDeltaPct={data?.conversion_delta_pct ?? null}
-          conversionFunnel={data?.conversion_funnel ?? null}
-        />
+        <div className="hidden xl:block">{aside}</div>
       </div>
     </div>
   );

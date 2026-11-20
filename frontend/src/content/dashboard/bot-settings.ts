@@ -15,6 +15,7 @@ export type BotSettingsCopy = {
     tokenMasked: string;
     showToken: string;
     hideToken: string;
+    copyUsername: string;
     copyToken: string;
   };
   welcome: {
@@ -25,8 +26,44 @@ export type BotSettingsCopy = {
   integrations: {
     title: string;
     connected: string;
+    notConnected: string;
     open: string;
-    items: Array<{ id: string; label: string }>;
+    items: Array<{ id: "payments" | "notifications"; label: string }>;
+  };
+  paymentsModal: {
+    title: string;
+    tabCard: string;
+    tabProvider: string;
+    cardNumber: string;
+    holderFirstName: string;
+    holderLastName: string;
+    networkLabel: string;
+    save: string;
+    cancel: string;
+    saveFailed: string;
+    saved: string;
+    fillData: string;
+    validation: {
+      cardNumberRequired: string;
+      cardNumberInvalid: string;
+      holderFirstRequired: string;
+      holderLastRequired: string;
+    };
+  };
+  notificationsModal: {
+    title: string;
+    username: string;
+    startBotHint: string;
+    openBot: string;
+    check: string;
+    checkOk: string;
+    checkFail: string;
+    save: string;
+    cancel: string;
+    usernameRequired: string;
+    usernameInvalid: string;
+    saveFailed: string;
+    saved: string;
   };
   copied: string;
   saved: string;
@@ -54,6 +91,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       tokenMasked: "••••••••••••••••••••",
       showToken: "Show token",
       hideToken: "Hide token",
+      copyUsername: "Copy username",
       copyToken: "Copy token",
     },
     welcome: {
@@ -65,11 +103,47 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
     integrations: {
       title: "Integrations",
       connected: "Connected",
+      notConnected: "Not set",
       open: "Open",
       items: [
         { id: "payments", label: "Payments" },
         { id: "notifications", label: "Notifications" },
       ],
+    },
+    paymentsModal: {
+      title: "Payment method",
+      tabCard: "Bank card",
+      tabProvider: "Payment provider",
+      cardNumber: "Card number",
+      holderFirstName: "First name",
+      holderLastName: "Last name",
+      networkLabel: "HUMO / UZCARD",
+      save: "Save",
+      cancel: "Cancel",
+      saveFailed: "Could not save payment method",
+      saved: "Payment method saved",
+      fillData: "Fill in the required fields",
+      validation: {
+        cardNumberRequired: "Enter a card number",
+        cardNumberInvalid: "Enter a valid card number",
+        holderFirstRequired: "Enter a first name",
+        holderLastRequired: "Enter a last name",
+      },
+    },
+    notificationsModal: {
+      title: "Configure notification",
+      username: "Username",
+      startBotHint: "Open the bot and press Start so we can reach you.",
+      openBot: "Open bot",
+      check: "Check",
+      checkOk: "Username verified",
+      checkFail: "Could not verify username",
+      save: "Save",
+      cancel: "Cancel",
+      usernameRequired: "Enter a username",
+      usernameInvalid: "Enter a valid Telegram username",
+      saveFailed: "Could not save notifications",
+      saved: "Notifications saved",
     },
     copied: "Copied",
     saved: "Saved",
@@ -85,16 +159,17 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       title: "Основные настройки",
       name: "Название бота",
       nameValue: "StoreBox Shop",
-      username: "Username",
+      username: "Юзернейм",
       usernameValue: "storebox_bot",
-      usernameHint: "Синхронизируется с Telegram. Здесь нельзя изменить.",
+      usernameHint: "Синхронизируется с Телеграм. Здесь нельзя изменить.",
       description: "Описание",
-      descriptionValue: "Онлайн-магазин в Telegram. Каталог, корзина и оформление заказа в одном месте.",
+      descriptionValue: "Онлайн-магазин в Телеграм. Каталог, корзина и оформление заказа в одном месте.",
       token: "Токен бота",
       tokenValue: "7123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw",
       tokenMasked: "••••••••••••••••••••",
       showToken: "Показать токен",
       hideToken: "Скрыть токен",
+      copyUsername: "Копировать юзернейм",
       copyToken: "Копировать токен",
     },
     welcome: {
@@ -106,11 +181,47 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
     integrations: {
       title: "Интеграции",
       connected: "Подключено",
+      notConnected: "Не задано",
       open: "Открыть",
       items: [
         { id: "payments", label: "Платежи" },
         { id: "notifications", label: "Уведомления" },
       ],
+    },
+    paymentsModal: {
+      title: "Способ оплаты",
+      tabCard: "Банковская карта",
+      tabProvider: "Платёжный провайдер",
+      cardNumber: "Номер карты",
+      holderFirstName: "Имя",
+      holderLastName: "Фамилия",
+      networkLabel: "HUMO / UZCARD",
+      save: "Сохранить",
+      cancel: "Отмена",
+      saveFailed: "Не удалось сохранить способ оплаты",
+      saved: "Способ оплаты сохранён",
+      fillData: "Заполните данные",
+      validation: {
+        cardNumberRequired: "Укажите номер карты",
+        cardNumberInvalid: "Укажите корректный номер карты",
+        holderFirstRequired: "Укажите имя",
+        holderLastRequired: "Укажите фамилию",
+      },
+    },
+    notificationsModal: {
+      title: "Настроить уведомление",
+      username: "Юзернейм",
+      startBotHint: "Откройте бота и нажмите «Начать», чтобы мы могли писать вам.",
+      openBot: "Открыть бота",
+      check: "Проверить",
+      checkOk: "Юзернейм подтверждён",
+      checkFail: "Не удалось проверить юзернейм",
+      save: "Сохранить",
+      cancel: "Отмена",
+      usernameRequired: "Укажите юзернейм",
+      usernameInvalid: "Укажите корректный юзернейм Telegram",
+      saveFailed: "Не удалось сохранить уведомления",
+      saved: "Уведомления сохранены",
     },
     copied: "Скопировано",
     saved: "Сохранено",
@@ -119,7 +230,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
     cancelToken: "Отмена",
     tokenPlaceholder: "Новый токен бота",
     saveFailed: "Не удалось сохранить",
-    profilePartial: "Сохранено, но профиль Telegram синхронизирован не полностью",
+    profilePartial: "Сохранено, но профиль Телеграм синхронизирован не полностью",
   },
   uz: {
     general: {
@@ -136,6 +247,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       tokenMasked: "••••••••••••••••••••",
       showToken: "Tokenni ko‘rsatish",
       hideToken: "Tokenni yashirish",
+      copyUsername: "Usernameni nusxalash",
       copyToken: "Tokenni nusxalash",
     },
     welcome: {
@@ -147,11 +259,47 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
     integrations: {
       title: "Integratsiyalar",
       connected: "Ulangan",
+      notConnected: "Belgilanmagan",
       open: "Ochish",
       items: [
         { id: "payments", label: "To‘lovlar" },
         { id: "notifications", label: "Bildirishnomalar" },
       ],
+    },
+    paymentsModal: {
+      title: "To‘lov usuli",
+      tabCard: "Bank kartasi",
+      tabProvider: "To‘lov provayderi",
+      cardNumber: "Karta raqami",
+      holderFirstName: "Ism",
+      holderLastName: "Familiya",
+      networkLabel: "HUMO / UZCARD",
+      save: "Saqlash",
+      cancel: "Bekor qilish",
+      saveFailed: "To‘lov usulini saqlab bo‘lmadi",
+      saved: "To‘lov usuli saqlandi",
+      fillData: "Ma’lumotlarni to‘ldiring",
+      validation: {
+        cardNumberRequired: "Karta raqamini kiriting",
+        cardNumberInvalid: "To‘g‘ri karta raqamini kiriting",
+        holderFirstRequired: "Ismni kiriting",
+        holderLastRequired: "Familiyani kiriting",
+      },
+    },
+    notificationsModal: {
+      title: "Bildirishnomani sozlash",
+      username: "Username",
+      startBotHint: "Botni ochib «Boshlash» bosing — shunda sizga yozishimiz mumkin.",
+      openBot: "Botni ochish",
+      check: "Tekshirish",
+      checkOk: "Username tasdiqlandi",
+      checkFail: "Usernameni tekshirib bo‘lmadi",
+      save: "Saqlash",
+      cancel: "Bekor qilish",
+      usernameRequired: "Username kiriting",
+      usernameInvalid: "To‘g‘ri Telegram username kiriting",
+      saveFailed: "Bildirishnomalarni saqlab bo‘lmadi",
+      saved: "Bildirishnomalar saqlandi",
     },
     copied: "Nusxa olindi",
     saved: "Saqlandi",

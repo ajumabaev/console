@@ -41,20 +41,42 @@
 
 html {
   scroll-behavior: smooth;
-  /* No scroll-padding: full-vh sections snap flush to the viewport edge. */
-  overflow-x: hidden;
+  /* Absolute floor — below this the page scrolls horizontally instead of crushing UI. */
+  min-width: 380px;
+  overflow-x: auto;
+}
+
+/* Before React ready: keep desktop sidebar open when boot script says so. */
+@media (min-width: 1024px) {
+  html[data-sidebar-boot="1"]:not([data-sidebar-ready="1"])[data-sidebar-open="1"]
+    #dashboard-sidebar {
+    transform: translate3d(0, 0, 0) !important;
+  }
 }
 
 body {
-  @apply overflow-x-hidden bg-canvas font-sans text-ink antialiased;
+  @apply bg-canvas font-sans text-ink antialiased;
+  min-width: 380px;
+  overflow-x: auto;
+  /* Admin + landing are websites — allow text selection. Market opts out in shop.css. */
+  -webkit-user-select: text;
+  user-select: text;
 }
 
-/* Dashboard: kill document scroll before paint (overflow-x:hidden promotes overflow-y). */
+/* Dashboard: kill document Y-scroll before paint; keep X for min-width floor. */
 html.dashboard-scroll-lock,
 html.dashboard-scroll-lock body {
-  overflow: hidden !important;
+  overflow-x: auto !important;
+  overflow-y: hidden !important;
   height: 100%;
   overscroll-behavior: none;
+}
+
+/* Soft-nav / tab switches: prevent border-color flash on table/tab dividers. */
+.border-border,
+.divide-border > :not([hidden]) ~ :not([hidden]) {
+  transition-property: color, background-color, opacity, transform, box-shadow,
+    fill, stroke !important;
 }
 
 @keyframes storebox-header-bg-scroll {
@@ -113,7 +135,13 @@ html.dashboard-scroll-lock body {
 }
 
 ::selection {
-  background-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  background-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  color: var(--ink);
+}
+
+.dark ::selection {
+  background-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--ink);
 }
 
 /* OTP — one logical input, six visual cells (NikoVella pattern) */
@@ -273,6 +301,25 @@ html[data-has-avatar="1"] [data-avatar-fallback],
   }
 }
 
+@keyframes storebox-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-1.25rem) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(0.12rem) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-toast-in {
+  animation: storebox-toast-in 220ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
 @keyframes storebox-modal-backdrop-in {
   from {
     opacity: 0;
@@ -319,9 +366,71 @@ html[data-has-avatar="1"] [data-avatar-fallback],
   }
 }
 
+/* Dashboard ActionSheet — same motion as nikovella `.niko-action-sheet`. */
+.storebox-sheet-overlay {
+  opacity: 0;
+  pointer-events: none;
+  background: rgb(0 0 0 / 0.5);
+  transition: opacity 0.58s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.storebox-sheet-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.storebox-sheet-overlay.is-leaving {
+  pointer-events: none;
+  transition-duration: 0.16s;
+  transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+}
+
+.storebox-action-sheet {
+  --sheet-drag: 0px;
+  max-height: min(85dvh, 100%);
+  transform: translate3d(0, calc(100% + var(--sheet-drag)), 0);
+  transition: transform 0.68s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+  border-top-left-radius: 1rem;
+  border-top-right-radius: 1rem;
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.18);
+  overflow: hidden;
+}
+
+.dark .storebox-action-sheet {
+  box-shadow: 0 -12px 40px rgb(0 0 0 / 0.45);
+}
+
+.storebox-action-sheet.is-open {
+  transform: translate3d(0, calc(0% + var(--sheet-drag)), 0);
+}
+
+.storebox-action-sheet.is-leaving {
+  transform: translate3d(0, calc(100% + var(--sheet-drag)), 0);
+  transition-duration: 0.16s;
+  transition-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  pointer-events: none;
+}
+
+.storebox-action-sheet.is-dragging {
+  transition: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .storebox-modal-backdrop-in,
   .storebox-modal-panel-in {
     animation: none;
+  }
+
+  .storebox-sheet-overlay {
+    transition-duration: 0.18s;
+  }
+
+  .storebox-action-sheet,
+  .storebox-action-sheet.is-open,
+  .storebox-action-sheet.is-leaving {
+    /* Shorten — do not zero (same as nikovella). */
+    transition-duration: 0.22s;
+    transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
   }
 }

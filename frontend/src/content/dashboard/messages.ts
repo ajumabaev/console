@@ -1,6 +1,12 @@
 import type { Locale } from "@/types/landing";
 
-export type OrderStatusKey = "processing" | "completed" | "cancelled";
+export type OrderStatusKey =
+  | "new"
+  | "confirmed"
+  | "assembling"
+  | "delivering"
+  | "completed"
+  | "cancelled";
 
 export type DashboardNavKey =
   | "home"
@@ -27,6 +33,10 @@ export type DashboardCopy = {
     successTitle: string;
     successText: string;
     successContinue: string;
+    paymentTitle: string;
+    paymentContinue: string;
+    paymentClick: string;
+    paymentPayme: string;
   };
   header: {
     homeTitle: string;
@@ -43,6 +53,10 @@ export type DashboardCopy = {
     title: string;
     description: string;
   };
+  errors: {
+    /** Default toast when API detail is missing or systemic. */
+    generic: string;
+  };
   metrics: {
     orders: { label: string; value: string; delta: string };
     revenue: { label: string; amount: string; suffix: string; delta: string };
@@ -57,6 +71,8 @@ export type DashboardCopy = {
   recentOrders: {
     title: string;
     viewAll: string;
+    /** Mobile card header, e.g. "Заказ №{id}". */
+    cardTitle: string;
     columns: {
       id: string;
       customer: string;
@@ -92,9 +108,10 @@ export type DashboardCopy = {
     emptyTitle: string;
     emptyDescription: string;
     funnel: {
-      orders: string;
-      active: string;
-      paid: string;
+      viewed: string;
+      cart: string;
+      ordered: string;
+      completed: string;
     };
     bars: Array<{ label: string; percent: number }>;
   };
@@ -110,16 +127,43 @@ export type DashboardCopy = {
     description: string;
     descriptionOptional: string;
     botToken: string;
-    notifyTelegram: string;
-    submit: string;
+    continue: string;
     showToken: string;
     hideToken: string;
+    paymentTitle: string;
+    tabCard: string;
+    tabProvider: string;
+    cardNumber: string;
+    holderFirstName: string;
+    holderLastName: string;
+    networkLabel: string;
+    paymentSave: string;
+    paymentSaveFailed: string;
+    fillData: string;
     validation: {
       nameRequired: string;
       botTokenRequired: string;
-      notifyTelegramRequired: string;
+      cardNumberRequired: string;
+      cardNumberInvalid: string;
+      holderFirstRequired: string;
+      holderLastRequired: string;
+      productNameRequired: string;
+      productPriceRequired: string;
     };
     saveFailed: string;
+    botTokenInvalid: string;
+    botTokenInUse: string;
+    firstProductTitle: string;
+    photo: string;
+    photoAdd: string;
+    photoRemove: string;
+    productName: string;
+    productPrice: string;
+    publish: string;
+    skip: string;
+    productSuccessTitle: string;
+    productSuccessText: string;
+    openBot: string;
   };
 };
 
@@ -149,6 +193,10 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       successTitle: "Plan activated",
       successText: "Your subscription is active. You can continue to the dashboard.",
       successContinue: "Continue",
+      paymentTitle: "Payment method",
+      paymentContinue: "Continue",
+      paymentClick: "Click",
+      paymentPayme: "Payme",
     },
     header: {
       homeTitle: "Home",
@@ -183,6 +231,9 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       title: "Coming soon",
       description: "This section is under development and will be available in a future update.",
     },
+    errors: {
+      generic: "Something went wrong",
+    },
     metrics: {
       orders: { label: "Orders", value: "247", delta: "+12%" },
       revenue: {
@@ -202,6 +253,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     recentOrders: {
       title: "Recent orders",
       viewAll: "View all",
+      cardTitle: "Order №{id}",
       columns: {
         id: "Order",
         customer: "Customer",
@@ -209,17 +261,20 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         status: "Status",
       },
       statuses: {
-        processing: "Processing",
+        new: "New",
+        confirmed: "Confirmed",
+        assembling: "Assembling",
+        delivering: "Delivering",
         completed: "Completed",
         cancelled: "Cancelled",
       },
       emptyTitle: "No orders yet",
       emptyDescription: "New orders from your store and bot will show up here.",
       rows: [
-        { id: "#SB-1042", customer: "Dilshod R.", amount: "890000", status: "processing" },
-        { id: "#SB-1041", customer: "Madina K.", amount: "1250000", status: "completed" },
-        { id: "#SB-1040", customer: "Jasur T.", amount: "450000", status: "completed" },
-        { id: "#SB-1039", customer: "Aziza M.", amount: "320000", status: "cancelled" },
+        { id: "SB-1042", customer: "Dilshod R.", amount: "890000", status: "assembling" },
+        { id: "SB-1041", customer: "Madina K.", amount: "1250000", status: "completed" },
+        { id: "SB-1040", customer: "Jasur T.", amount: "450000", status: "completed" },
+        { id: "SB-1039", customer: "Aziza M.", amount: "320000", status: "cancelled" },
       ],
     },
     telegramBot: {
@@ -241,15 +296,12 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "No conversion data",
       emptyDescription: "Conversion appears after the first orders in this period.",
       funnel: {
-        orders: "Orders",
-        active: "In progress",
-        paid: "Completed",
+        viewed: "Viewed",
+        cart: "Cart",
+        ordered: "Checkout",
+        completed: "Completed",
       },
-      bars: [
-        { label: "Orders", percent: 100 },
-        { label: "In progress", percent: 24 },
-        { label: "Completed", percent: 11 },
-      ],
+      bars: [],
     },
     empty: {
       chartTitle: "No data yet",
@@ -263,16 +315,44 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       description: "Description",
       descriptionOptional: "(optional)",
       botToken: "Bot token",
-      notifyTelegram: "Notify Telegram username",
-      submit: "Save and continue",
+      continue: "Continue",
       showToken: "Show token",
       hideToken: "Hide token",
+      paymentTitle: "Payment method",
+      tabCard: "Bank card",
+      tabProvider: "Payment provider",
+      cardNumber: "Card number",
+      holderFirstName: "First name",
+      holderLastName: "Last name",
+      networkLabel: "HUMO / UZCARD",
+      paymentSave: "Save",
+      paymentSaveFailed: "Could not save payment method",
+      fillData: "Fill in the required fields",
       validation: {
         nameRequired: "Enter a store name",
         botTokenRequired: "Enter a bot token",
-        notifyTelegramRequired: "Enter a Telegram username",
+        cardNumberRequired: "Enter a card number",
+        cardNumberInvalid: "Enter a valid card number",
+        holderFirstRequired: "Enter a first name",
+        holderLastRequired: "Enter a last name",
+        productNameRequired: "Enter a product name",
+        productPriceRequired: "Enter a price",
       },
       saveFailed: "Could not save store setup",
+      botTokenInvalid: "Could not verify this bot token",
+      botTokenInUse:
+        "This bot token is already running in another store",
+      firstProductTitle: "Add your first product",
+      photo: "Photo",
+      photoAdd: "Add photo",
+      photoRemove: "Remove photo",
+      productName: "Product name",
+      productPrice: "Price",
+      publish: "Publish",
+      skip: "Skip",
+      productSuccessTitle: "Your store is ready",
+      productSuccessText: "Open the bot and start selling in Telegram.",
+      openBot: "Open bot",
     },
   },
   ru: {
@@ -283,7 +363,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       categories: "Категории",
       customers: "Клиенты",
       analytics: "Аналитика",
-      bot: "Telegram-бот",
+      bot: "Телеграм-бот",
       settings: "Настройки",
     },
     navOrdersBadge: "12",
@@ -300,6 +380,10 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       successTitle: "Тариф активирован",
       successText: "Подписка активна. Можно продолжить работу в панели.",
       successContinue: "Продолжить",
+      paymentTitle: "Способ оплаты",
+      paymentContinue: "Продолжить",
+      paymentClick: "Click",
+      paymentPayme: "Payme",
     },
     header: {
       homeTitle: "Главная",
@@ -317,7 +401,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       categories: "Категории",
       customers: "Клиенты",
       analytics: "Аналитика",
-      bot: "Telegram-бот",
+      bot: "Телеграм-бот",
       settings: "Настройки аккаунта",
     },
     pageDescriptions: {
@@ -327,12 +411,15 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       categories: "Категории товаров.",
       customers: "Клиенты и история заказов.",
       analytics: "Аналитика продаж, товаров и клиентов.",
-      bot: "Telegram-бот: обзор, команды и настройки.",
+      bot: "Телеграм-бот: обзор, команды и настройки.",
       settings: "Аккаунт, уведомления и тариф.",
     },
     stub: {
       title: "Скоро",
       description: "Раздел в разработке и появится в одном из следующих обновлений.",
+    },
+    errors: {
+      generic: "Что-то пошло не так",
     },
     metrics: {
       orders: { label: "Заказы", value: "247", delta: "+12%" },
@@ -353,6 +440,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     recentOrders: {
       title: "Последние заказы",
       viewAll: "Все заказы",
+      cardTitle: "Заказ №{id}",
       columns: {
         id: "Заказ",
         customer: "Покупатель",
@@ -360,21 +448,24 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         status: "Статус",
       },
       statuses: {
-        processing: "В обработке",
-        completed: "Выполнен",
+        new: "Новый",
+        confirmed: "Подтверждён",
+        assembling: "В сборке",
+        delivering: "Доставляется",
+        completed: "Завершён",
         cancelled: "Отменён",
       },
       emptyTitle: "Заказов пока нет",
       emptyDescription: "Здесь появятся новые заказы из магазина и бота.",
       rows: [
-        { id: "#SB-1042", customer: "Дилшод Р.", amount: "890000", status: "processing" },
-        { id: "#SB-1041", customer: "Мадина К.", amount: "1250000", status: "completed" },
-        { id: "#SB-1040", customer: "Жасур Т.", amount: "450000", status: "completed" },
-        { id: "#SB-1039", customer: "Азиза М.", amount: "320000", status: "cancelled" },
+        { id: "SB-1042", customer: "Дилшод Р.", amount: "890000", status: "assembling" },
+        { id: "SB-1041", customer: "Мадина К.", amount: "1250000", status: "completed" },
+        { id: "SB-1040", customer: "Жасур Т.", amount: "450000", status: "completed" },
+        { id: "SB-1039", customer: "Азиза М.", amount: "320000", status: "cancelled" },
       ],
     },
     telegramBot: {
-      title: "Telegram-бот",
+      title: "Телеграм-бот",
       active: "Активен",
       stopped: "Остановлен",
       openBot: "Открыть бота",
@@ -392,15 +483,12 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "Нет данных по конверсии",
       emptyDescription: "Конверсия появится после первых заказов за период.",
       funnel: {
-        orders: "Заказы",
-        active: "В работе",
-        paid: "Оплачено",
+        viewed: "Посмотрели",
+        cart: "Корзина",
+        ordered: "Оформили",
+        completed: "Завершено",
       },
-      bars: [
-        { label: "Заказы", percent: 100 },
-        { label: "В работе", percent: 24 },
-        { label: "Оплачено", percent: 11 },
-      ],
+      bars: [],
     },
     empty: {
       chartTitle: "Пока нет данных",
@@ -414,16 +502,44 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       description: "Описание",
       descriptionOptional: "(необязательно)",
       botToken: "Токен бота",
-      notifyTelegram: "Telegram для уведомлений",
-      submit: "Сохранить и продолжить",
+      continue: "Продолжить",
       showToken: "Показать токен",
       hideToken: "Скрыть токен",
+      paymentTitle: "Способ оплаты",
+      tabCard: "Банковская карта",
+      tabProvider: "Платёжный провайдер",
+      cardNumber: "Номер карты",
+      holderFirstName: "Имя",
+      holderLastName: "Фамилия",
+      networkLabel: "HUMO / UZCARD",
+      paymentSave: "Сохранить",
+      paymentSaveFailed: "Не удалось сохранить способ оплаты",
+      fillData: "Заполните данные",
       validation: {
         nameRequired: "Укажите название магазина",
         botTokenRequired: "Укажите токен бота",
-        notifyTelegramRequired: "Укажите Telegram username",
+        cardNumberRequired: "Укажите номер карты",
+        cardNumberInvalid: "Укажите корректный номер карты",
+        holderFirstRequired: "Укажите имя",
+        holderLastRequired: "Укажите фамилию",
+        productNameRequired: "Укажите название товара",
+        productPriceRequired: "Укажите цену",
       },
       saveFailed: "Не удалось сохранить настройки магазина",
+      botTokenInvalid: "Не удалось проверить токен бота",
+      botTokenInUse:
+        "Нельзя сейчас запускать: этот токен бота уже используется в другом магазине",
+      firstProductTitle: "Добавьте первый товар",
+      photo: "Фото",
+      photoAdd: "Добавить фото",
+      photoRemove: "Удалить фото",
+      productName: "Название товара",
+      productPrice: "Цена",
+      publish: "Опубликовать",
+      skip: "Пропустить",
+      productSuccessTitle: "Магазин готов",
+      productSuccessText: "Откройте бота и начните продавать в Telegram.",
+      openBot: "Открыть бота",
     },
   },
   uz: {
@@ -451,6 +567,10 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       successTitle: "Tarif faollashtirildi",
       successText: "Obuna faol. Dashboardga o‘tishingiz mumkin.",
       successContinue: "Davom etish",
+      paymentTitle: "To‘lov usuli",
+      paymentContinue: "Davom etish",
+      paymentClick: "Click",
+      paymentPayme: "Payme",
     },
     header: {
       homeTitle: "Bosh sahifa",
@@ -485,6 +605,9 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       title: "Tez orada",
       description: "Bo‘lim ustida ish olib borilmoqda va keyingi yangilanishlarda paydo bo‘ladi.",
     },
+    errors: {
+      generic: "Nimadir noto‘g‘ri ketdi",
+    },
     metrics: {
       orders: { label: "Buyurtmalar", value: "247", delta: "+12%" },
       revenue: {
@@ -504,6 +627,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     recentOrders: {
       title: "So‘nggi buyurtmalar",
       viewAll: "Hammasi",
+      cardTitle: "Buyurtma №{id}",
       columns: {
         id: "Buyurtma",
         customer: "Mijoz",
@@ -511,17 +635,20 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         status: "Holat",
       },
       statuses: {
-        processing: "Jarayonda",
-        completed: "Bajarildi",
+        new: "Yangi",
+        confirmed: "Tasdiqlangan",
+        assembling: "Yig‘ilmoqda",
+        delivering: "Yetkazilmoqda",
+        completed: "Yakunlangan",
         cancelled: "Bekor qilindi",
       },
       emptyTitle: "Hali buyurtmalar yo‘q",
       emptyDescription: "Do‘kon va botdan yangi buyurtmalar shu yerda ko‘rinadi.",
       rows: [
-        { id: "#SB-1042", customer: "Dilshod R.", amount: "890000", status: "processing" },
-        { id: "#SB-1041", customer: "Madina K.", amount: "1250000", status: "completed" },
-        { id: "#SB-1040", customer: "Jasur T.", amount: "450000", status: "completed" },
-        { id: "#SB-1039", customer: "Aziza M.", amount: "320000", status: "cancelled" },
+        { id: "SB-1042", customer: "Dilshod R.", amount: "890000", status: "assembling" },
+        { id: "SB-1041", customer: "Madina K.", amount: "1250000", status: "completed" },
+        { id: "SB-1040", customer: "Jasur T.", amount: "450000", status: "completed" },
+        { id: "SB-1039", customer: "Aziza M.", amount: "320000", status: "cancelled" },
       ],
     },
     telegramBot: {
@@ -543,15 +670,12 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "Konversiya ma’lumoti yo‘q",
       emptyDescription: "Davrdagi birinchi buyurtmalardan keyin konversiya paydo bo‘ladi.",
       funnel: {
-        orders: "Buyurtmalar",
-        active: "Jarayonda",
-        paid: "To‘langan",
+        viewed: "Ko‘rildi",
+        cart: "Savat",
+        ordered: "Rasmiylashtirdi",
+        completed: "Yakunlandi",
       },
-      bars: [
-        { label: "Buyurtmalar", percent: 100 },
-        { label: "Jarayonda", percent: 24 },
-        { label: "To‘langan", percent: 11 },
-      ],
+      bars: [],
     },
     empty: {
       chartTitle: "Hali ma’lumot yo‘q",
@@ -565,16 +689,44 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       description: "Tavsif",
       descriptionOptional: "(ixtiyoriy)",
       botToken: "Bot tokeni",
-      notifyTelegram: "Bildirishnoma Telegram username",
-      submit: "Saqlash va davom etish",
+      continue: "Davom etish",
       showToken: "Tokenni ko‘rsatish",
       hideToken: "Tokenni yashirish",
+      paymentTitle: "To‘lov usuli",
+      tabCard: "Bank kartasi",
+      tabProvider: "To‘lov provayderi",
+      cardNumber: "Karta raqami",
+      holderFirstName: "Ism",
+      holderLastName: "Familiya",
+      networkLabel: "HUMO / UZCARD",
+      paymentSave: "Saqlash",
+      paymentSaveFailed: "To‘lov usulini saqlab bo‘lmadi",
+      fillData: "Ma’lumotlarni to‘ldiring",
       validation: {
         nameRequired: "Do‘kon nomini kiriting",
         botTokenRequired: "Bot tokenini kiriting",
-        notifyTelegramRequired: "Telegram username kiriting",
+        cardNumberRequired: "Karta raqamini kiriting",
+        cardNumberInvalid: "To‘g‘ri karta raqamini kiriting",
+        holderFirstRequired: "Ismni kiriting",
+        holderLastRequired: "Familiyani kiriting",
+        productNameRequired: "Mahsulot nomini kiriting",
+        productPriceRequired: "Narxni kiriting",
       },
       saveFailed: "Do‘kon sozlamalarini saqlab bo‘lmadi",
+      botTokenInvalid: "Bot tokenini tekshirib bo‘lmadi",
+      botTokenInUse:
+        "Hozir ishga tushirib bo‘lmaydi: bu bot tokeni boshqa do‘konda ishlatilmoqda",
+      firstProductTitle: "Birinchi mahsulotni qo‘shing",
+      photo: "Foto",
+      photoAdd: "Foto qo‘shish",
+      photoRemove: "Fotoni olib tashlash",
+      productName: "Mahsulot nomi",
+      productPrice: "Narx",
+      publish: "Nashr qilish",
+      skip: "O‘tkazib yuborish",
+      productSuccessTitle: "Do‘kon tayyor",
+      productSuccessText: "Botni oching va Telegram’da sotishni boshlang.",
+      openBot: "Botni ochish",
     },
   },
 };

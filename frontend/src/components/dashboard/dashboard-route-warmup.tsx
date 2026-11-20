@@ -12,11 +12,18 @@ import {
   warmDashboardSecondary,
 } from "@/lib/warm-dashboard-data";
 
+type DashboardRouteWarmupProps = {
+  /** False while plan/market gate blocks store APIs. */
+  enabled?: boolean;
+};
+
 /**
  * After dashboard mount: Next.js route prefetch + API warm layers
  * (NikoVella RouteWarmup pattern) for instant soft-nav.
  */
-export function DashboardRouteWarmup() {
+export function DashboardRouteWarmup({
+  enabled = true,
+}: DashboardRouteWarmupProps) {
   const router = useLocalizedRouter();
   const pathname = usePathname() || "/";
 
@@ -29,10 +36,14 @@ export function DashboardRouteWarmup() {
       }
     };
 
+    // Soft-nav RSC prefetch is fine behind gates; store API warm is not.
+    for (const path of DASHBOARD_PRIMARY_ROUTES) {
+      prefetchPath(path);
+    }
+
+    if (!enabled) return;
+
     const warmPrimary = () => {
-      for (const path of DASHBOARD_PRIMARY_ROUTES) {
-        prefetchPath(path);
-      }
       warmDashboardApp();
       warmDashboardNeighbors(pathname);
     };
@@ -61,11 +72,12 @@ export function DashboardRouteWarmup() {
       if (timeoutId) window.clearTimeout(timeoutId);
       window.clearTimeout(secondaryTimer);
     };
-  }, [pathname, router]);
+  }, [pathname, router, enabled]);
 
   useEffect(() => {
+    if (!enabled) return;
     warmDashboardNeighbors(pathname);
-  }, [pathname]);
+  }, [pathname, enabled]);
 
   return null;
 }

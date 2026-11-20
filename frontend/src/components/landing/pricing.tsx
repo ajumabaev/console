@@ -66,7 +66,7 @@ export function Pricing({ content, locale }: PricingProps) {
                 <ul className="mt-6 flex-1 space-y-3">
                   {plan.features.map((feature) => (
                     <li key={feature} className="flex items-start gap-2.5 text-sm text-ink">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-surface text-success">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success">
                         <Check className="h-3 w-3" strokeWidth={2} />
                       </span>
                       <span>{feature}</span>

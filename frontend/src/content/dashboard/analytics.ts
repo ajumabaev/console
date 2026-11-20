@@ -5,14 +5,22 @@ export type AnalyticsGranularity = "day" | "week" | "month";
 export type AnalyticsProductTableKey = "profitable" | "unpopular" | "lowStock";
 export type AnalyticsCustomerSeriesKey = "new" | "total" | "active";
 export type AnalyticsSalesStatusKey =
+  | "new"
+  | "confirmed"
+  | "assembling"
+  | "delivering"
   | "completed"
-  | "processing"
-  | "shipping"
   | "cancelled";
 
 export type AnalyticsPageCopy = {
   tabs: Record<AnalyticsTabKey, string>;
   currencySuffix: string;
+  /** Mobile card headers for entity tables. */
+  cardTitles: {
+    product: string;
+    customer: string;
+    order: string;
+  };
   empty: {
     chart: { title: string; description: string };
     categories: { title: string; description: string };
@@ -88,6 +96,7 @@ export type AnalyticsPageCopy = {
     categoriesTitle: string;
     categories: Array<{ label: string; percent: number }>;
     topProductsTitle: string;
+    topViewAll: string;
     topColumns: { product: string; qty: string; revenue: string };
     topProducts: Array<{ name: string; qty: number; revenue: string; tone: string }>;
   };
@@ -173,16 +182,16 @@ export const PRODUCT_TABLE_ORDER: AnalyticsProductTableKey[] = [
 ];
 export const CUSTOMER_SERIES_ORDER: AnalyticsCustomerSeriesKey[] = [
   "new",
-  "total",
   "active",
+  "total",
 ];
 
 const salesRowsEn = [
-  { id: "#1042", customer: "Dilshod R.", amount: "890000", status: "completed" as const, date: "17 Nov" },
-  { id: "#1041", customer: "Madina K.", amount: "1250000", status: "processing" as const, date: "17 Nov" },
-  { id: "#1040", customer: "Jasur T.", amount: "450000", status: "shipping" as const, date: "16 Nov" },
-  { id: "#1039", customer: "Aziza M.", amount: "320000", status: "cancelled" as const, date: "16 Nov" },
-  { id: "#1038", customer: "Bekzod U.", amount: "670000", status: "completed" as const, date: "15 Nov" },
+  { id: "1042", customer: "Dilshod R.", amount: "890000", status: "completed" as const, date: "17 Nov" },
+  { id: "1041", customer: "Madina K.", amount: "1250000", status: "assembling" as const, date: "17 Nov" },
+  { id: "1040", customer: "Jasur T.", amount: "450000", status: "delivering" as const, date: "16 Nov" },
+  { id: "1039", customer: "Aziza M.", amount: "320000", status: "cancelled" as const, date: "16 Nov" },
+  { id: "1038", customer: "Bekzod U.", amount: "670000", status: "new" as const, date: "15 Nov" },
 ];
 
 export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
@@ -194,6 +203,11 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       customers: "Customers",
     },
     currencySuffix: " UZS",
+    cardTitles: {
+      product: "Product №{id}",
+      customer: "Customer №{id}",
+      order: "Order №{id}",
+    },
     empty: {
       chart: {
         title: "No chart data",
@@ -255,9 +269,11 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       statusesTitle: "Order statuses",
       statusesTotal: "247 orders",
       statuses: [
-        { key: "completed", label: "Completed", percent: 72, tone: "#22c55e" },
-        { key: "processing", label: "Processing", percent: 14, tone: "#eab308" },
-        { key: "shipping", label: "Shipping", percent: 8, tone: "#f97316" },
+        { key: "new", label: "New", percent: 8, tone: "#3b82f6" },
+        { key: "confirmed", label: "Confirmed", percent: 10, tone: "#6366f1" },
+        { key: "assembling", label: "Assembling", percent: 14, tone: "#eab308" },
+        { key: "delivering", label: "Delivering", percent: 8, tone: "#f97316" },
+        { key: "completed", label: "Completed", percent: 54, tone: "#22c55e" },
         { key: "cancelled", label: "Cancelled", percent: 6, tone: "#ef4444" },
       ],
       recentTitle: "Recent orders",
@@ -270,9 +286,11 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
         date: "Date",
       },
       recentStatuses: {
+        new: "New",
+        confirmed: "Confirmed",
+        assembling: "Assembling",
+        delivering: "Delivering",
         completed: "Completed",
-        processing: "Processing",
-        shipping: "Shipping",
         cancelled: "Cancelled",
       },
       recentRows: salesRowsEn,
@@ -305,7 +323,8 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
         { label: "Accessories", percent: 12 },
       ],
       topProductsTitle: "Top products",
-      topColumns: { product: "Product", qty: "Qty", revenue: "Revenue" },
+      topViewAll: "All products",
+      topColumns: { product: "Product", qty: "Quantity", revenue: "Revenue" },
       topProducts: [
         { name: "AirPods Pro", qty: 48, revenue: "4200000", tone: "#3b82f6" },
         { name: "Watch 5", qty: 36, revenue: "3600000", tone: "#0ea5e9" },
@@ -394,7 +413,7 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       typesTitle: "Customer types",
       types: [
         { label: "New", percent: 18, tone: "#3b82f6" },
-        { label: "Regular", percent: 52, tone: "#22c55e" },
+        { label: "Active", percent: 52, tone: "#22c55e" },
         { label: "Inactive", percent: 30, tone: "#71717a" },
       ],
       topTitle: "Top customers by spend",
@@ -423,6 +442,11 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       customers: "Клиенты",
     },
     currencySuffix: " сум",
+    cardTitles: {
+      product: "Товар №{id}",
+      customer: "Клиент №{id}",
+      order: "Заказ №{id}",
+    },
     empty: {
       chart: {
         title: "Нет данных графика",
@@ -484,10 +508,12 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       statusesTitle: "Статусы заказов",
       statusesTotal: "247 заказов",
       statuses: [
-        { key: "completed", label: "Выполнено", percent: 72, tone: "#22c55e" },
-        { key: "processing", label: "В обработке", percent: 14, tone: "#eab308" },
-        { key: "shipping", label: "Доставляется", percent: 8, tone: "#f97316" },
-        { key: "cancelled", label: "Отменено", percent: 6, tone: "#ef4444" },
+        { key: "new", label: "Новый", percent: 8, tone: "#3b82f6" },
+        { key: "confirmed", label: "Подтверждён", percent: 10, tone: "#6366f1" },
+        { key: "assembling", label: "В сборке", percent: 14, tone: "#eab308" },
+        { key: "delivering", label: "Доставляется", percent: 8, tone: "#f97316" },
+        { key: "completed", label: "Завершён", percent: 54, tone: "#22c55e" },
+        { key: "cancelled", label: "Отменён", percent: 6, tone: "#ef4444" },
       ],
       recentTitle: "Последние заказы",
       recentViewAll: "Все заказы",
@@ -499,17 +525,19 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
         date: "Дата",
       },
       recentStatuses: {
-        completed: "Выполнен",
-        processing: "В обработке",
-        shipping: "Доставляется",
+        new: "Новый",
+        confirmed: "Подтверждён",
+        assembling: "В сборке",
+        delivering: "Доставляется",
+        completed: "Завершён",
         cancelled: "Отменён",
       },
       recentRows: [
-        { id: "#1042", customer: "Дилшод Р.", amount: "890000", status: "completed", date: "17 ноя" },
-        { id: "#1041", customer: "Мадина К.", amount: "1250000", status: "processing", date: "17 ноя" },
-        { id: "#1040", customer: "Жасур Т.", amount: "450000", status: "shipping", date: "16 ноя" },
-        { id: "#1039", customer: "Азиза М.", amount: "320000", status: "cancelled", date: "16 ноя" },
-        { id: "#1038", customer: "Бекзод У.", amount: "670000", status: "completed", date: "15 ноя" },
+        { id: "1042", customer: "Дилшод Р.", amount: "890000", status: "completed", date: "17 ноя" },
+        { id: "1041", customer: "Мадина К.", amount: "1250000", status: "assembling", date: "17 ноя" },
+        { id: "1040", customer: "Жасур Т.", amount: "450000", status: "delivering", date: "16 ноя" },
+        { id: "1039", customer: "Азиза М.", amount: "320000", status: "cancelled", date: "16 ноя" },
+        { id: "1038", customer: "Бекзод У.", amount: "670000", status: "new", date: "15 ноя" },
       ],
     },
     overview: {
@@ -540,7 +568,8 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
         { label: "Аксессуары", percent: 12 },
       ],
       topProductsTitle: "Топ товаров",
-      topColumns: { product: "Товар", qty: "Кол-во", revenue: "Выручка" },
+      topViewAll: "Все товары",
+      topColumns: { product: "Товар", qty: "Количество", revenue: "Выручка" },
       topProducts: [
         { name: "AirPods Pro", qty: 48, revenue: "4200000", tone: "#3b82f6" },
         { name: "Watch 5", qty: 36, revenue: "3600000", tone: "#0ea5e9" },
@@ -629,7 +658,7 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       typesTitle: "Типы клиентов",
       types: [
         { label: "Новые", percent: 18, tone: "#3b82f6" },
-        { label: "Постоянные", percent: 52, tone: "#22c55e" },
+        { label: "Активные", percent: 52, tone: "#22c55e" },
         { label: "Неактивные", percent: 30, tone: "#71717a" },
       ],
       topTitle: "Топ клиентов по сумме покупок",
@@ -658,6 +687,11 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       customers: "Mijozlar",
     },
     currencySuffix: " so‘m",
+    cardTitles: {
+      product: "Mahsulot №{id}",
+      customer: "Mijoz №{id}",
+      order: "Buyurtma №{id}",
+    },
     empty: {
       chart: {
         title: "Grafik ma’lumoti yo‘q",
@@ -719,9 +753,11 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       statusesTitle: "Buyurtma holatlari",
       statusesTotal: "247 buyurtma",
       statuses: [
-        { key: "completed", label: "Bajarilgan", percent: 72, tone: "#22c55e" },
-        { key: "processing", label: "Jarayonda", percent: 14, tone: "#eab308" },
-        { key: "shipping", label: "Yetkazilmoqda", percent: 8, tone: "#f97316" },
+        { key: "new", label: "Yangi", percent: 8, tone: "#3b82f6" },
+        { key: "confirmed", label: "Tasdiqlangan", percent: 10, tone: "#6366f1" },
+        { key: "assembling", label: "Yig‘ilmoqda", percent: 14, tone: "#eab308" },
+        { key: "delivering", label: "Yetkazilmoqda", percent: 8, tone: "#f97316" },
+        { key: "completed", label: "Yakunlangan", percent: 54, tone: "#22c55e" },
         { key: "cancelled", label: "Bekor qilingan", percent: 6, tone: "#ef4444" },
       ],
       recentTitle: "So‘nggi buyurtmalar",
@@ -734,17 +770,19 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
         date: "Sana",
       },
       recentStatuses: {
-        completed: "Bajarilgan",
-        processing: "Jarayonda",
-        shipping: "Yetkazilmoqda",
+        new: "Yangi",
+        confirmed: "Tasdiqlangan",
+        assembling: "Yig‘ilmoqda",
+        delivering: "Yetkazilmoqda",
+        completed: "Yakunlangan",
         cancelled: "Bekor qilingan",
       },
       recentRows: [
-        { id: "#1042", customer: "Dilshod R.", amount: "890000", status: "completed", date: "17-noy" },
-        { id: "#1041", customer: "Madina K.", amount: "1250000", status: "processing", date: "17-noy" },
-        { id: "#1040", customer: "Jasur T.", amount: "450000", status: "shipping", date: "16-noy" },
-        { id: "#1039", customer: "Aziza M.", amount: "320000", status: "cancelled", date: "16-noy" },
-        { id: "#1038", customer: "Bekzod U.", amount: "670000", status: "completed", date: "15-noy" },
+        { id: "1042", customer: "Dilshod R.", amount: "890000", status: "completed", date: "17-noy" },
+        { id: "1041", customer: "Madina K.", amount: "1250000", status: "assembling", date: "17-noy" },
+        { id: "1040", customer: "Jasur T.", amount: "450000", status: "delivering", date: "16-noy" },
+        { id: "1039", customer: "Aziza M.", amount: "320000", status: "cancelled", date: "16-noy" },
+        { id: "1038", customer: "Bekzod U.", amount: "670000", status: "new", date: "15-noy" },
       ],
     },
     overview: {
@@ -775,6 +813,7 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
         { label: "Aksessuarlar", percent: 12 },
       ],
       topProductsTitle: "Top mahsulotlar",
+      topViewAll: "Barcha mahsulotlar",
       topColumns: { product: "Mahsulot", qty: "Soni", revenue: "Daromad" },
       topProducts: [
         { name: "AirPods Pro", qty: 48, revenue: "4200000", tone: "#3b82f6" },
@@ -864,7 +903,7 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       typesTitle: "Mijoz turlari",
       types: [
         { label: "Yangi", percent: 18, tone: "#3b82f6" },
-        { label: "Doimiy", percent: 52, tone: "#22c55e" },
+        { label: "Faol", percent: 52, tone: "#22c55e" },
         { label: "Nofaol", percent: 30, tone: "#71717a" },
       ],
       topTitle: "Xarid summasi bo‘yicha top mijozlar",

@@ -165,7 +165,7 @@ export const landingEn: LandingContent = {
           "Integrations and migration",
           "Post-launch support",
         ],
-        cta: { label: "Contact us", href: "/login" },
+        cta: { label: "Contact us", href: "https://t.me/asadbek_d1v" },
       },
     ],
   },

@@ -2,9 +2,9 @@ import type { LandingContent } from "@/types/landing";
 
 export const landingRu: LandingContent = {
   meta: {
-    title: "StoreBox: платформа Telegram-магазина",
+    title: "StoreBox: платформа Телеграм-магазина",
     description:
-      "Выведите товары в продажу и принимайте заказы автоматически. Создайте свой Telegram-магазин за несколько минут.",
+      "Выведите товары в продажу и принимайте заказы автоматически. Создайте свой Телеграм-магазин за несколько минут.",
     siteUrl: "https://storebox.uz",
   },
   header: {
@@ -20,7 +20,7 @@ export const landingRu: LandingContent = {
   hero: {
     title: {
       before: "Свой ",
-      accent: "Telegram-магазин для бизнеса",
+      accent: "Телеграм-магазин для бизнеса",
     },
     subtitle:
       "Выведите товары в продажу и принимайте заказы автоматически",
@@ -47,7 +47,7 @@ export const landingRu: LandingContent = {
         icon: "bot",
         title: "Личный бот",
         description:
-          "Telegram-бот с именем вашего бренда. Клиенты заказывают напрямую.",
+          "Телеграм-бот с именем вашего бренда. Клиенты заказывают напрямую.",
       },
       {
         icon: "layout-grid",
@@ -79,7 +79,7 @@ export const landingRu: LandingContent = {
       },
       {
         n: 2,
-        title: "Получите Telegram-бота",
+        title: "Получите Телеграм-бота",
         description: "Готовый бот создаётся автоматически, делитесь и продавайте",
       },
       {
@@ -132,7 +132,7 @@ export const landingRu: LandingContent = {
         currency: "UZS",
         period: "7 дней",
         features: [
-          "Telegram-бот под бренд",
+          "Телеграм-бот под бренд",
           "До 50 товаров",
           "Панель заказов",
           "Базовая статистика",
@@ -166,7 +166,7 @@ export const landingRu: LandingContent = {
           "Интеграции и миграция",
           "Сопровождение после запуска",
         ],
-        cta: { label: "Связаться", href: "/login" },
+        cta: { label: "Связаться", href: "https://t.me/asadbek_d1v" },
       },
     ],
   },
@@ -178,11 +178,11 @@ export const landingRu: LandingContent = {
         id: "what-is-storebox",
         question: "Что такое StoreBox?",
         answer:
-          "StoreBox: платформа для продажи товаров через Telegram. Вы создаёте каталог, бот работает автоматически, заказы поступают в панель.",
+          "StoreBox: платформа для продажи товаров через Телеграм. Вы создаёте каталог, бот работает автоматически, заказы поступают в панель.",
       },
       {
         id: "how-create",
-        question: "Как создать Telegram-магазин?",
+        question: "Как создать Телеграм-магазин?",
         answer:
           "Зарегистрируйтесь, заполните настройки магазина и добавьте товары. Бот будет готов за несколько минут.",
       },
@@ -196,16 +196,16 @@ export const landingRu: LandingContent = {
         id: "where-orders",
         question: "Куда приходят заказы?",
         answer:
-          "Все заказы поступают в панель управления. Дополнительно можно включить Telegram-уведомления.",
+          "Все заказы поступают в панель управления. Дополнительно можно включить Телеграм-уведомления.",
       },
     ],
   },
   finalCta: {
-    headline: "Создайте свой Telegram-магазин уже сегодня",
+    headline: "Создайте свой Телеграм-магазин уже сегодня",
     cta: { label: "Начать", href: "/login" },
   },
   footer: {
-    tagline: "Современное решение для продаж через Telegram",
+    tagline: "Современное решение для продаж через Телеграм",
     columnTitles: {
       product: "Продукт",
       help: "Помощь",

@@ -1,16 +1,26 @@
 "use client";
 
-import { Calendar, Download, MoreHorizontal, Search } from "lucide-react";
+import { Calendar, Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
+import {
+  DashboardToolbar,
+  DashboardToolbarSearch,
+} from "@/components/dashboard/dashboard-toolbar";
 import { ExportModal } from "@/components/dashboard/export-modal";
 import { FilterMenu } from "@/components/dashboard/filter-menu";
+import {
+  formatMobileCardTitle,
+  MobileTableCard,
+  MobileTableCardList,
+  MobileTableDetailRow,
+} from "@/components/dashboard/mobile-table-cards";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { TablePagination } from "@/components/dashboard/table-pagination";
 import { showToast } from "@/components/toast/toast-provider";
-import { Checkbox } from "@/components/ui/checkbox";
+import { useLocalizedRouter } from "@/components/ui/localized-link";
 import { TableRowsSkeleton } from "@/components/ui/skeleton";
 import type {
   CustomerStatusKey,
@@ -26,7 +36,7 @@ import {
   type CustomerRow,
 } from "@/lib/dashboard-mappers";
 import type { ExportColumn, ExportRow } from "@/lib/export-download";
-import { formatUzs } from "@/lib/format";
+import { formatEmptyCell, formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { formatShowingLabel, paginateItems } from "@/lib/pagination";
 import { QUERY_KEYS } from "@/lib/query-cache";
@@ -52,6 +62,7 @@ const statusTone: Record<CustomerStatusKey, string> = {
 };
 
 export function CustomersView({ copy, locale }: CustomersViewProps) {
+  const router = useLocalizedRouter();
   const { data, loading, error, reload } = useCachedQuery(
     QUERY_KEYS.customers,
     () => fetchCustomersList(),
@@ -63,7 +74,6 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
   const [period, setPeriod] = useState<PeriodKey>("30d");
   const [status, setStatus] = useState<StatusFilter>("all");
   const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
   const [exportOpen, setExportOpen] = useState(false);
 
@@ -110,30 +120,6 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
     if (page !== paged.page) setPage(paged.page);
   }, [page, paged.page]);
 
-  const allVisibleSelected =
-    paged.items.length > 0 && paged.items.every((row) => selected.has(row.id));
-
-  const toggleAll = () => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (allVisibleSelected) {
-        for (const row of paged.items) next.delete(row.id);
-      } else {
-        for (const row of paged.items) next.add(row.id);
-      }
-      return next;
-    });
-  };
-
-  const toggleRow = (id: string) => {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
-
   const statusLabel =
     status === "all" ? filters.customersAll : copy.statuses[status];
 
@@ -144,6 +130,7 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
       { key: "orders", label: copy.columns.orders },
       { key: "spent", label: copy.columns.spent },
       { key: "lastOrder", label: copy.columns.lastOrder },
+      { key: "activity", label: copy.columns.activity },
       { key: "status", label: copy.columns.status },
     ],
     [copy.columns],
@@ -157,13 +144,14 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
         orders: row.orders,
         spent: row.spent,
         lastOrder: row.lastOrder,
+        activity: row.online ? copy.onlineBadge : copy.offlineBadge,
         status: copy.statuses[row.status],
       })),
-    [copy.statuses, filtered],
+    [copy.offlineBadge, copy.onlineBadge, copy.statuses, filtered],
   );
 
   if (loading && !data) {
-    return <TableRowsSkeleton columns={6} label="Loading customers" />;
+    return <TableRowsSkeleton columns={7} label="Loading customers" />;
   }
   if (error && !data) {
     return <QueryError error={error} onRetry={() => void reload()} />;
@@ -171,53 +159,52 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
-        <label className="relative min-w-0 flex-1">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <input
-            type="search"
+      <DashboardToolbar
+        search={
+          <DashboardToolbarSearch
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
             placeholder={copy.searchPlaceholder}
-            className="h-10 w-full rounded-full bg-surface py-2 pl-10 pr-4 text-sm text-ink outline-none placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/40"
           />
-        </label>
-        <FilterMenu
-          label={filters.periods[period]}
-          value={period}
-          options={periodOptions}
-          open={openMenu === "period"}
-          onOpenChange={(next) => setOpenMenu(next ? "period" : null)}
-          onChange={(value) => setPeriod(value as PeriodKey)}
-          icon={<Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden />}
-        />
-        <FilterMenu
-          label={statusLabel}
-          value={status}
-          options={statusOptions}
-          open={openMenu === "status"}
-          onOpenChange={(next) => setOpenMenu(next ? "status" : null)}
-          onChange={(value) => setStatus(value as StatusFilter)}
-        />
-        <button
-          type="button"
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3.5 text-sm font-medium text-muted transition-colors hover:text-ink"
-          onClick={() => {
-            if (exportRows.length === 0) {
-              showToast(exportCopy.empty, "info");
-              return;
-            }
-            setExportOpen(true);
-          }}
-        >
-          <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-          {copy.export}
-        </button>
-      </div>
+        }
+        filters={
+          <>
+            <FilterMenu
+              label={filters.periods[period]}
+              sheetTitle={filters.sheetPeriod}
+              value={period}
+              options={periodOptions}
+              open={openMenu === "period"}
+              onOpenChange={(next) => setOpenMenu(next ? "period" : null)}
+              onChange={(value) => setPeriod(value as PeriodKey)}
+              icon={<Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden />}
+            />
+            <FilterMenu
+              label={statusLabel}
+              sheetTitle={filters.sheetStatus}
+              value={status}
+              options={statusOptions}
+              open={openMenu === "status"}
+              onOpenChange={(next) => setOpenMenu(next ? "status" : null)}
+              onChange={(value) => setStatus(value as StatusFilter)}
+            />
+            <button
+              type="button"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-surface px-3.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+              onClick={() => {
+                if (exportRows.length === 0) {
+                  showToast(exportCopy.empty, "info");
+                  return;
+                }
+                setExportOpen(true);
+              }}
+            >
+              <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              {copy.export}
+            </button>
+          </>
+        }
+      />
 
       {paged.total === 0 ? (
         <TableEmptyState
@@ -226,82 +213,152 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
           description={copy.empty.description}
         />
       ) : (
-        <section className="overflow-hidden rounded-2xl bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[56rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs font-medium text-muted">
-                  <th className="h-14 w-12 px-4 align-middle">
-                    <div className="flex items-center">
-                      <Checkbox
-                        checked={allVisibleSelected}
-                        onChange={toggleAll}
-                        aria-label={copy.selectAll}
-                      />
-                    </div>
-                  </th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.customer}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.username}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.orders}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.spent}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.lastOrder}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.status}</th>
-                  <th className="h-14 w-12 pr-4 align-middle">
-                    <span className="sr-only">{copy.rowActions}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {paged.items.map((row) => (
-                  <tr key={row.id} className="align-middle">
-                    <td className="px-4 py-5 align-middle">
-                      <div className="flex items-center">
-                        <Checkbox
-                          checked={selected.has(row.id)}
-                          onChange={() => toggleRow(row.id)}
-                          aria-label={`${copy.selectRow} ${row.name}`}
-                        />
-                      </div>
-                    </td>
-                    <td className="py-5 pr-3 align-middle text-sm font-medium text-ink">
-                      {row.name}
-                    </td>
-                    <td className="py-5 pr-3 align-middle text-sm text-muted">
-                      {row.username}
-                    </td>
-                    <td className="py-5 pr-3 align-middle text-sm tabular-nums text-ink">
-                      {row.orders}
-                    </td>
-                    <td className="py-5 pr-3 align-middle text-sm font-semibold tabular-nums text-ink">
+        <>
+          <MobileTableCardList>
+            {paged.items.map((row) => (
+              <MobileTableCard
+                key={row.id}
+                title={formatMobileCardTitle(copy.cardTitle, row.id)}
+                onClick={() => router.push(`/dashboard/customers/${row.id}`)}
+              >
+                <MobileTableDetailRow
+                  label={copy.columns.customer}
+                  value={row.name}
+                />
+                <MobileTableDetailRow
+                  label={copy.columns.username}
+                  value={row.username}
+                />
+                <MobileTableDetailRow
+                  label={copy.columns.orders}
+                  value={
+                    <span className="tabular-nums">{row.orders}</span>
+                  }
+                />
+                <MobileTableDetailRow
+                  label={copy.columns.spent}
+                  value={
+                    <span className="font-semibold tabular-nums">
                       {formatUzs(row.spent)}
                       {copy.currencySuffix}
-                    </td>
-                    <td className="py-5 pr-3 align-middle text-sm text-muted">{row.lastOrder}</td>
-                    <td className="py-5 pr-3 align-middle">
-                      <span
-                        className={cn(
-                          "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-                          statusTone[row.status],
-                        )}
-                      >
-                        {copy.statuses[row.status]}
+                    </span>
+                  }
+                />
+                <MobileTableDetailRow
+                  label={copy.columns.lastOrder}
+                  value={row.lastOrder}
+                />
+                <MobileTableDetailRow
+                  label={copy.columns.activity}
+                  value={
+                    row.online ? (
+                      <span className="inline-flex min-h-7 items-center rounded-full bg-[color-mix(in_srgb,var(--success)_16%,transparent)] px-2.5 text-[11px] font-semibold text-success">
+                        {copy.onlineBadge}
                       </span>
-                    </td>
-                    <td className="py-5 pr-4 align-middle">
-                      <button
-                        type="button"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
-                        aria-label={copy.rowActions}
-                      >
-                        <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
-                      </button>
-                    </td>
+                    ) : (
+                      <span className="inline-flex min-h-7 items-center rounded-full bg-inset px-2.5 text-[11px] font-semibold text-muted">
+                        {copy.offlineBadge}
+                      </span>
+                    )
+                  }
+                />
+                <MobileTableDetailRow
+                  label={copy.columns.status}
+                  value={
+                    <span
+                      className={cn(
+                        "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
+                        statusTone[row.status],
+                      )}
+                    >
+                      {copy.statuses[row.status]}
+                    </span>
+                  }
+                />
+              </MobileTableCard>
+            ))}
+          </MobileTableCardList>
+          <section className="hidden overflow-hidden rounded-2xl bg-surface lg:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[54rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs font-medium text-muted">
+                    <th className="h-14 pl-4 pr-3 align-middle font-medium">
+                      {copy.columns.customer}
+                    </th>
+                    <th className="h-14 pr-3 align-middle font-medium">
+                      {copy.columns.username}
+                    </th>
+                    <th className="h-14 pr-3 align-middle font-medium">
+                      {copy.columns.orders}
+                    </th>
+                    <th className="h-14 pr-3 align-middle font-medium">
+                      {copy.columns.spent}
+                    </th>
+                    <th className="h-14 pr-3 align-middle font-medium">
+                      {copy.columns.lastOrder}
+                    </th>
+                    <th className="h-14 pr-3 align-middle font-medium">
+                      {copy.columns.activity}
+                    </th>
+                    <th className="h-14 pr-4 align-middle font-medium">
+                      {copy.columns.status}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {paged.items.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="cursor-pointer align-middle transition-colors hover:bg-inset/40"
+                      onClick={() =>
+                        router.push(`/dashboard/customers/${row.id}`)
+                      }
+                    >
+                      <td className="py-5 pl-4 pr-3 align-middle text-sm font-medium text-ink">
+                        {formatEmptyCell(row.name)}
+                      </td>
+                      <td className="py-5 pr-3 align-middle text-sm text-muted">
+                        {formatEmptyCell(row.username)}
+                      </td>
+                      <td className="py-5 pr-3 align-middle text-sm tabular-nums text-ink">
+                        {row.orders}
+                      </td>
+                      <td className="py-5 pr-3 align-middle text-sm font-semibold tabular-nums text-ink">
+                        {formatUzs(row.spent)}
+                        {copy.currencySuffix}
+                      </td>
+                      <td className="py-5 pr-3 align-middle text-sm text-muted">
+                        {formatEmptyCell(row.lastOrder)}
+                      </td>
+                      <td className="py-5 pr-3 align-middle">
+                        {row.online ? (
+                          <span className="inline-flex min-h-7 items-center rounded-full bg-[color-mix(in_srgb,var(--success)_16%,transparent)] px-2.5 text-[11px] font-semibold text-success">
+                            {copy.onlineBadge}
+                          </span>
+                        ) : (
+                          <span className="inline-flex min-h-7 items-center rounded-full bg-inset px-2.5 text-[11px] font-semibold text-muted">
+                            {copy.offlineBadge}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-5 pr-4 align-middle">
+                        <span
+                          className={cn(
+                            "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
+                            statusTone[row.status],
+                          )}
+                        >
+                          {copy.statuses[row.status]}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
 
       <TablePagination

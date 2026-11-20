@@ -8,7 +8,9 @@ import { PasswordField } from "@/components/ui/password-field";
 import { showToast } from "@/components/toast/toast-provider";
 import type { SettingsPageCopy } from "@/content/dashboard/settings";
 import { ApiError } from "@/lib/api-client";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import { changePassword } from "@/lib/api-queries";
+import { useDashboardLayer } from "@/lib/dashboard-layer";
 
 type ChangePasswordModalProps = {
   open: boolean;
@@ -29,6 +31,8 @@ export function ChangePasswordModal({
   const [nextError, setNextError] = useState<string>();
   const [confirmError, setConfirmError] = useState<string>();
   const [pending, setPending] = useState(false);
+
+  useDashboardLayer(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -103,13 +107,7 @@ export function ChangePasswordModal({
       if (error instanceof ApiError && error.code === "INVALID_PASSWORD") {
         setCurrentError(copy.wrongCurrent);
       } else {
-        const detail =
-          error instanceof ApiError
-            ? error.detail
-            : error instanceof Error
-              ? error.message
-              : copy.saveFailed;
-        showToast(detail || copy.saveFailed, "error");
+        showToast(apiErrorMessage(error, copy.saveFailed), "error");
       }
     } finally {
       setPending(false);
@@ -117,7 +115,7 @@ export function ChangePasswordModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-end justify-center p-4 sm:items-center">
+    <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center sm:p-4">
       <button
         type="button"
         className="absolute inset-0 bg-black/50"
@@ -129,7 +127,7 @@ export function ChangePasswordModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative z-10 w-full max-w-md rounded-2xl bg-surface p-5 text-ink shadow-[0_16px_48px_rgb(0_0_0/0.14)] dark:shadow-[0_16px_48px_rgb(0_0_0/0.45)]"
+        className="relative z-10 w-full max-w-md rounded-t-2xl bg-surface p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-ink shadow-[0_16px_48px_rgb(0_0_0/0.14)] dark:shadow-[0_16px_48px_rgb(0_0_0/0.45)] sm:rounded-2xl sm:pb-5"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id={titleId} className="font-display text-lg font-semibold tracking-tight">

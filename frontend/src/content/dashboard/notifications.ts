@@ -2,6 +2,22 @@ import type { Locale } from "@/types/landing";
 
 export type NotificationKind = "order" | "stock" | "customer" | "broadcast";
 
+export type NotificationTitleKey =
+  | "new_order"
+  | "low_stock"
+  | "new_customer"
+  | "broadcast_done";
+
+export type NotificationTitleTemplates = Record<
+  NotificationTitleKey,
+  string
+>;
+
+export type NotificationDetailTemplates = Record<
+  NotificationTitleKey,
+  string
+>;
+
 export type NotificationItem = {
   id: string;
   kind: NotificationKind;
@@ -16,24 +32,164 @@ export type NotificationItem = {
 export type NotificationsPanelCopy = {
   title: string;
   settings: string;
-  important: string;
-  other: string;
   empty: string;
+  groups: {
+    today: string;
+    yesterday: string;
+  };
+  titleTemplates: NotificationTitleTemplates;
+  detailTemplates: NotificationDetailTemplates;
   items: NotificationItem[];
 };
+
+const titleTemplatesEn: NotificationTitleTemplates = {
+  new_order: "New order",
+  low_stock: "Low stock",
+  new_customer: "New customer",
+  broadcast_done: "Broadcast finished",
+};
+
+const titleTemplatesRu: NotificationTitleTemplates = {
+  new_order: "Новый заказ",
+  low_stock: "Мало на складе",
+  new_customer: "Новый клиент",
+  broadcast_done: "Рассылка завершена",
+};
+
+const titleTemplatesUz: NotificationTitleTemplates = {
+  new_order: "Yangi buyurtma",
+  low_stock: "Kam qoldiq",
+  new_customer: "Yangi mijoz",
+  broadcast_done: "Tarqatma tugadi",
+};
+
+const detailTemplatesEn: NotificationDetailTemplates = {
+  new_order: "{number}",
+  low_stock: "{product_name}",
+  new_customer: "{customer_name}",
+  broadcast_done: "{name}",
+};
+
+const detailTemplatesRu: NotificationDetailTemplates = {
+  new_order: "{number}",
+  low_stock: "{product_name}",
+  new_customer: "{customer_name}",
+  broadcast_done: "{name}",
+};
+
+const detailTemplatesUz: NotificationDetailTemplates = {
+  new_order: "{number}",
+  low_stock: "{product_name}",
+  new_customer: "{customer_name}",
+  broadcast_done: "{name}",
+};
+
+/** Apply `{param}` placeholders from title_params. */
+export function applyNotificationTitleTemplate(
+  template: string,
+  params?: Record<string, string | number>,
+): string {
+  if (!params) return template;
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => {
+    const value = params[key];
+    return value != null ? String(value) : match;
+  });
+}
+
+const EN_PREFIX_BY_KEY: Record<
+  Exclude<NotificationTitleKey, "broadcast_done">,
+  { kind: NotificationKind; prefix: string; param: string }
+> = {
+  new_order: { kind: "order", prefix: "New order ", param: "number" },
+  low_stock: { kind: "stock", prefix: "Low stock: ", param: "product_name" },
+  new_customer: {
+    kind: "customer",
+    prefix: "New customer ",
+    param: "customer_name",
+  },
+};
+
+function resolveNotificationKey(item: {
+  kind: NotificationKind;
+  title: string;
+  title_key?: string;
+  title_params?: Record<string, string | number>;
+}): {
+  key: NotificationTitleKey | null;
+  params: Record<string, string | number>;
+} {
+  const key = item.title_key as NotificationTitleKey | undefined;
+  if (key && (key === "new_order" || key === "low_stock" || key === "new_customer" || key === "broadcast_done")) {
+    return { key, params: item.title_params ?? {} };
+  }
+
+  for (const [templateKey, rule] of Object.entries(EN_PREFIX_BY_KEY) as Array<
+    [
+      Exclude<NotificationTitleKey, "broadcast_done">,
+      (typeof EN_PREFIX_BY_KEY)[Exclude<NotificationTitleKey, "broadcast_done">],
+    ]
+  >) {
+    if (item.kind !== rule.kind) continue;
+    if (!item.title.startsWith(rule.prefix)) continue;
+    const extracted = item.title.slice(rule.prefix.length).trim();
+    if (!extracted) continue;
+    return {
+      key: templateKey,
+      params: { ...(item.title_params ?? {}), [rule.param]: extracted },
+    };
+  }
+
+  return { key: null, params: item.title_params ?? {} };
+}
+
+/** Short headline (no entity name / number). */
+export function resolveNotificationTitle(
+  item: {
+    kind: NotificationKind;
+    title: string;
+    title_key?: string;
+    title_params?: Record<string, string | number>;
+  },
+  templates: NotificationTitleTemplates,
+): string {
+  const { key } = resolveNotificationKey(item);
+  if (key && key in templates) return templates[key];
+  return item.title;
+}
+
+/** Detail line under the title (number, product, customer, …). */
+export function resolveNotificationDetail(
+  item: {
+    kind: NotificationKind;
+    title: string;
+    title_key?: string;
+    title_params?: Record<string, string | number>;
+  },
+  templates: NotificationDetailTemplates,
+): string {
+  const { key, params } = resolveNotificationKey(item);
+  if (!key || !(key in templates)) return "";
+  const detail = applyNotificationTitleTemplate(templates[key], params).trim();
+  if (!detail || detail.includes("{")) return "";
+  return detail;
+}
 
 export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
   en: {
     title: "Notifications",
-    settings: "Notification settings",
-    important: "Important",
-    other: "Other notifications",
+    settings: "Settings",
     empty: "No notifications yet",
+    groups: {
+      today: "Today",
+      yesterday: "Yesterday",
+    },
+    titleTemplates: titleTemplatesEn,
+    detailTemplates: detailTemplatesEn,
     items: [
       {
         id: "n1",
         kind: "order",
-        title: "New order #SB-1048 from Bekzod U., 1 250 000 UZS",
+        title: "New order №SB-1048 from Bekzod U., 1 250 000 UZS",
         time: "5 minutes ago",
         unread: true,
         important: true,
@@ -53,7 +209,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n3",
         kind: "order",
-        title: "Order #SB-1047 marked as completed",
+        title: "Order №SB-1047 marked as completed",
         time: "3 hours ago",
         unread: false,
         important: false,
@@ -84,15 +240,19 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
   },
   ru: {
     title: "Уведомления",
-    settings: "Настройки уведомлений",
-    important: "Важное",
-    other: "Другие уведомления",
+    settings: "Настройки",
     empty: "Уведомлений пока нет",
+    groups: {
+      today: "Сегодня",
+      yesterday: "Вчера",
+    },
+    titleTemplates: titleTemplatesRu,
+    detailTemplates: detailTemplatesRu,
     items: [
       {
         id: "n1",
         kind: "order",
-        title: "Новый заказ #SB-1048 от Бекзода У., 1 250 000 сум",
+        title: "Новый заказ №SB-1048 от Бекзода У., 1 250 000 сум",
         time: "5 минут назад",
         unread: true,
         important: true,
@@ -112,7 +272,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n3",
         kind: "order",
-        title: "Заказ #SB-1047 отмечен выполненным",
+        title: "Заказ №SB-1047 отмечен выполненным",
         time: "3 часа назад",
         unread: false,
         important: false,
@@ -143,15 +303,19 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
   },
   uz: {
     title: "Bildirishnomalar",
-    settings: "Bildirishnoma sozlamalari",
-    important: "Muhim",
-    other: "Boshqa bildirishnomalar",
+    settings: "Sozlamalar",
     empty: "Hali bildirishnomalar yo‘q",
+    groups: {
+      today: "Bugun",
+      yesterday: "Kecha",
+    },
+    titleTemplates: titleTemplatesUz,
+    detailTemplates: detailTemplatesUz,
     items: [
       {
         id: "n1",
         kind: "order",
-        title: "Yangi buyurtma #SB-1048: Bekzod U., 1 250 000 so‘m",
+        title: "Yangi buyurtma №SB-1048: Bekzod U., 1 250 000 so‘m",
         time: "5 daqiqa oldin",
         unread: true,
         important: true,
@@ -171,7 +335,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n3",
         kind: "order",
-        title: "#SB-1047 buyurtmasi bajarildi deb belgilandi",
+        title: "№SB-1047 buyurtmasi bajarildi deb belgilandi",
         time: "3 soat oldin",
         unread: false,
         important: false,

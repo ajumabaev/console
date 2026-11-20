@@ -80,6 +80,10 @@ def get_me(*, token: str) -> dict[str, Any]:
     return _call(token, "getMe")
 
 
+def get_chat(*, token: str, chat_id: str | int) -> dict[str, Any]:
+    return _call(token, "getChat", {"chat_id": chat_id})
+
+
 def set_my_name(*, token: str, name: str) -> dict[str, Any]:
     return _call(token, "setMyName", {"name": name[:64]})
 

@@ -2,11 +2,21 @@ import type { Locale } from "@/types/landing";
 
 export type CategoryEditCopy = {
   title: string;
+  titleWithId: string;
   basic: {
     title: string;
     name: string;
     description: string;
     descriptionMax: number;
+  };
+  settings: {
+    title: string;
+    parent: string;
+    parentNone: string;
+    sortOrder: string;
+    isActive: string;
+    showInMenu: string;
+    showInCatalog: string;
   };
   actions: {
     save: string;
@@ -15,7 +25,7 @@ export type CategoryEditCopy = {
     confirm: string;
   };
   confirm: {
-    delete: string;
+    delete: { title: string; description: string };
   };
   validation: {
     nameRequired: string;
@@ -35,12 +45,22 @@ export type CategoryEditCopy = {
 
 export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
   en: {
-    title: "Edit category",
+    title: "Category",
+    titleWithId: "Category №{id}",
     basic: {
       title: "Basic information",
       name: "Name",
       description: "Description (optional)",
       descriptionMax: 280,
+    },
+    settings: {
+      title: "Settings",
+      parent: "Parent category",
+      parentNone: "No parent",
+      sortOrder: "Display order",
+      isActive: "Category is active",
+      showInMenu: "Show in category menu",
+      showInCatalog: "Show in catalog",
     },
     actions: {
       save: "Save",
@@ -49,7 +69,10 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
       confirm: "Confirm",
     },
     confirm: {
-      delete: "Delete this category? This cannot be undone.",
+      delete: {
+        title: "Delete this category?",
+        description: "This action cannot be undone.",
+      },
     },
     validation: {
       nameRequired: "Enter a category name",
@@ -67,12 +90,22 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
     retry: "Retry",
   },
   ru: {
-    title: "Редактировать категорию",
+    title: "Категория",
+    titleWithId: "Категория №{id}",
     basic: {
       title: "Основная информация",
       name: "Название",
       description: "Описание (необязательно)",
       descriptionMax: 280,
+    },
+    settings: {
+      title: "Настройки",
+      parent: "Родительская категория",
+      parentNone: "Без родителя",
+      sortOrder: "Порядок отображения",
+      isActive: "Категория активна",
+      showInMenu: "Показывать в меню категорий",
+      showInCatalog: "Показывать в каталоге",
     },
     actions: {
       save: "Сохранить",
@@ -81,7 +114,10 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
       confirm: "Подтвердить",
     },
     confirm: {
-      delete: "Удалить эту категорию? Это действие нельзя отменить.",
+      delete: {
+        title: "Удалить эту категорию?",
+        description: "Это действие нельзя отменить.",
+      },
     },
     validation: {
       nameRequired: "Укажите название категории",
@@ -99,12 +135,22 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
     retry: "Повторить",
   },
   uz: {
-    title: "Kategoriyani tahrirlash",
+    title: "Kategoriya",
+    titleWithId: "Kategoriya №{id}",
     basic: {
       title: "Asosiy ma’lumot",
       name: "Nomi",
       description: "Tavsif (ixtiyoriy)",
       descriptionMax: 280,
+    },
+    settings: {
+      title: "Sozlamalar",
+      parent: "Ota kategoriya",
+      parentNone: "Otasiz",
+      sortOrder: "Ko‘rsatish tartibi",
+      isActive: "Kategoriya faol",
+      showInMenu: "Kategoriya menyusida ko‘rsatish",
+      showInCatalog: "Katalogda ko‘rsatish",
     },
     actions: {
       save: "Saqlash",
@@ -113,7 +159,10 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
       confirm: "Tasdiqlash",
     },
     confirm: {
-      delete: "Bu kategoriyani o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.",
+      delete: {
+        title: "Bu kategoriyani o‘chirasizmi?",
+        description: "Bu amalni qaytarib bo‘lmaydi.",
+      },
     },
     validation: {
       nameRequired: "Kategoriya nomini kiriting",

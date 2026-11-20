@@ -1,0 +1,808 @@
+"use client";
+
+import {
+  BadgeCheck,
+  Check,
+  CheckCircle2,
+  ClipboardList,
+  Clock3,
+  Package,
+  Truck,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import { ConfirmModal } from "@/components/dashboard/confirm-modal";
+import { DetailPageActions } from "@/components/dashboard/detail-page-actions";
+import {
+  formatMobileCardTitle,
+  MobileTableCard,
+  MobileTableCardList,
+  MobileTableDetailRow,
+} from "@/components/dashboard/mobile-table-cards";
+import { QueryError } from "@/components/dashboard/query-error";
+import { TableEmptyState } from "@/components/dashboard/table-empty-state";
+import { showToast } from "@/components/toast/toast-provider";
+import { Button } from "@/components/ui/button";
+import { useLocalizedRouter } from "@/components/ui/localized-link";
+import { DashboardPageSkeleton } from "@/components/ui/skeleton";
+import type {
+  OrderDetailCopy,
+  OrderTimelineStepKey,
+} from "@/content/dashboard/order-detail";
+import type { OrderStatusKey } from "@/content/dashboard/messages";
+import { ApiError } from "@/lib/api-client";
+import { fetchOrder, patchOrderStatus } from "@/lib/api-queries";
+import { cn } from "@/lib/cn";
+import {
+  useSetDashboardHeaderActions,
+  useSetDashboardPageTitle,
+} from "@/lib/dashboard-page-title";
+import {
+  formatLocaleDate,
+  formatTimelineDateTime,
+  formatUzs,
+} from "@/lib/format";
+import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import {
+  normalizeOrderStatus,
+  ORDER_STATUS_TONE,
+  ORDER_TIMELINE_STEPS,
+  orderCancelAtIndex,
+  orderTimelineIndex,
+} from "@/lib/order-status";
+import { invalidateQueryCache, QUERY_KEYS } from "@/lib/query-cache";
+import type { OrderStatus } from "@/types/api";
+import type { Locale } from "@/types/landing";
+
+type PrimaryActionKey = "confirm" | "assemble" | "toCourier" | "complete";
+
+const NEXT_STATUS: Partial<
+  Record<OrderStatusKey, { next: OrderStatus; action: PrimaryActionKey }>
+> = {
+  new: { next: "confirmed", action: "confirm" },
+  confirmed: { next: "assembling", action: "assemble" },
+  assembling: { next: "delivering", action: "toCourier" },
+  delivering: { next: "completed", action: "complete" },
+};
+
+const TimelineStepIcon = {
+  new: ClipboardList,
+  confirmed: BadgeCheck,
+  assembling: Package,
+  delivering: Truck,
+  completed: CheckCircle2,
+} as const;
+
+const LINE_SUCCESS = "bg-[color-mix(in_srgb,var(--success)_55%,transparent)]";
+const LINE_ACCENT = "bg-[color-mix(in_srgb,var(--accent)_45%,transparent)]";
+const LINE_DANGER = "bg-[color-mix(in_srgb,var(--danger)_45%,transparent)]";
+const LINE_MUTED = "bg-border";
+
+const StatusBadgeIcon = {
+  new: Clock3,
+  confirmed: Clock3,
+  assembling: Clock3,
+  delivering: Clock3,
+  completed: Check,
+  cancelled: X,
+} as const;
+
+type ConfirmKind = "forward" | "cancel";
+
+type OrderDetailViewProps = {
+  copy: OrderDetailCopy;
+  orderId: number;
+  locale: Locale;
+};
+
+const DEFAULT_TONE = "#71717a";
+
+function isZeroMoney(value: string | null | undefined): boolean {
+  const digits = (value ?? "").replace(/\D/g, "");
+  return !digits || /^0+$/.test(digits);
+}
+
+function deliveryMetaValue(
+  value: string | null | undefined,
+  empty: string,
+): string {
+  const trimmed = (value ?? "").trim();
+  return trimmed || empty;
+}
+
+function Section({
+  title,
+  children,
+  className,
+  action,
+}: {
+  title: string;
+  children: React.ReactNode;
+  className?: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <section
+      className={cn(
+        "flex flex-col rounded-2xl bg-surface p-4 sm:p-5",
+        className,
+      )}
+    >
+      <div className="mb-4 flex items-start justify-between gap-3">
+        <h2 className="text-sm font-semibold text-ink sm:text-base">{title}</h2>
+        {action}
+      </div>
+      <div className="min-h-0 flex-1">{children}</div>
+    </section>
+  );
+}
+
+function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-start justify-between gap-3 py-2 first:pt-0 last:pb-0">
+      <span className="text-xs font-medium text-muted">{label}</span>
+      <div className="max-w-[65%] text-right text-sm text-ink">{value}</div>
+    </div>
+  );
+}
+
+function statusEventAt(
+  events: Array<{ status: string; at: string }>,
+  status: OrderStatus | OrderTimelineStepKey,
+): string | null {
+  const match = events.find((event) => event.status === status);
+  return match?.at ?? null;
+}
+
+export function OrderDetailView({
+  copy,
+  orderId,
+  locale,
+}: OrderDetailViewProps) {
+  const router = useLocalizedRouter();
+  const {
+    data,
+    loading,
+    error,
+    reload,
+    mutate,
+  } = useCachedQuery(
+    QUERY_KEYS.order(orderId),
+    () => fetchOrder(orderId),
+    { staleMs: 45_000 },
+  );
+  const [confirmKind, setConfirmKind] = useState<ConfirmKind | null>(null);
+  const [saving, setSaving] = useState(false);
+  const headerTitle = data
+    ? copy.titleWithNumber.replace(
+        "{number}",
+        data.number.trim().replace(/^[#№]+/u, ""),
+      )
+    : null;
+  useSetDashboardPageTitle(headerTitle);
+
+  useEffect(() => {
+    setConfirmKind(null);
+    setSaving(false);
+  }, [orderId]);
+
+  const statusAtByKey = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const event of data?.status_events ?? []) {
+      if (!map.has(event.status)) {
+        map.set(event.status, event.at);
+      }
+    }
+    return map;
+  }, [data?.status_events]);
+
+  const status = data ? normalizeOrderStatus(data.status) : null;
+  const primary = status ? (NEXT_STATUS[status] ?? null) : null;
+  const canCancel =
+    status != null && status !== "completed" && status !== "cancelled";
+
+  const onConfirmStatus = useCallback(async () => {
+    if (!primary || saving) return;
+    setSaving(true);
+    try {
+      const updated = await patchOrderStatus(orderId, { status: primary.next });
+      mutate(updated);
+      invalidateQueryCache(QUERY_KEYS.orders);
+      showToast(copy.confirm[primary.action].success, "success");
+      setConfirmKind(null);
+    } catch {
+      showToast(copy.actions.failed, "error");
+    } finally {
+      setSaving(false);
+    }
+  }, [copy.actions.failed, copy.confirm, mutate, orderId, primary, saving]);
+
+  const onCancelOrder = useCallback(async () => {
+    if (!canCancel || saving) return;
+    setSaving(true);
+    try {
+      const updated = await patchOrderStatus(orderId, { status: "cancelled" });
+      mutate(updated);
+      invalidateQueryCache(QUERY_KEYS.orders);
+      showToast(copy.confirm.cancel.success, "success");
+      setConfirmKind(null);
+    } catch {
+      showToast(copy.actions.failed, "error");
+    } finally {
+      setSaving(false);
+    }
+  }, [canCancel, copy.actions.failed, copy.confirm.cancel.success, mutate, orderId, saving]);
+
+  const hasActions = Boolean(primary || canCancel);
+  const renderActionButtons = () =>
+    hasActions ? (
+      <>
+        {primary ? (
+          <Button
+            type="button"
+            variant="accent"
+            className="h-10 min-h-10 shrink-0 rounded-full px-4 text-sm"
+            disabled={saving}
+            onClick={() => setConfirmKind("forward")}
+          >
+            {copy.actions[primary.action]}
+          </Button>
+        ) : null}
+        {canCancel ? (
+          <Button
+            type="button"
+            variant="danger"
+            className="h-10 min-h-10 shrink-0 rounded-full px-4 text-sm"
+            disabled={saving}
+            onClick={() => setConfirmKind("cancel")}
+          >
+            {copy.actions.cancelOrder}
+          </Button>
+        ) : null}
+      </>
+    ) : null;
+
+  useSetDashboardHeaderActions(renderActionButtons());
+
+  if (loading && !data) {
+    return <DashboardPageSkeleton label="Loading order" />;
+  }
+
+  if (error && !data) {
+    const notFound =
+      error instanceof ApiError &&
+      (error.code === "ORDER_NOT_FOUND" || error.status === 404);
+    return (
+      <QueryError
+        error={notFound ? new Error(copy.notFound) : error}
+        onRetry={() => void reload()}
+      />
+    );
+  }
+
+  if (!data || !status) {
+    return (
+      <QueryError
+        error={new Error(copy.loadFailed)}
+        onRetry={() => void reload()}
+      />
+    );
+  }
+
+  const username = data.customer.username
+    ? data.customer.username.replace(/^@+/, "")
+    : "—";
+  const phone = data.customer.phone?.trim() || copy.customer.phoneEmpty;
+  const customerId = data.customer.id;
+  const events = data.status_events ?? [];
+  const cancelled = status === "cancelled";
+  /** Pipeline freeze point when cancelled; otherwise live step index. */
+  const pipelineIndex = cancelled
+    ? orderCancelAtIndex(events)
+    : orderTimelineIndex(status);
+
+  const formatStepDate = (step: OrderStatus | OrderTimelineStepKey) => {
+    const at = statusAtByKey.get(step) ?? statusEventAt(events, step);
+    if (!at) return null;
+    return formatTimelineDateTime(at, locale) || null;
+  };
+
+  const BadgeIcon = StatusBadgeIcon[status];
+  const statusLabel = copy.statuses[status];
+  const stageTitle =
+    status !== "cancelled" ? copy.timeline[status] : null;
+  const showStatusBadge = stageTitle == null || statusLabel !== stageTitle;
+
+  const deliveryDateValue = data.delivery?.date
+    ? formatLocaleDate(data.delivery.date, locale) || copy.delivery.empty
+    : copy.delivery.empty;
+  const deliveryCostValue = (() => {
+    const cost = data.delivery?.cost?.trim() ?? "";
+    if (isZeroMoney(cost)) return copy.delivery.empty;
+    return `${formatUzs(cost)}${copy.currencySuffix}`;
+  })();
+
+  const renderCustomerCard = (className?: string) =>
+    customerId > 0 ? (
+      <button
+        type="button"
+        onClick={() => router.push(`/dashboard/customers/${customerId}`)}
+        className={cn(
+          "flex h-full w-full flex-col rounded-2xl bg-surface p-4 text-left transition-colors hover:bg-inset/50 sm:p-5",
+          className,
+        )}
+      >
+        <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
+          {copy.customer.title}
+        </h2>
+        <div className="divide-y divide-border">
+          <MetaRow
+            label={copy.customer.name}
+            value={data.customer.display_name || "—"}
+          />
+          <MetaRow label={copy.customer.username} value={username} />
+          <MetaRow label={copy.customer.phone} value={phone} />
+        </div>
+      </button>
+    ) : (
+      <Section title={copy.customer.title} className={cn("h-full", className)}>
+        <div className="divide-y divide-border">
+          <MetaRow
+            label={copy.customer.name}
+            value={data.customer.display_name || "—"}
+          />
+          <MetaRow label={copy.customer.username} value={username} />
+          <MetaRow label={copy.customer.phone} value={phone} />
+        </div>
+      </Section>
+    );
+
+  const renderDeliveryFields = (includeDate: boolean) => (
+    <div className="divide-y divide-border">
+      <MetaRow
+        label={copy.delivery.method}
+        value={deliveryMetaValue(data.delivery?.method, copy.delivery.empty)}
+      />
+      <MetaRow
+        label={copy.delivery.address}
+        value={deliveryMetaValue(data.delivery?.address, copy.delivery.empty)}
+      />
+      <MetaRow label={copy.delivery.cost} value={deliveryCostValue} />
+      {includeDate ? (
+        <MetaRow label={copy.delivery.date} value={deliveryDateValue} />
+      ) : null}
+    </div>
+  );
+
+  const renderPaymentSection = (className?: string) => (
+    <Section title={copy.payment.title} className={className}>
+      <div className="divide-y divide-border">
+        <MetaRow label={copy.payment.status} value={copy.payment.empty} />
+        <MetaRow label={copy.payment.method} value={copy.payment.empty} />
+        <MetaRow label={copy.payment.sum} value={copy.payment.empty} />
+        <MetaRow
+          label={copy.payment.txn}
+          value={
+            <button
+              type="button"
+              className="inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90"
+            >
+              {copy.payment.openTxn}
+            </button>
+          }
+        />
+        <MetaRow label={copy.payment.date} value={copy.payment.empty} />
+      </div>
+    </Section>
+  );
+
+  const renderStatusSection = () => {
+    const steps = ORDER_TIMELINE_STEPS.map((step, index) => {
+      // Cancelled: only the stage where cancel happened → red X.
+      // Earlier stages stay green ✓ (already passed).
+      const cancelHere = cancelled && index === pipelineIndex;
+      const done = cancelled
+        ? index < pipelineIndex
+        : status === "completed" || index < pipelineIndex;
+      const current =
+        !cancelled && status !== "completed" && index === pipelineIndex;
+      const upcoming = !cancelHere && !done && !current;
+      const dateLabel = formatStepDate(step);
+      // Current step is in progress — never show its entered-at date.
+      const metaLabel = current
+        ? copy.statusBox.awaiting
+        : done || cancelHere
+          ? dateLabel
+          : null;
+      const isFirst = index === 0;
+      const isLast = index === ORDER_TIMELINE_STEPS.length - 1;
+      const StepIcon = TimelineStepIcon[step];
+      const Icon = cancelHere ? X : done ? Check : StepIcon;
+      const leftClass = isFirst
+        ? "invisible"
+        : cancelled
+          ? index < pipelineIndex
+            ? LINE_SUCCESS
+            : index === pipelineIndex
+              ? LINE_DANGER
+              : LINE_MUTED
+          : status === "completed" || index < pipelineIndex
+            ? LINE_SUCCESS
+            : index === pipelineIndex
+              ? LINE_ACCENT
+              : LINE_MUTED;
+      const rightClass = isLast
+        ? "invisible"
+        : cancelled
+          ? index < pipelineIndex
+            ? LINE_SUCCESS
+            : LINE_MUTED
+          : status === "completed" || index < pipelineIndex
+            ? LINE_SUCCESS
+            : LINE_MUTED;
+      const railClass = cancelled
+        ? index < pipelineIndex
+          ? LINE_SUCCESS
+          : LINE_MUTED
+        : status === "completed" || index < pipelineIndex
+          ? LINE_SUCCESS
+          : LINE_MUTED;
+      const iconBoxClass = cn(
+        "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
+        cancelHere &&
+          "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
+        done &&
+          "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+        current &&
+          "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+        upcoming && "bg-inset text-muted",
+      );
+      const titleClass = cn(
+        "text-sm font-medium",
+        cancelHere
+          ? "text-danger"
+          : current
+            ? "text-accent"
+            : done
+              ? "text-ink"
+              : "text-muted",
+      );
+      const metaClass = cn(
+        "text-xs text-muted",
+        current ? "normal-case" : "tabular-nums",
+      );
+
+      return {
+        step,
+        isLast,
+        leftClass,
+        rightClass,
+        railClass,
+        iconBoxClass,
+        titleClass,
+        metaClass,
+        metaLabel,
+        Icon,
+        iconStroke: cancelHere || done ? 2.25 : current ? 2 : 1.75,
+        title: copy.timeline[step],
+      };
+    });
+
+    return (
+      <Section
+        title={copy.statusBox.title}
+        action={
+          showStatusBadge ? (
+            <span
+              className={cn(
+                "inline-flex min-h-7 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                ORDER_STATUS_TONE[status],
+              )}
+            >
+              <BadgeIcon
+                className="h-3.5 w-3.5"
+                strokeWidth={2.25}
+                aria-hidden
+              />
+              {statusLabel}
+            </span>
+          ) : null
+        }
+      >
+        {/* Mobile (< sm): vertical — icon left, title + help stacked & centered to icon */}
+        <ol className="flex flex-col sm:hidden">
+          {steps.map((row) => {
+            const Icon = row.Icon;
+            return (
+              <li key={`m-${row.step}`} className="flex flex-col">
+                <div className="flex items-center gap-3">
+                  <span className={row.iconBoxClass}>
+                    <Icon
+                      className="h-4 w-4"
+                      strokeWidth={row.iconStroke}
+                      aria-hidden
+                    />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className={row.titleClass}>{row.title}</p>
+                    {row.metaLabel ? (
+                      <p className={cn(row.metaClass, "mt-0.5")}>
+                        {row.metaLabel}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+                {!row.isLast ? (
+                  <div className="flex w-10 justify-center" aria-hidden>
+                    <span className={cn("h-4 w-0.5", row.railClass)} />
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+
+        {/* sm+: horizontal timeline */}
+        <ol className="hidden w-full sm:flex">
+          {steps.map((row) => {
+            const Icon = row.Icon;
+            return (
+              <li
+                key={`d-${row.step}`}
+                className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center"
+              >
+                <div className="flex w-full items-center">
+                  <span
+                    className={cn("h-0.5 flex-1", row.leftClass)}
+                    aria-hidden
+                  />
+                  <span className={row.iconBoxClass}>
+                    <Icon
+                      className="h-4 w-4"
+                      strokeWidth={row.iconStroke}
+                      aria-hidden
+                    />
+                  </span>
+                  <span
+                    className={cn("h-0.5 flex-1", row.rightClass)}
+                    aria-hidden
+                  />
+                </div>
+                <span className={row.titleClass}>{row.title}</span>
+                {row.metaLabel ? (
+                  <span className={row.metaClass}>{row.metaLabel}</span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      </Section>
+    );
+  };
+
+  const renderItemsSection = (beside = false) => (
+    <Section
+      title={
+        data.items.length > 0
+          ? copy.items.titleCount.replace(
+              "{count}",
+              String(data.items.length),
+            )
+          : copy.items.title
+      }
+    >
+      {data.items.length === 0 ? (
+        <TableEmptyState
+          icon={Package}
+          title={copy.items.empty}
+          description={copy.items.emptyDescription}
+          className="bg-transparent px-0 py-10"
+        />
+      ) : (
+        <>
+          <MobileTableCardList tone="inset" beside={beside}>
+            {data.items.map((item) => {
+              const sku = item.sku?.trim();
+              return (
+                <MobileTableCard
+                  key={item.id}
+                  title={
+                    item.name.trim() ||
+                    formatMobileCardTitle(copy.items.cardTitle, item.id)
+                  }
+                >
+                  <MobileTableDetailRow
+                    label={copy.items.product}
+                    value={
+                      <span>
+                        {item.name}
+                        <span className="mt-0.5 block text-xs tabular-nums text-muted">
+                          {sku
+                            ? `${copy.items.sku}: ${sku}`
+                            : `${copy.items.sku}: —`}
+                        </span>
+                      </span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={copy.items.unitPrice}
+                    value={
+                      <span className="tabular-nums">
+                        {formatUzs(item.unit_price)}
+                        {copy.currencySuffix}
+                      </span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={copy.items.qty}
+                    value={
+                      <span className="tabular-nums">{item.quantity}</span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={copy.items.lineTotal}
+                    value={
+                      <span className="font-semibold tabular-nums">
+                        {formatUzs(item.line_total)}
+                        {copy.currencySuffix}
+                      </span>
+                    }
+                  />
+                </MobileTableCard>
+              );
+            })}
+          </MobileTableCardList>
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[32rem] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs font-medium text-muted">
+                  <th className="pb-3 pr-3 font-medium">{copy.items.product}</th>
+                  <th className="pb-3 pr-3 font-medium">
+                    {copy.items.unitPrice}
+                  </th>
+                  <th className="pb-3 pr-3 font-medium">{copy.items.qty}</th>
+                  <th className="pb-3 text-right font-medium">
+                    {copy.items.lineTotal}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {data.items.map((item) => {
+                  const sku = item.sku?.trim();
+                  const imageUrl = item.image_url?.trim() || null;
+                  return (
+                    <tr key={item.id}>
+                      <td className="py-3.5 pr-3">
+                        <div className="flex min-w-0 items-center gap-3">
+                          {imageUrl ? (
+                            <img
+                              src={imageUrl}
+                              alt=""
+                              className="h-10 w-10 shrink-0 rounded-xl object-cover"
+                              aria-hidden
+                            />
+                          ) : (
+                            <span
+                              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
+                              style={{
+                                backgroundColor: item.tone || DEFAULT_TONE,
+                              }}
+                              aria-hidden
+                            >
+                              {item.name.slice(0, 1)}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-ink">
+                              {item.name}
+                            </p>
+                            <p className="mt-0.5 truncate text-xs tabular-nums text-muted">
+                              {sku
+                                ? `${copy.items.sku}: ${sku}`
+                                : `${copy.items.sku}: —`}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-3.5 pr-3 text-sm tabular-nums text-ink">
+                        {formatUzs(item.unit_price)}
+                        {copy.currencySuffix}
+                      </td>
+                      <td className="py-3.5 pr-3 text-sm tabular-nums text-ink">
+                        {item.quantity}
+                      </td>
+                      <td className="py-3.5 text-right text-sm font-semibold tabular-nums text-ink">
+                        {formatUzs(item.line_total)}
+                        {copy.currencySuffix}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-4 flex items-center justify-between gap-4 border-t border-border pt-4 text-sm font-semibold">
+            <span className="text-ink">{copy.items.total}</span>
+            <span className="tabular-nums text-ink">
+              {formatUzs(data.total)}
+              {copy.currencySuffix}
+            </span>
+          </div>
+        </>
+      )}
+    </Section>
+  );
+
+  return (
+    <div className="flex flex-col gap-4 overflow-x-hidden">
+      {hasActions ? (
+        <DetailPageActions className="lg:hidden" aria-label={copy.title}>
+          {renderActionButtons()}
+        </DetailPageActions>
+      ) : null}
+
+      {/* Phone + sm: status → client|delivery → items | payment */}
+      <div className="flex flex-col gap-4 xl:hidden">
+        {renderStatusSection()}
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-stretch">
+          {renderCustomerCard()}
+          <Section title={copy.delivery.title} className="h-full">
+            {renderDeliveryFields(true)}
+          </Section>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] sm:items-start">
+          {/* Mobile: items last; sm+: items left of payment (1-col cards via beside) */}
+          <div className="order-2 min-w-0 sm:order-1">
+            {renderItemsSection(true)}
+          </div>
+          <div className="order-1 sm:order-2 sm:sticky sm:top-4 sm:self-start">
+            {renderPaymentSection()}
+          </div>
+        </div>
+      </div>
+
+      {/* Desktop xl: status + items | sidebar meta */}
+      <div className="hidden gap-4 xl:grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,22rem)] xl:items-start">
+        <div className="flex min-w-0 flex-col gap-4">
+          {renderStatusSection()}
+          {renderItemsSection()}
+        </div>
+        <div className="flex flex-col gap-4 xl:sticky xl:top-4 xl:self-start">
+          {renderCustomerCard()}
+          <Section title={copy.delivery.title}>
+            {renderDeliveryFields(true)}
+          </Section>
+          {renderPaymentSection()}
+        </div>
+      </div>
+
+      <ConfirmModal
+        open={confirmKind === "forward" && primary != null}
+        title={primary ? copy.confirm[primary.action].title : ""}
+        description={primary ? copy.confirm[primary.action].description : ""}
+        confirmLabel={copy.actions.modalConfirm}
+        cancelLabel={copy.actions.cancel}
+        loading={saving}
+        danger={false}
+        onConfirm={() => void onConfirmStatus()}
+        onClose={() => {
+          if (!saving) setConfirmKind(null);
+        }}
+      />
+      <ConfirmModal
+        open={confirmKind === "cancel"}
+        title={copy.confirm.cancel.title}
+        description={copy.confirm.cancel.description}
+        confirmLabel={copy.actions.modalConfirm}
+        cancelLabel={copy.actions.cancel}
+        loading={saving}
+        danger
+        onConfirm={() => void onCancelOrder()}
+        onClose={() => {
+          if (!saving) setConfirmKind(null);
+        }}
+      />
+    </div>
+  );
+}

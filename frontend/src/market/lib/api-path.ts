@@ -32,6 +32,7 @@ const STORE_SCOPED_ROOTS = [
   "/delivery",
   "/payments",
   "/me",
+  "/activity",
 ] as const;
 
 function isStoreScopedRelative(apiRelative: string): boolean {

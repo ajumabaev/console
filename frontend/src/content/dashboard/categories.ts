@@ -9,6 +9,8 @@ export type CategoriesPageCopy = {
   showing: string;
   showingTotal: string;
   empty: { title: string; description: string };
+  /** Mobile card header, e.g. "Категория №{id}". */
+  cardTitle: string;
   columns: {
     category: string;
     products: string;
@@ -24,8 +26,8 @@ export type CategoriesPageCopy = {
     confirm: string;
   };
   confirm: {
-    deleteOne: string;
-    deleteSelected: string;
+    deleteOne: { title: string; description: string };
+    deleteSelected: { title: string; description: string };
   };
   toasts: {
     deleted: string;
@@ -45,12 +47,13 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
     searchPlaceholder: "Search by category name",
     sortOrder: "Sort: Manual order",
     addCategory: "Add category",
-    showing: "Showing {from}–{to} of {total} categories",
-    showingTotal: "Showing {total} categories",
+    showing: "Showing {from}–{to} of {total}",
+    showingTotal: "Showing {total}",
     empty: {
       title: "No categories found",
       description: "Create a category to organize your products.",
     },
+    cardTitle: "Category №{id}",
     columns: {
       category: "Category",
       products: "Products",
@@ -69,8 +72,14 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
       confirm: "Confirm",
     },
     confirm: {
-      deleteOne: "Delete this category? This cannot be undone.",
-      deleteSelected: "Delete selected categories? This cannot be undone.",
+      deleteOne: {
+        title: "Delete this category?",
+        description: "This action cannot be undone.",
+      },
+      deleteSelected: {
+        title: "Delete selected categories?",
+        description: "This action cannot be undone.",
+      },
     },
     toasts: {
       deleted: "Category deleted",
@@ -92,12 +101,13 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
     searchPlaceholder: "Поиск по названию категории",
     sortOrder: "Сортировка: По порядку",
     addCategory: "Добавить категорию",
-    showing: "Показано {from}–{to} из {total} категорий",
-    showingTotal: "Показано {total} категорий",
+    showing: "Показано {from}–{to} из {total}",
+    showingTotal: "Показано {total}",
     empty: {
       title: "Категорий не найдено",
       description: "Создайте категорию, чтобы упорядочить товары.",
     },
+    cardTitle: "Категория №{id}",
     columns: {
       category: "Категория",
       products: "Товары",
@@ -116,8 +126,14 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
       confirm: "Подтвердить",
     },
     confirm: {
-      deleteOne: "Удалить эту категорию? Это действие нельзя отменить.",
-      deleteSelected: "Удалить выбранные категории? Это действие нельзя отменить.",
+      deleteOne: {
+        title: "Удалить эту категорию?",
+        description: "Это действие нельзя отменить.",
+      },
+      deleteSelected: {
+        title: "Удалить выбранные категории?",
+        description: "Это действие нельзя отменить.",
+      },
     },
     toasts: {
       deleted: "Категория удалена",
@@ -139,12 +155,13 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
     searchPlaceholder: "Kategoriya nomi bo‘yicha qidirish",
     sortOrder: "Saralash: Tartib bo‘yicha",
     addCategory: "Kategoriya qo‘shish",
-    showing: "{from}–{to} / {total} kategoriya ko‘rsatilmoqda",
-    showingTotal: "{total} ta kategoriya ko‘rsatilmoqda",
+    showing: "{total} dan {from}–{to} ko‘rsatilmoqda",
+    showingTotal: "Ko‘rsatilmoqda: {total}",
     empty: {
       title: "Kategoriya topilmadi",
       description: "Mahsulotlarni tartiblash uchun kategoriya yarating.",
     },
+    cardTitle: "Kategoriya №{id}",
     columns: {
       category: "Kategoriya",
       products: "Mahsulotlar",
@@ -163,8 +180,14 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
       confirm: "Tasdiqlash",
     },
     confirm: {
-      deleteOne: "Bu kategoriyani o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.",
-      deleteSelected: "Tanlangan kategoriyalarni o‘chirasizmi? Bu amalni qaytarib bo‘lmaydi.",
+      deleteOne: {
+        title: "Bu kategoriyani o‘chirasizmi?",
+        description: "Bu amalni qaytarib bo‘lmaydi.",
+      },
+      deleteSelected: {
+        title: "Tanlangan kategoriyalarni o‘chirasizmi?",
+        description: "Bu amalni qaytarib bo‘lmaydi.",
+      },
     },
     toasts: {
       deleted: "Kategoriya o‘chirildi",

@@ -2,12 +2,14 @@
 
 import { useId, useMemo, useState } from "react";
 
+import { FloatingPageActions } from "@/components/dashboard/floating-page-actions";
 import { FormSelect } from "@/components/dashboard/form-select";
 import { showToast } from "@/components/toast/toast-provider";
 import { Button } from "@/components/ui/button";
 import { useLocalizedRouter } from "@/components/ui/localized-link";
 import type { CategoryCreateCopy } from "@/content/dashboard/category-create";
 import { ApiError } from "@/lib/api-client";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import { createCategory, fetchCategoriesList } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -19,12 +21,6 @@ type CategoryCreateViewProps = {
 
 const fieldClass =
   "w-full rounded-2xl bg-inset px-3.5 py-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
-
-const floatingActionsClass =
-  "pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-4 sm:px-5 lg:left-[var(--sidebar-offset,0px)]";
-
-const floatingActionsInnerClass =
-  "pointer-events-auto mx-auto flex w-full max-w-[1152px] flex-col-reverse gap-2 rounded-2xl bg-surface px-4 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.10)] dark:shadow-[0_8px_28px_rgb(0_0_0/0.35)] sm:flex-row sm:justify-end";
 
 function Switch({
   checked,
@@ -128,13 +124,7 @@ export function CategoryCreateView({ copy }: CategoryCreateViewProps) {
       if (error instanceof ApiError && error.code === "CATEGORY_NAME_TAKEN") {
         showToast(copy.toasts.nameTaken, "error");
       } else {
-        const detail =
-          error instanceof ApiError
-            ? error.detail
-            : error instanceof Error
-              ? error.message
-              : copy.toasts.saveFailed;
-        showToast(detail || copy.toasts.saveFailed, "error");
+        showToast(apiErrorMessage(error, copy.toasts.saveFailed), "error");
       }
     } finally {
       setSaving(null);
@@ -142,8 +132,8 @@ export function CategoryCreateView({ copy }: CategoryCreateViewProps) {
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-28">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,22rem)]">
+    <div className="flex flex-col gap-4">
+      <div className="grid gap-4 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,22rem)]">
         <div className="flex flex-col gap-4">
           <Section title={copy.basic.title}>
             <div className="space-y-3">
@@ -182,7 +172,7 @@ export function CategoryCreateView({ copy }: CategoryCreateViewProps) {
           </Section>
         </div>
 
-        <div className="xl:sticky xl:top-4 xl:self-start">
+        <div className="sm:sticky sm:top-4 sm:self-start">
           <Section title={copy.settings.title}>
             <div className="space-y-3">
               <FormSelect
@@ -244,30 +234,41 @@ export function CategoryCreateView({ copy }: CategoryCreateViewProps) {
         </div>
       </div>
 
-      <div className={floatingActionsClass}>
-        <div className={floatingActionsInnerClass}>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 rounded-full px-4 text-sm"
-            disabled={saving !== null}
-            loading={saving === "draft"}
-            onClick={() => void onSubmit("draft")}
-          >
-            {copy.actions.saveDraft}
-          </Button>
-          <Button
-            type="button"
-            variant="accent"
-            className="h-10 rounded-full px-4 text-sm"
-            disabled={saving !== null}
-            loading={saving === "create"}
-            onClick={() => void onSubmit("create")}
-          >
-            {copy.actions.create}
-          </Button>
-        </div>
-      </div>
+      <FloatingPageActions className="flex-col-reverse sm:flex-row sm:justify-end">
+        {() => (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-full px-4 text-sm"
+              disabled={saving !== null}
+              onClick={() => router.push("/dashboard/categories")}
+            >
+              {copy.actions.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-full px-4 text-sm"
+              disabled={saving !== null}
+              loading={saving === "draft"}
+              onClick={() => void onSubmit("draft")}
+            >
+              {copy.actions.saveDraft}
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              className="h-10 rounded-full px-4 text-sm"
+              disabled={saving !== null}
+              loading={saving === "create"}
+              onClick={() => void onSubmit("create")}
+            >
+              {copy.actions.create}
+            </Button>
+          </>
+        )}
+      </FloatingPageActions>
     </div>
   );
 }

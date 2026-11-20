@@ -9,6 +9,10 @@ import { EmptyState } from "@/market/components/ui/empty-state";
 import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { CheckboxMark } from "@/market/components/ui/checkbox";
 import { Skeleton, SkeletonBlock, CartItemRowSkeleton } from "@/market/components/ui/skeleton";
+import {
+  cancelPendingCartTrack,
+  trackAddToCart,
+} from "@/market/lib/analytics";
 import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { cartItemsLabel, dictionaries, t } from "@/market/lib/i18n";
@@ -53,6 +57,12 @@ export function CartView() {
   const canCheckout = !loading && count > 0 && selectedItems.length > 0;
 
   const onQuantity = (itemId: number, quantity: number) => {
+    const line = cart.items.find((item) => item.id === itemId);
+    const slug = line?.product_slug?.trim();
+    if (slug) {
+      if (quantity <= 0) cancelPendingCartTrack(slug);
+      else trackAddToCart(slug, quantity);
+    }
     void setQuantity(itemId, quantity);
   };
 
@@ -64,12 +74,17 @@ export function CartView() {
     if (deleting || selected.length === 0) return;
     setDeleting(true);
     try {
+      for (const id of selected) {
+        const line = cart.items.find((item) => item.id === id);
+        const slug = line?.product_slug?.trim();
+        if (slug) cancelPendingCartTrack(slug);
+      }
       await Promise.all(selected.map((id) => setQuantity(id, 0)));
       setSelected([]);
     } finally {
       setDeleting(false);
     }
-  }, [deleting, selected, setQuantity]);
+  }, [cart.items, deleting, selected, setQuantity]);
 
   const onCheckout = useCallback(async () => {
     if (!canCheckout || busy) return;

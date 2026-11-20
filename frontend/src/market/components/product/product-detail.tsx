@@ -10,7 +10,11 @@ import { SizeChips } from "@/market/components/product/size-chips";
 import { SizeSelect } from "@/market/components/product/size-select";
 import { RichText } from "@/market/components/ui/rich-text";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
-import { trackAddToCart, trackProductView } from "@/market/lib/analytics";
+import {
+  cancelPendingCartTrack,
+  trackAddToCart,
+  trackProductView,
+} from "@/market/lib/analytics";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { useToast } from "@/market/components/toast/toast-provider";
 import type { ProductCard as ProductCardData, ProductDetail } from "@/market/lib/catalog";
@@ -163,7 +167,7 @@ export function ProductDetailView({
           unitPriceUsd: String(variant.price_usd ?? product.price_from_usd ?? "0"),
         });
       });
-      trackAddToCart(product.slug);
+      trackAddToCart(product.slug, 1);
       toast("addedToBag");
     } catch {
       setHint(t.cartAddError);
@@ -178,11 +182,16 @@ export function ProductDetailView({
       setHint("");
       try {
         await setQuantity(cartLine.id, quantity);
+        if (quantity <= 0) {
+          cancelPendingCartTrack(product.slug);
+        } else {
+          trackAddToCart(product.slug, quantity);
+        }
       } catch {
         setHint(t.cartAddError);
       }
     },
-    [cartLine, setQuantity, t.cartAddError],
+    [cartLine, product.slug, setQuantity, t.cartAddError],
   );
 
   const goCart = useCallback(() => {

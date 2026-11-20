@@ -2,27 +2,36 @@
 
 import { Bell, PanelLeft } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { AccountMenu } from "@/components/dashboard/account-menu";
 import { NotificationsPanel } from "@/components/dashboard/notifications-panel";
 import { ProfileAvatar } from "@/components/dashboard/profile-avatar";
 import { StoreSwitcher } from "@/components/dashboard/store-switcher";
+import { showToast } from "@/components/toast/toast-provider";
 import { getAccountMenuCopy } from "@/content/dashboard/account-menu";
 import type { DashboardCopy } from "@/content/dashboard/messages";
 import { getNotificationsPanelCopy } from "@/content/dashboard/notifications";
-import { ApiError } from "@/lib/api-client";
 import {
   fetchNotifications,
   markNotificationRead,
 } from "@/lib/api-queries";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import { cn } from "@/lib/cn";
+import { useDashboardHeaderActions } from "@/lib/dashboard-page-title";
+import { useDashboardLayer } from "@/lib/dashboard-layer";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import { localizePath } from "@/lib/locale";
 import { useCloseOverlayOnPageScroll } from "@/lib/overlay-scroll";
 import { QUERY_KEYS } from "@/lib/query-cache";
+import {
+  useDashboardMobile,
+  useDashboardPhone,
+} from "@/lib/use-dashboard-mobile";
 import { useProfileAvatar } from "@/lib/use-profile-avatar";
+import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import type { MeStoreSummary, NotificationListItem } from "@/types/api";
 import type { Locale } from "@/types/landing";
-import { showToast } from "@/components/toast/toast-provider";
 
 type DashboardTopbarProps = {
   copy: DashboardCopy;
@@ -49,27 +58,45 @@ export function DashboardTopbar({
   isPlatformAdmin = false,
   userDisplayName = null,
 }: DashboardTopbarProps) {
+  const router = useRouter();
+  const mobile = useDashboardMobile();
+  const phone = useDashboardPhone();
   const [overlay, setOverlay] = useState<OverlayKey>(null);
   const notificationsCopy = useMemo(() => getNotificationsPanelCopy(locale), [locale]);
   const accountCopy = useMemo(() => getAccountMenuCopy(locale), [locale]);
   const accountDisplayName =
     userDisplayName?.trim() || accountCopy.fallbackName;
+  const notificationsHref = localizePath("/dashboard/notifications", locale);
 
   const {
     data: notifications,
     mutate: mutateNotifications,
   } = useCachedQuery(QUERY_KEYS.notifications, () => fetchNotifications(), {
     staleMs: 30_000,
+    bypassStoreGate: true,
   });
 
-  useCloseOverlayOnPageScroll(Boolean(overlay), () => setOverlay(null));
+  const isMobile = mobile === true;
+  const isPhone = phone === true;
+  /** From sm up — desktop-style notifications popover (not a separate page). */
+  const notificationsAsPanel = phone !== true;
+  const notificationsOpen =
+    notificationsAsPanel && overlay === "notifications";
+  const accountOpen = overlay === "account";
+  const topbarOwnsLayer =
+    (overlay === "notifications" && notificationsAsPanel) ||
+    (overlay === "account" && !isMobile);
+
+  useCloseOverlayOnPageScroll(topbarOwnsLayer, () => setOverlay(null));
+  useDashboardLayer(topbarOwnsLayer, () => setOverlay(null), {
+    id: "dashboard-topbar",
+  });
 
   const items = notifications?.items ?? [];
   const unreadCount = notifications?.unread_count ?? 0;
   const hasUnread = unreadCount > 0;
-  const notificationsOpen = overlay === "notifications";
-  const accountOpen = overlay === "account";
   const avatarUrl = useProfileAvatar();
+  const headerActions = useDashboardHeaderActions();
   const showStoreSwitcher = stores.length > 1 || isPlatformAdmin;
 
   const onMarkRead = (id: number) => {
@@ -100,9 +127,7 @@ export function DashboardTopbar({
       };
     });
     void markNotificationRead(id).catch((error: unknown) => {
-      const detail =
-        error instanceof ApiError ? error.detail : "Failed to mark as read";
-      showToast(detail, "error");
+      showToast(apiErrorMessage(error, copy.errors.generic), "error");
     });
   };
 
@@ -131,8 +156,14 @@ export function DashboardTopbar({
               stores={stores}
               currentStoreId={currentStoreId}
               label={copy.header.storeSwitcher}
+              switchFailed={copy.errors.generic}
               className="max-w-[9.5rem] sm:max-w-[14rem]"
             />
+          ) : null}
+          {headerActions ? (
+            <div className="hidden items-center justify-end gap-1.5 sm:gap-2 lg:flex">
+              {headerActions}
+            </div>
           ) : null}
           <button
             id="dashboard-notifications-trigger"
@@ -145,10 +176,21 @@ export function DashboardTopbar({
             )}
             aria-label={copy.header.notifications}
             aria-expanded={notificationsOpen}
-            aria-haspopup="dialog"
-            onClick={() =>
-              setOverlay((prev) => (prev === "notifications" ? null : "notifications"))
-            }
+            aria-haspopup={notificationsAsPanel ? "dialog" : undefined}
+            onClick={() => {
+              if (isPhone) {
+                setOverlay(null);
+                warmDashboardRoute("/dashboard/notifications");
+                router.push(notificationsHref);
+                return;
+              }
+              setOverlay((prev) =>
+                prev === "notifications" ? null : "notifications",
+              );
+            }}
+            onPointerEnter={() => {
+              if (isPhone) warmDashboardRoute("/dashboard/notifications");
+            }}
           >
             <Bell className="h-4 w-4" strokeWidth={1.75} />
             {hasUnread ? (
@@ -159,14 +201,16 @@ export function DashboardTopbar({
             ) : null}
           </button>
 
-          <NotificationsPanel
-            copy={notificationsCopy}
-            items={items}
-            locale={locale}
-            open={notificationsOpen}
-            onClose={() => setOverlay(null)}
-            onMarkRead={onMarkRead}
-          />
+          {notificationsAsPanel ? (
+            <NotificationsPanel
+              copy={notificationsCopy}
+              items={items}
+              locale={locale}
+              open={notificationsOpen}
+              onClose={() => setOverlay(null)}
+              onMarkRead={onMarkRead}
+            />
+          ) : null}
 
           <button
             id="dashboard-account-trigger"
@@ -178,7 +222,9 @@ export function DashboardTopbar({
             aria-label={copy.header.account}
             aria-expanded={accountOpen}
             aria-haspopup="dialog"
-            onClick={() => setOverlay((prev) => (prev === "account" ? null : "account"))}
+            onClick={() =>
+              setOverlay((prev) => (prev === "account" ? null : "account"))
+            }
           >
             <ProfileAvatar
               src={avatarUrl}

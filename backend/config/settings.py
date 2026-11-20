@@ -102,6 +102,8 @@ if envcfg.is_production():
 INTERNAL_SERVICE_TOKEN = envcfg.env("INTERNAL_SERVICE_TOKEN")
 FERNET_KEY = envcfg.env("FERNET_KEY")
 ENVIRONMENT = envcfg.environment_name()
+BILLING_PAYEE_NAME = envcfg.env("BILLING_PAYEE_NAME", "StoreBox")
+BILLING_PAYEE_DETAILS = envcfg.env("BILLING_PAYEE_DETAILS", "")
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 6}},

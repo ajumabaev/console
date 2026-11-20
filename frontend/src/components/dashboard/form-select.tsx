@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
+import { useDashboardLayer } from "@/lib/dashboard-layer";
 import { useCloseOverlayOnPageScroll } from "@/lib/overlay-scroll";
 
 export type FormSelectOption = {
@@ -19,6 +20,7 @@ type FormSelectProps = {
   onChange: (value: string) => void;
   className?: string;
   triggerClassName?: string;
+  error?: string;
 };
 
 const defaultTriggerClass =
@@ -31,6 +33,7 @@ export function FormSelect({
   onChange,
   className,
   triggerClassName,
+  error,
 }: FormSelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -42,6 +45,7 @@ export function FormSelect({
     options.find((option) => option.value === value)?.label ?? label;
 
   useCloseOverlayOnPageScroll(open, () => setOpen(false), rootRef);
+  useDashboardLayer(open, () => setOpen(false));
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -160,6 +164,7 @@ export function FormSelect({
           aria-hidden
         />
       </button>
+      {error ? <span className="text-xs text-danger">{error}</span> : null}
       {panel}
     </div>
   );

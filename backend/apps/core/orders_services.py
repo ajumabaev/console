@@ -10,8 +10,26 @@ from django.db import transaction
 from django.db.models import Count, Prefetch, Q, Sum
 from django.db.models.functions import Coalesce
 
+from .customer_telegram import (
+    apply_customer_profile,
+    compose_display_name,
+    normalize_tg_username,
+    split_display_name,
+)
 from .exceptions import ClientError
-from .models import Order, OrderItem, Product, Store, StoreBot, StoreCustomer
+from .media_services import product_cover_url
+from .models import (
+    CustomerActivity,
+    Order,
+    OrderItem,
+    OrderStatusEvent,
+    Product,
+    Store,
+    StoreBot,
+    StoreCustomer,
+    StoreMembership,
+    User,
+)
 from .money import ZERO, money_str
 from .notification_services import notify_new_customer, notify_new_order
 from .pagination import list_envelope, paginate_queryset
@@ -26,21 +44,63 @@ def customer_status(*, orders_count: int, last_order_at) -> str:
     return "inactive"
 
 
+def _order_customer_name(order: Order) -> str:
+    return (order.customer_display_name or order.customer.display_name or "").strip()
+
+
+def _order_customer_username(order: Order) -> str:
+    return (order.customer_username or order.customer.username or "").strip()
+
+
+def _order_customer_phone(order: Order) -> str | None:
+    phone = (order.customer_phone or order.customer.phone or "").strip()
+    return phone or None
+
+
+def _item_sku(item: OrderItem) -> str | None:
+    # Snapshot only — never read live Product.sku after create.
+    sku = (item.sku or "").strip()
+    return sku or None
+
+
 def serialize_order_list(order: Order) -> dict[str, Any]:
     products = [
-        {"name": item.name, "qty": item.quantity, "tone": item.tone or None}
+        {
+            "name": item.name,
+            "qty": item.quantity,
+            "tone": item.tone or None,
+            "image_url": (item.image_url or "").strip() or None,
+        }
         for item in order.items.all()
     ]
     return {
         "id": order.id,
         "number": order.number,
-        "customer_name": order.customer.display_name,
-        "customer_username": order.customer.username or "",
+        "customer_name": _order_customer_name(order),
+        "customer_username": _order_customer_username(order),
         "total": money_str(order.total),
         "status": order.status,
         "created_at": iso_dt(order.created_at),
         "products": products,
     }
+
+
+def _actor_display_name(user: User | None) -> str:
+    if user is None:
+        return ""
+    name = " ".join(part for part in (user.first_name, user.last_name) if part).strip()
+    return (name or user.phone or str(user.pk))[:200]
+
+
+def _membership_role(store: Store, user: User | None) -> str:
+    if user is None:
+        return ""
+    membership = (
+        StoreMembership.objects.filter(store_id=store.id, user_id=user.id, is_active=True)
+        .only("role")
+        .first()
+    )
+    return (membership.role if membership is not None else "")[:32]
 
 
 def serialize_order_detail(order: Order) -> dict[str, Any]:
@@ -53,16 +113,28 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
         "created_at": iso_dt(order.created_at),
         "updated_at": iso_dt(order.updated_at),
         "customer": {
-            "id": order.customer.id,
-            "display_name": order.customer.display_name,
-            "username": order.customer.username or "",
-            "phone": order.customer.phone or None,
+            "id": order.customer_id,
+            "display_name": _order_customer_name(order),
+            "username": _order_customer_username(order),
+            "phone": _order_customer_phone(order),
+            "email": (order.customer_email or "").strip() or None,
+        },
+        "delivery": {
+            "method": (order.delivery_method or "").strip() or None,
+            "address": (order.delivery_address or "").strip() or None,
+            "cost": money_str(order.delivery_cost),
+            "date": order.delivery_date.isoformat() if order.delivery_date else None,
         },
         "items": [
             {
                 "id": item.id,
                 "product_id": item.product_id,
+                "sku": _item_sku(item),
                 "name": item.name,
+                "category_id": item.category_id_snapshot,
+                "image_url": (item.image_url or "").strip() or None,
+                "variant_label": (item.variant_label or "").strip() or None,
+                "discount_amount": money_str(item.discount_amount),
                 "quantity": item.quantity,
                 "unit_price": money_str(item.unit_price),
                 "line_total": money_str(item.line_total),
@@ -70,7 +142,107 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
             }
             for item in order.items.all()
         ],
+        "status_events": [
+            {
+                "from_status": (event.from_status or "").strip() or None,
+                "status": event.status,
+                "at": iso_dt(event.created_at),
+                "comment": (event.comment or "").strip() or None,
+                "actor": {
+                    "user_id": event.actor_user_id,
+                    "display_name": (event.actor_display_name or "").strip() or None,
+                    "role": (event.actor_role or "").strip() or None,
+                },
+            }
+            for event in order.status_events.all()
+        ],
     }
+
+
+def _record_status_event(
+    order: Order,
+    status: str,
+    *,
+    at=None,
+    from_status: str = "",
+    comment: str = "",
+    actor: User | None = None,
+    actor_role: str = "",
+) -> None:
+    event = OrderStatusEvent(
+        order=order,
+        status=status,
+        from_status=(from_status or "")[:16],
+        comment=(comment or "")[:255],
+        actor_user_id=actor.pk if actor is not None else None,
+        actor_display_name=_actor_display_name(actor),
+        actor_role=(actor_role or "")[:32],
+    )
+    if at is not None:
+        event.created_at = at
+    event.save()
+
+
+def record_customer_activity(
+    store: Store,
+    customer: StoreCustomer,
+    *,
+    kind: str,
+    detail: str = "",
+    at=None,
+) -> None:
+    allowed = {choice for choice, _label in CustomerActivity.Kind.choices}
+    if kind not in allowed:
+        return
+    activity = CustomerActivity(
+        store=store,
+        customer=customer,
+        kind=kind,
+        detail=(detail or "")[:256],
+    )
+    if at is not None:
+        activity.created_at = at
+    activity.save()
+
+
+def serialize_customer_activity(activity: CustomerActivity) -> dict[str, Any]:
+    return {
+        "id": activity.id,
+        "kind": activity.kind,
+        "detail": activity.detail or "",
+        "created_at": iso_dt(activity.created_at),
+    }
+
+
+def list_customer_activity(
+    store: Store,
+    customer_id: int,
+    *,
+    kind: str | None = None,
+    period: str | None = None,
+    page: int = 1,
+    page_size: int = 50,
+) -> dict[str, Any]:
+    customer = StoreCustomer.objects.filter(store_id=store.id, pk=customer_id).first()
+    if customer is None:
+        raise ClientError("CUSTOMER_NOT_FOUND", "Customer not found", 404)
+
+    qs = CustomerActivity.objects.filter(store_id=store.id, customer_id=customer.id)
+    _period_key, since = parse_period(period, allow_all=True, default="all")
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+
+    kind_key = (kind or "all").strip().lower()
+    allowed = {choice for choice, _label in CustomerActivity.Kind.choices}
+    if kind_key in allowed:
+        qs = qs.filter(kind=kind_key)
+    elif kind_key not in {"", "all"}:
+        raise ClientError("VALIDATION_ERROR", "Invalid activity kind", 422)
+
+    qs = qs.order_by("-created_at", "-id")
+    items_raw, total, page, page_size = paginate_queryset(qs, page=page, page_size=page_size)
+    items = [serialize_customer_activity(row) for row in items_raw]
+    return list_envelope(items, total=total, page=page, page_size=page_size)
 
 
 def _orders_base_qs(store_id: int):
@@ -78,7 +250,15 @@ def _orders_base_qs(store_id: int):
         Order.objects.filter(store_id=store_id)
         .select_related("customer")
         .prefetch_related(
-            Prefetch("items", queryset=OrderItem.objects.order_by("id")),
+            Prefetch(
+                "items",
+                # Snapshot fields only in serialize — no live Product join.
+                queryset=OrderItem.objects.order_by("id"),
+            ),
+            Prefetch(
+                "status_events",
+                queryset=OrderStatusEvent.objects.order_by("created_at", "id"),
+            ),
         )
     )
 
@@ -89,6 +269,7 @@ def list_orders(
     q: str | None = None,
     status: str | None = None,
     period: str | None = None,
+    customer_id: int | None = None,
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
@@ -98,10 +279,24 @@ def list_orders(
         qs = qs.filter(created_at__gte=since)
 
     status_key = (status or "all").strip().lower()
-    if status_key in {Order.Status.PROCESSING, Order.Status.COMPLETED, Order.Status.CANCELLED}:
+    allowed_status = {choice for choice, _label in Order.Status.choices}
+    if status_key in allowed_status:
         qs = qs.filter(status=status_key)
+    elif status_key == "processing":
+        # Legacy list filter: any active pipeline status.
+        qs = qs.filter(
+            status__in=[
+                Order.Status.NEW,
+                Order.Status.CONFIRMED,
+                Order.Status.ASSEMBLING,
+                Order.Status.DELIVERING,
+            ]
+        )
     elif status_key not in {"", "all"}:
         raise ClientError("VALIDATION_ERROR", "Invalid status", 422)
+
+    if customer_id is not None:
+        qs = qs.filter(customer_id=customer_id)
 
     if q:
         term = q.strip()
@@ -124,16 +319,49 @@ def get_order(store: Store, order_id: int) -> dict[str, Any]:
     return serialize_order_detail(order)
 
 
+_ORDER_STATUS_TRANSITIONS: dict[str, frozenset[str]] = {
+    # Admin cancel: any active stage except completed / already cancelled.
+    Order.Status.NEW: frozenset({Order.Status.CONFIRMED, Order.Status.CANCELLED}),
+    Order.Status.CONFIRMED: frozenset({Order.Status.ASSEMBLING, Order.Status.CANCELLED}),
+    Order.Status.ASSEMBLING: frozenset({Order.Status.DELIVERING, Order.Status.CANCELLED}),
+    Order.Status.DELIVERING: frozenset({Order.Status.COMPLETED, Order.Status.CANCELLED}),
+}
+
+
 @transaction.atomic
-def update_order_status(store: Store, order_id: int, *, status: str) -> dict[str, Any]:
-    allowed = {Order.Status.PROCESSING, Order.Status.COMPLETED, Order.Status.CANCELLED}
+def update_order_status(
+    store: Store,
+    order_id: int,
+    *,
+    status: str,
+    actor: User | None = None,
+    comment: str = "",
+) -> dict[str, Any]:
+    allowed = {choice for choice, _label in Order.Status.choices}
     if status not in allowed:
         raise ClientError("VALIDATION_ERROR", "Invalid status", 422)
     order = _orders_base_qs(store.id).select_for_update().filter(pk=order_id).first()
     if order is None:
         raise ClientError("ORDER_NOT_FOUND", "Order not found", 404)
-    order.status = status
-    order.save(update_fields=["status", "updated_at"])
+    if order.status != status:
+        next_allowed = _ORDER_STATUS_TRANSITIONS.get(order.status, frozenset())
+        if status not in next_allowed:
+            raise ClientError(
+                "INVALID_STATUS_TRANSITION",
+                f"Cannot transition from {order.status} to {status}",
+                422,
+            )
+        from_status = order.status
+        order.status = status
+        order.save(update_fields=["status", "updated_at"])
+        _record_status_event(
+            order,
+            status,
+            from_status=from_status,
+            comment=comment,
+            actor=actor,
+            actor_role=_membership_role(store, actor),
+        )
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     assert order is not None
     return serialize_order_detail(order)
@@ -161,7 +389,7 @@ def create_order(
     *,
     customer_id: int,
     items: list[dict[str, Any]],
-    status: str = Order.Status.PROCESSING,
+    status: str = Order.Status.NEW,
 ) -> dict[str, Any]:
     """Create order and emit new_order notifications when prefs allow."""
     if not items:
@@ -177,7 +405,9 @@ def create_order(
     product_ids = [int(row["product_id"]) for row in items if row.get("product_id") is not None]
     products = {
         p.id: p
-        for p in Product.objects.select_for_update().filter(store_id=store.id, id__in=product_ids)
+        for p in Product.objects.select_for_update()
+        .select_related("category", "cover")
+        .filter(store_id=store.id, id__in=product_ids)
     }
 
     total = ZERO
@@ -193,10 +423,17 @@ def create_order(
         unit = product.price
         line_total = (unit * qty).quantize(Decimal("0.01"))
         total += line_total
+        category = product.category
         line_rows.append(
             {
                 "product": product,
                 "name": product.name,
+                "sku": product.sku or "",
+                "category_name": (category.name if category is not None else "") or "",
+                "category_id_snapshot": product.category_id,
+                "image_url": product_cover_url(product)[:512],
+                "variant_label": "",
+                "discount_amount": ZERO,
                 "quantity": qty,
                 "unit_price": unit,
                 "line_total": line_total,
@@ -208,13 +445,17 @@ def create_order(
         store=store,
         customer=customer,
         number=_next_order_number(store.id),
-        status=status if status in {
-            Order.Status.PROCESSING,
-            Order.Status.COMPLETED,
-            Order.Status.CANCELLED,
-        } else Order.Status.PROCESSING,
+        status=status if status in {choice for choice, _label in Order.Status.choices} else Order.Status.NEW,
         currency=store.currency or "UZS",
         total=total,
+        customer_display_name=(customer.display_name or "")[:200],
+        customer_username=(customer.username or "")[:64],
+        customer_phone=(customer.phone or "")[:32],
+        customer_email="",
+        delivery_method="",
+        delivery_address="",
+        delivery_cost=ZERO,
+        delivery_date=None,
     )
     OrderItem.objects.bulk_create(
         [
@@ -222,6 +463,12 @@ def create_order(
                 order=order,
                 product=row["product"],
                 name=row["name"],
+                sku=row["sku"],
+                category_name=row["category_name"],
+                category_id_snapshot=row["category_id_snapshot"],
+                image_url=row["image_url"],
+                variant_label=row["variant_label"],
+                discount_amount=row["discount_amount"],
                 quantity=row["quantity"],
                 unit_price=row["unit_price"],
                 line_total=row["line_total"],
@@ -233,6 +480,16 @@ def create_order(
     now = utc_now()
     customer.last_order_at = now
     customer.save(update_fields=["last_order_at"])
+    _record_status_event(order, Order.Status.NEW, at=now)
+    if order.status != Order.Status.NEW:
+        _record_status_event(order, order.status, at=now)
+    record_customer_activity(
+        store,
+        customer,
+        kind=CustomerActivity.Kind.ORDER_CREATED,
+        detail=f"№{order.number}",
+        at=now,
+    )
     notify_new_order(store, order)
     return get_order(store, order.id)
 
@@ -241,18 +498,26 @@ def create_order(
 def create_customer(
     store: Store,
     *,
-    display_name: str,
+    display_name: str = "",
+    first_name: str = "",
+    last_name: str = "",
     username: str = "",
     phone: str = "",
     telegram_id: int | None = None,
 ) -> dict[str, Any]:
-    name = (display_name or "").strip()
-    if not name:
-        raise ClientError("VALIDATION_ERROR", "display_name is required", 422)
+    fn = (first_name or "").strip()
+    ln = (last_name or "").strip()
+    if not fn:
+        fn, ln = split_display_name(display_name)
+    if not fn:
+        raise ClientError("VALIDATION_ERROR", "first_name is required", 422)
+    composed = compose_display_name(fn, ln) or "Customer"
     customer = StoreCustomer.objects.create(
         store=store,
-        display_name=name[:128],
-        username=(username or "")[:64],
+        first_name=fn[:128],
+        last_name=ln[:128],
+        display_name=composed[:128],
+        username=normalize_tg_username(username),
         phone=(phone or "")[:16],
         telegram_id=telegram_id,
     )
@@ -281,6 +546,8 @@ def _customer_aggregates(store_id: int, customer_ids: list[int]) -> dict[int, di
 
 
 def serialize_customer_list(customer: StoreCustomer, *, orders_count: int, total_spent: Decimal) -> dict[str, Any]:
+    from . import customer_tracking_services as tracking
+
     return {
         "id": customer.id,
         "display_name": customer.display_name,
@@ -289,19 +556,36 @@ def serialize_customer_list(customer: StoreCustomer, *, orders_count: int, total
         "total_spent": money_str(total_spent),
         "last_order_at": iso_dt(customer.last_order_at),
         "status": customer_status(orders_count=orders_count, last_order_at=customer.last_order_at),
+        "is_frozen": bool(customer.is_frozen),
+        "is_blocked": bool(customer.is_blocked),
+        "presence": tracking.customer_presence(customer),
     }
 
 
 def serialize_customer_detail(customer: StoreCustomer, *, orders_count: int, total_spent: Decimal) -> dict[str, Any]:
-    data = serialize_customer_list(customer, orders_count=orders_count, total_spent=total_spent)
-    data.update(
-        {
-            "phone": customer.phone or None,
-            "telegram_id": customer.telegram_id,
-            "created_at": iso_dt(customer.created_at),
-        }
-    )
-    return data
+    from . import customer_tracking_services as tracking
+
+    return {
+        "id": customer.id,
+        "first_name": customer.first_name or "",
+        "last_name": customer.last_name or "",
+        "username": customer.username or "",
+        "display_name": customer.display_name,
+        "phone": customer.phone or None,
+        "telegram_id": customer.telegram_id,
+        "orders_count": orders_count,
+        "total_spent": money_str(total_spent),
+        "last_order_at": iso_dt(customer.last_order_at),
+        "status": customer_status(orders_count=orders_count, last_order_at=customer.last_order_at),
+        "is_frozen": bool(customer.is_frozen),
+        "is_blocked": bool(customer.is_blocked),
+        "created_at": iso_dt(customer.created_at),
+        "presence": tracking.customer_presence(customer),
+        "last_session": tracking.customer_last_session_summary(
+            store_id=customer.store_id,
+            customer_id=customer.id,
+        ),
+    }
 
 
 def list_customers(
@@ -322,6 +606,8 @@ def list_customers(
         term = q.strip()
         qs = qs.filter(
             Q(display_name__icontains=term)
+            | Q(first_name__icontains=term)
+            | Q(last_name__icontains=term)
             | Q(username__icontains=term)
             | Q(phone__icontains=term)
         )
@@ -335,7 +621,10 @@ def list_customers(
     aggs = _customer_aggregates(store.id, all_ids)
 
     filtered: list[StoreCustomer] = []
-    customers_by_id = {c.id: c for c in StoreCustomer.objects.filter(id__in=all_ids)}
+    customers_by_id = {
+        c.id: c
+        for c in StoreCustomer.objects.filter(store_id=store.id, id__in=all_ids)
+    }
     for cid in all_ids:
         customer = customers_by_id.get(cid)
         if customer is None:
@@ -376,6 +665,76 @@ def get_customer(store: Store, customer_id: int) -> dict[str, Any]:
     )
 
 
+@transaction.atomic
+def update_customer(store: Store, customer_id: int, data: dict[str, Any]) -> dict[str, Any]:
+    """Partial update; only keys present in `data` are applied. Empty username clears."""
+    customer = (
+        StoreCustomer.objects.select_for_update()
+        .filter(store_id=store.id, pk=customer_id)
+        .first()
+    )
+    if customer is None:
+        raise ClientError("CUSTOMER_NOT_FOUND", "Customer not found", 404)
+
+    if not data:
+        raise ClientError("VALIDATION_ERROR", "No fields to update", 422)
+
+    next_first = customer.first_name
+    next_last = customer.last_name
+    if "first_name" in data:
+        next_first = str(data["first_name"] or "").strip()
+        if not next_first:
+            raise ClientError("VALIDATION_ERROR", "first_name is required", 422)
+    if "last_name" in data:
+        next_last = str(data["last_name"] or "").strip()
+
+    username_value: str | None = None
+    if "username" in data:
+        username_value = normalize_tg_username(
+            "" if data["username"] is None else str(data["username"])
+        )
+        if len(username_value) > 64:
+            raise ClientError("VALIDATION_ERROR", "username must be at most 64 characters", 422)
+
+    status_fields: list[str] = []
+    if "is_frozen" in data or "is_blocked" in data:
+        patch_frozen = bool(data["is_frozen"]) if "is_frozen" in data else None
+        patch_blocked = bool(data["is_blocked"]) if "is_blocked" in data else None
+        if patch_frozen is True and patch_blocked is True:
+            raise ClientError(
+                "CUSTOMER_STATUS_CONFLICT",
+                "Customer cannot be frozen and blocked at the same time",
+                422,
+            )
+        next_frozen = customer.is_frozen if patch_frozen is None else patch_frozen
+        next_blocked = customer.is_blocked if patch_blocked is None else patch_blocked
+        if patch_blocked is True:
+            next_frozen = False
+        if next_frozen and next_blocked:
+            raise ClientError(
+                "CUSTOMER_BLOCKED",
+                "Blocked customer cannot be frozen",
+                422,
+            )
+        if customer.is_frozen != next_frozen:
+            customer.is_frozen = next_frozen
+            status_fields.append("is_frozen")
+        if customer.is_blocked != next_blocked:
+            customer.is_blocked = next_blocked
+            status_fields.append("is_blocked")
+
+    fields = apply_customer_profile(
+        customer,
+        first_name=next_first if "first_name" in data else None,
+        last_name=next_last if "last_name" in data else None,
+        username=username_value if "username" in data else None,
+    )
+    fields = [*fields, *status_fields]
+    if fields:
+        customer.save(update_fields=fields)
+    return get_customer(store, customer.id)
+
+
 def _sum_revenue(store_id: int, *, since=None, until=None, status: str | None = Order.Status.COMPLETED) -> Decimal:
     qs = Order.objects.filter(store_id=store_id)
     if status:
@@ -394,6 +753,77 @@ def _count_orders(store_id: int, *, since=None, until=None) -> int:
     if until is not None:
         qs = qs.filter(created_at__lt=until)
     return qs.count()
+
+
+def _unique_activity_customers_by_kind(
+    store_id: int,
+    kinds: list[str],
+    *,
+    since=None,
+    until=None,
+) -> dict[str, int]:
+    qs = CustomerActivity.objects.filter(store_id=store_id, kind__in=kinds)
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
+    rows = qs.values("kind").annotate(n=Count("customer_id", distinct=True))
+    return {str(r["kind"]): int(r["n"]) for r in rows}
+
+
+def _unique_completed_customers(store_id: int, *, since=None, until=None) -> int:
+    qs = Order.objects.filter(store_id=store_id, status=Order.Status.COMPLETED)
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
+    return qs.values("customer_id").distinct().count()
+
+
+def _funnel_stage_percent(stage_n: int, viewed_n: int) -> int:
+    if viewed_n <= 0:
+        return 0
+    return max(0, min(100, round(100 * stage_n / viewed_n)))
+
+
+def _format_conversion_pct(completed_n: int, viewed_n: int) -> tuple[str, Decimal]:
+    if viewed_n <= 0:
+        return "0%", Decimal("0")
+    conversion_num = (Decimal(completed_n) / Decimal(viewed_n)) * Decimal("100")
+    conversion = (
+        f"{format(conversion_num.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
+    )
+    return conversion, conversion_num
+
+
+def _conversion_funnel_window(
+    store_id: int,
+    *,
+    since=None,
+    until=None,
+) -> tuple[str, Decimal, list[dict[str, Any]]]:
+    kinds = [
+        CustomerActivity.Kind.PRODUCT_VIEWED,
+        CustomerActivity.Kind.CART_ADDED,
+        CustomerActivity.Kind.ORDER_CREATED,
+    ]
+    by_kind = _unique_activity_customers_by_kind(store_id, kinds, since=since, until=until)
+    viewed_n = by_kind.get(CustomerActivity.Kind.PRODUCT_VIEWED, 0)
+    cart_n = by_kind.get(CustomerActivity.Kind.CART_ADDED, 0)
+    ordered_n = by_kind.get(CustomerActivity.Kind.ORDER_CREATED, 0)
+    completed_n = _unique_completed_customers(store_id, since=since, until=until)
+
+    conversion, conversion_num = _format_conversion_pct(completed_n, viewed_n)
+    if viewed_n == 0:
+        return conversion, conversion_num, []
+
+    funnel = [
+        {"key": "viewed", "percent": 100},
+        {"key": "cart", "percent": _funnel_stage_percent(cart_n, viewed_n)},
+        {"key": "ordered", "percent": _funnel_stage_percent(ordered_n, viewed_n)},
+        {"key": "completed", "percent": _funnel_stage_percent(completed_n, viewed_n)},
+    ]
+    return conversion, conversion_num, funnel
 
 
 def _sales_chart(store_id: int, *, since, days: int) -> dict[str, list[str]]:
@@ -447,41 +877,13 @@ def get_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
     recent = list(_orders_base_qs(store.id).order_by("-created_at", "-id")[:5])
     bot = StoreBot.objects.filter(store_id=store.id).first()
 
-    # Conversion proxy: completed / all orders in period
-    orders_qs = Order.objects.filter(store_id=store.id)
-    if since is not None:
-        orders_qs = orders_qs.filter(created_at__gte=since)
-    completed_n = orders_qs.filter(status=Order.Status.COMPLETED).count()
-    active_n = orders_qs.exclude(status=Order.Status.CANCELLED).count()
-    conversion = "0%"
-    conversion_num = Decimal("0")
-    if orders_count > 0:
-        conversion_num = (Decimal(completed_n) / Decimal(orders_count)) * Decimal("100")
-        conversion = f"{format(conversion_num.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
-
-    prev_orders_qs = Order.objects.filter(store_id=store.id)
-    if prev_since is not None and prev_until is not None:
-        prev_orders_qs = prev_orders_qs.filter(created_at__gte=prev_since, created_at__lt=prev_until)
-    prev_completed_n = prev_orders_qs.filter(status=Order.Status.COMPLETED).count()
-    prev_conversion_num = Decimal("0")
-    if prev_orders > 0:
-        prev_conversion_num = (Decimal(prev_completed_n) / Decimal(prev_orders)) * Decimal("100")
+    conversion, conversion_num, conversion_funnel = _conversion_funnel_window(
+        store.id, since=since
+    )
+    _prev_conversion, prev_conversion_num, _prev_funnel = _conversion_funnel_window(
+        store.id, since=prev_since, until=prev_until
+    )
     conversion_delta = pct_delta(conversion_num, prev_conversion_num)
-
-    # Order pipeline funnel (no page-view analytics yet).
-    conversion_funnel: list[dict[str, Any]] = []
-    if orders_count > 0:
-        conversion_funnel = [
-            {"key": "orders", "percent": 100},
-            {
-                "key": "active",
-                "percent": round(100 * active_n / orders_count),
-            },
-            {
-                "key": "paid",
-                "percent": round(100 * completed_n / orders_count),
-            },
-        ]
 
     return {
         "metrics": {

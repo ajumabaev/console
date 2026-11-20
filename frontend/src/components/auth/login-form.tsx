@@ -8,7 +8,7 @@ import { PasswordField } from "@/components/ui/password-field";
 import { PhoneField } from "@/components/ui/phone-field";
 import { showToast } from "@/components/toast/toast-provider";
 import type { AuthCopy } from "@/content/auth/messages";
-import { apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch } from "@/lib/api-client";
 import {
   buildAuthSession,
   clearAuthSessionCookie,
@@ -105,14 +105,31 @@ export function LoginForm({
         return;
       }
 
-      const data = await apiFetch<AuthSuccessResponse>("/api/auth/login", {
-        method: "POST",
-        body: {
-          phone: toE164Uz(phone),
-          password,
-        },
-        skipAuthRefresh: true,
-      });
+      const loginOnce = () =>
+        apiFetch<AuthSuccessResponse>("/api/auth/login", {
+          method: "POST",
+          body: {
+            phone: toE164Uz(phone),
+            password,
+          },
+          skipAuthRefresh: true,
+        });
+
+      let data: AuthSuccessResponse;
+      try {
+        data = await loginOnce();
+      } catch (firstError) {
+        // Dev docker: backend StatReloader / boot can ECONNRESET one request.
+        if (
+          firstError instanceof ApiError &&
+          firstError.code === "NETWORK_ERROR"
+        ) {
+          await new Promise((resolve) => setTimeout(resolve, 600));
+          data = await loginOnce();
+        } else {
+          throw firstError;
+        }
+      }
 
       syncCompanionSession(data.session);
       showToast(copy.successLogin, "success");
@@ -126,6 +143,7 @@ export function LoginForm({
           AUTH_REQUIRED: copy.errors.invalidCredentials,
           USER_BLOCKED: copy.errors.generic,
           DASHBOARD_FORBIDDEN: copy.errors.generic,
+          NETWORK_ERROR: copy.errors.generic,
         }),
         "error",
       );

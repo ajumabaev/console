@@ -9,13 +9,13 @@ from typing import Any
 from uuid import UUID
 
 from django.conf import settings
-from django.db import transaction
 from django.db.models import F
 
 from . import telegram_client
 from .crypto import decrypt_text
+from .customer_telegram import sync_customer_from_telegram
 from .exceptions import ClientError
-from .models import BotCommand, Store, StoreBot, StoreCustomer
+from .models import BotCommand, Store, StoreBot
 from .period import iso_dt, utc_now
 
 logger = logging.getLogger(__name__)
@@ -72,32 +72,6 @@ def verify_webhook_secret(*, bot: StoreBot, secret_token: str | None) -> None:
         raise ClientError("WEBHOOK_UNAUTHORIZED", "Invalid webhook secret", 401)
 
 
-def upsert_store_customer_from_telegram(store: Store, tg_user: dict[str, Any]) -> StoreCustomer:
-    telegram_id = tg_user.get("id")
-    if telegram_id is None:
-        raise ClientError("INVALID_UPDATE", "telegram user id is required", 400)
-    try:
-        tg_id = int(telegram_id)
-    except (TypeError, ValueError) as exc:
-        raise ClientError("INVALID_UPDATE", "Invalid telegram user id", 400) from exc
-
-    first = str(tg_user.get("first_name") or "").strip()
-    last = str(tg_user.get("last_name") or "").strip()
-    display = " ".join(part for part in (first, last) if part).strip() or "Customer"
-    username = str(tg_user.get("username") or "").strip().lstrip("@")[:64]
-
-    with transaction.atomic():
-        customer, _created = StoreCustomer.objects.update_or_create(
-            store=store,
-            telegram_id=tg_id,
-            defaults={
-                "display_name": display[:128],
-                "username": username,
-            },
-        )
-    return customer
-
-
 def _bump_start_usage(store_id: int) -> None:
     BotCommand.objects.filter(store_id=store_id, command="start").update(
         usage_count=F("usage_count") + 1
@@ -127,7 +101,6 @@ def _handle_start(*, store: Store, bot: StoreBot, token: str, message: dict[str,
     if chat_id is None:
         return
 
-    upsert_store_customer_from_telegram(store, from_user)
     _bump_start_usage(store.id)
 
     if not bot.welcome_enabled:
@@ -180,12 +153,18 @@ def handle_telegram_webhook(
 
     message = update.get("message")
     if isinstance(message, dict):
+        from_user = message.get("from")
+        if isinstance(from_user, dict):
+            sync_customer_from_telegram(store, from_user)
         text = str(message.get("text") or "").strip()
         if text.startswith("/start"):
             _handle_start(store=store, bot=bot, token=token, message=message)
 
     callback_query = update.get("callback_query")
     if isinstance(callback_query, dict):
+        from_user = callback_query.get("from")
+        if isinstance(from_user, dict):
+            sync_customer_from_telegram(store, from_user)
         _handle_callback_query(token=token, callback_query=callback_query)
 
     return {"ok": True}

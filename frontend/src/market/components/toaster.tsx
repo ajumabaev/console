@@ -21,8 +21,8 @@ import {
 const TOAST_ICON = {
   success: { Icon: CheckCircle, tint: "var(--gold)" },
   error: { Icon: XCircle, tint: "var(--danger)" },
-  warning: { Icon: Warning, tint: "var(--gold)" },
-  info: { Icon: Info, tint: "var(--gold)" },
+  warning: { Icon: Warning, tint: "#f59e0b" },
+  info: { Icon: Info, tint: "var(--ink)" },
 } as const;
 
 const SWIPE_OFFSET = 72;

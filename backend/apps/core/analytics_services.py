@@ -6,13 +6,17 @@ from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, Max, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncWeek
 
 from .exceptions import ClientError
 from .models import Order, OrderItem, Product, Store, StoreCustomer
 from .money import ZERO, money_str
-from .orders_services import serialize_order_list, _orders_base_qs
+from .orders_services import (
+    _conversion_funnel_window,
+    serialize_order_list,
+    _orders_base_qs,
+)
 from .period import parse_period, pct_delta, utc_now
 
 
@@ -82,15 +86,15 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
 
     labels, series = _series_daily(store.id, since=since, days=days)
 
-    # Category share from order items in period
+    # Category share from snapshotted order-item category (not live Product).
     item_rows = (
         OrderItem.objects.filter(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
-            product__category_id__isnull=False,
         )
-        .values("product__category_id", "product__category__name")
+        .exclude(category_name="")
+        .values("category_name")
         .annotate(qty=Coalesce(Sum("quantity"), 0))
         .order_by("-qty")
     )
@@ -100,7 +104,7 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
     if total_qty > 0:
         categories = [
             {
-                "label": r["product__category__name"] or "Other",
+                "label": r["category_name"] or "Other",
                 "percent": round(100 * int(r["qty"] or 0) / total_qty),
             }
             for r in item_list
@@ -111,14 +115,21 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            product_id__isnull=False,
         )
-        .values("name", "tone")
-        .annotate(qty=Coalesce(Sum("quantity"), 0), revenue=Coalesce(Sum("line_total"), Decimal("0")))
+        .values("product_id")
+        .annotate(
+            name=Max("name"),
+            tone=Max("tone"),
+            qty=Coalesce(Sum("quantity"), 0),
+            revenue=Coalesce(Sum("line_total"), Decimal("0")),
+        )
         .order_by("-revenue")[:5]
     )
     top_products = [
         {
-            "name": r["name"],
+            "id": int(r["product_id"]),
+            "name": r["name"] or "—",
             "qty": int(r["qty"] or 0),
             "revenue": money_str(r["revenue"] or ZERO),
             "tone": r["tone"] or None,
@@ -139,11 +150,10 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
         pct = (Decimal(repeat_n) / Decimal(len(buyers))) * Decimal("100")
         repeat_pct = f"{format(pct.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
 
-    completed_n = _completed_qs(store.id, since=since).count()
-    conversion = "0%"
-    if orders_n:
-        pct = (Decimal(completed_n) / Decimal(orders_n)) * Decimal("100")
-        conversion = f"{format(pct.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
+    # Same formula as overview: unique completed buyers / unique product viewers.
+    conversion, _conversion_num, _funnel = _conversion_funnel_window(
+        store.id, since=since
+    )
 
     growth = pct_delta(revenue, prev_revenue)
 
@@ -192,18 +202,46 @@ def analytics_sales(
         store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
     ).count()
 
-    trunc = {"day": TruncDate, "week": TruncWeek, "month": TruncMonth}[gran]
-    rows = (
-        _completed_qs(store.id, since=since)
-        .annotate(bucket=trunc("created_at"))
-        .values("bucket")
-        .annotate(s=Coalesce(Sum("total"), Decimal("0")))
-        .order_by("bucket")
-    )
-    labels = [str(r["bucket"].date() if hasattr(r["bucket"], "date") else r["bucket"]) for r in rows]
-    series = [money_str(r["s"] or ZERO) for r in rows]
-    if not labels:
-        labels, series = _series_daily(store.id, since=since, days=min(days, 14))
+    # Continuous buckets for the whole window (zeros included) — same fill as overview,
+    # so day/week/month never collapse to a single sparse point.
+    if gran == "day":
+        labels, series = _series_daily(store.id, since=since, days=days)
+    else:
+        trunc = TruncWeek if gran == "week" else TruncMonth
+        rows = (
+            _completed_qs(store.id, since=since)
+            .annotate(bucket=trunc("created_at"))
+            .values("bucket")
+            .annotate(s=Coalesce(Sum("total"), Decimal("0")))
+            .order_by("bucket")
+        )
+        by_bucket: dict[Any, Decimal] = {}
+        for r in rows:
+            bucket = r["bucket"]
+            key = bucket.date() if hasattr(bucket, "date") else bucket
+            by_bucket[key] = r["s"] or ZERO
+        labels = []
+        series = []
+        cursor = since.date()
+        end = cursor + timedelta(days=days)
+        while cursor < end:
+            if gran == "week":
+                # Align to Monday like TruncWeek (ISO).
+                bucket_key = cursor - timedelta(days=cursor.weekday())
+                step = 7
+            else:
+                bucket_key = cursor.replace(day=1)
+                if cursor.month == 12:
+                    step_date = cursor.replace(year=cursor.year + 1, month=1, day=1)
+                else:
+                    step_date = cursor.replace(month=cursor.month + 1, day=1)
+                step = (step_date - cursor).days
+            if not labels or labels[-1] != bucket_key.isoformat():
+                labels.append(bucket_key.isoformat())
+                series.append(money_str(by_bucket.get(bucket_key, ZERO)))
+            cursor = cursor + timedelta(days=max(step, 1))
+        if not labels:
+            labels, series = _series_daily(store.id, since=since, days=min(days, 14))
 
     status_rows = (
         Order.objects.filter(store_id=store.id, created_at__gte=since)
@@ -215,7 +253,14 @@ def analytics_sales(
     denom = total_status or 1
     statuses = [
         {"key": key, "percent": round(100 * by_status.get(key, 0) / denom)}
-        for key in (Order.Status.COMPLETED, Order.Status.PROCESSING, Order.Status.CANCELLED)
+        for key in (
+            Order.Status.NEW,
+            Order.Status.CONFIRMED,
+            Order.Status.ASSEMBLING,
+            Order.Status.DELIVERING,
+            Order.Status.COMPLETED,
+            Order.Status.CANCELLED,
+        )
     ]
     if total_status == 0:
         statuses = []
@@ -309,9 +354,9 @@ def analytics_products(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
-            product__category_id__isnull=False,
         )
-        .values("product__category__name")
+        .exclude(category_name="")
+        .values("category_name")
         .annotate(qty=Coalesce(Sum("quantity"), 0))
         .order_by("-qty")
     )
@@ -321,7 +366,7 @@ def analytics_products(
     if total_qty > 0:
         categories = [
             {
-                "label": r["product__category__name"] or "Other",
+                "label": r["category_name"] or "Other",
                 "percent": round(100 * int(r["qty"] or 0) / total_qty),
                 "tone": tones[i % len(tones)],
             }
@@ -366,6 +411,7 @@ def analytics_products(
             meta = sold_by_product.get(p.id, {})
             table_rows.append(
                 {
+                    "id": p.id,
                     "name": p.name,
                     "sku": p.sku,
                     "sold": int(meta.get("sold") or 0),
@@ -374,14 +420,20 @@ def analytics_products(
                 }
             )
     elif table_key == "unpopular":
+        # Only products with sales in the period; lowest sold first.
+        sold_products = [p for p in products if int(sold_by_product.get(p.id, {}).get("sold") or 0) > 0]
         ranked = sorted(
-            products,
-            key=lambda p: int(sold_by_product.get(p.id, {}).get("sold") or 0),
+            sold_products,
+            key=lambda p: (
+                int(sold_by_product.get(p.id, {}).get("sold") or 0),
+                Decimal(str(sold_by_product.get(p.id, {}).get("revenue") or 0)),
+            ),
         )[:20]
         for p in ranked:
             meta = sold_by_product.get(p.id, {})
             table_rows.append(
                 {
+                    "id": p.id,
                     "name": p.name,
                     "sku": p.sku,
                     "sold": int(meta.get("sold") or 0),
@@ -390,8 +442,14 @@ def analytics_products(
                 }
             )
     else:  # profitable
+        # Only products with revenue in the period; highest revenue first.
+        sold_products = [
+            p
+            for p in products
+            if Decimal(str(sold_by_product.get(p.id, {}).get("revenue") or 0)) > 0
+        ]
         ranked = sorted(
-            products,
+            sold_products,
             key=lambda p: Decimal(str(sold_by_product.get(p.id, {}).get("revenue") or 0)),
             reverse=True,
         )[:20]
@@ -399,6 +457,7 @@ def analytics_products(
             meta = sold_by_product.get(p.id, {})
             table_rows.append(
                 {
+                    "id": p.id,
                     "name": p.name,
                     "sku": p.sku,
                     "sold": int(meta.get("sold") or 0),
@@ -530,6 +589,7 @@ def analytics_customers(
             store_id=store.id,
             status=Order.Status.COMPLETED,
             created_at__gte=since,
+            customer_id__isnull=False,
         )
         .values("customer_id", "customer__display_name")
         .annotate(
@@ -549,6 +609,7 @@ def analytics_customers(
         avg_v = (spent_v / Decimal(orders_c)) if orders_c else ZERO
         top_customers.append(
             {
+                "id": int(row["customer_id"]),
                 "name": name,
                 "initials": initials,
                 "tone": tones[i % len(tones)],

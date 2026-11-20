@@ -18,3 +18,5 @@
 - 2026-11-18: Phase1b — `lib/query-cache.ts` + `hooks/use-cached-query.ts`; skeleton `components/ui/skeleton.tsx` (data-only in *-view); me shell/settings; store switcher.
 - 2026-11-18: Phase6 UI — plan gate `plan-gate-modal.tsx`, nav badges + notifications API, settings/billing real data; helpers `formatLocaleDate` / `fillDateTemplate` in `lib/format.ts`.
 - 2026-11-18: Market rebrand helpers — `src/market/lib/storage-migrate.ts` (legacy key read-migrate for storebox-* storage).
+- 2026-11-19: Customer detail activity groups — `src/lib/activity-date-groups.ts` + `CustomerActivityFeed` / `CustomerSessionsTable`.
+- 2026-11-19: TrendChart Y≥0 + valueFormat; sessions period FilterMenu; toast warning≠info; Activity badge + Местоположение.

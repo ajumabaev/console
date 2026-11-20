@@ -81,6 +81,7 @@ export function Footer({ content, logoAlt, homeHref, locale }: FooterProps) {
             <ul className="mt-3 flex gap-2">
               {content.columns.social.map((item) => {
                 const Icon = socialIcons[item.network];
+                if (!Icon) return null;
                 return (
                   <li key={item.network}>
                     <a

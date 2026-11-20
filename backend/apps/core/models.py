@@ -1,12 +1,163 @@
 from __future__ import annotations
 
+import hashlib
+import mimetypes
 import uuid
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+
+class MediaKind(models.TextChoices):
+    IMAGE = "image", "Image"
+    VIDEO = "video", "Video"
+    FILE = "file", "File"
+
+
+_IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp", "gif", "bmp", "avif"})
+_VIDEO_EXTENSIONS = frozenset({"mp4", "webm", "mov", "m4v"})
+_SAFE_UPLOAD_EXTENSIONS = _IMAGE_EXTENSIONS | _VIDEO_EXTENSIONS | frozenset({"pdf", "bin"})
+
+
+def detect_media_kind(name: str, mime: str = "") -> str:
+    ext = (name.rsplit(".", 1)[-1] if "." in name else "").lower()
+    mime_l = (mime or "").lower()
+    if ext in _IMAGE_EXTENSIONS or mime_l.startswith("image/"):
+        return MediaKind.IMAGE
+    if ext in _VIDEO_EXTENSIONS or mime_l.startswith("video/"):
+        return MediaKind.VIDEO
+    return MediaKind.FILE
+
+
+def media_library_upload_to(instance, filename: str) -> str:
+    """Store under library/[store_id/]YYYY/MM/<uuid>.<ext> — store-scoped when known."""
+    raw_ext = (filename or "").rsplit(".", 1)
+    ext = raw_ext[-1].lower() if len(raw_ext) == 2 else ""
+    if ext not in _SAFE_UPLOAD_EXTENSIONS:
+        ext = "bin"
+    stamp = timezone.now()
+    store_id = getattr(instance, "store_id", None)
+    prefix = f"library/{store_id}" if store_id else "library"
+    return f"{prefix}/{stamp:%Y/%m}/{uuid.uuid4().hex}.{ext}"
+
+
+class MediaAsset(models.Model):
+    """Store-scoped media library — products attach via FK; never share across stores."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey(
+        "Store",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="media_assets",
+        db_index=True,
+    )
+    title = models.CharField(max_length=128, blank=True, default="")
+    kind = models.CharField(
+        max_length=8,
+        choices=MediaKind.choices,
+        default=MediaKind.IMAGE,
+        db_index=True,
+    )
+    file = models.FileField(
+        upload_to=media_library_upload_to,
+        blank=True,
+        null=True,
+        max_length=512,
+    )
+    external_url = models.URLField(max_length=512, blank=True, default="")
+    sha256 = models.CharField(max_length=64, blank=True, default="", db_index=True)
+    mime_type = models.CharField(max_length=100, blank=True, default="")
+    size_bytes = models.PositiveBigIntegerField(default=0)
+    width = models.PositiveIntegerField(null=True, blank=True)
+    height = models.PositiveIntegerField(null=True, blank=True)
+    is_validated = models.BooleanField(default=False, db_index=True)
+    uploaded_by = models.ForeignKey(
+        "User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="uploaded_media_assets",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # Dedupe only within a store — never reuse another tenant's asset.
+            models.UniqueConstraint(
+                fields=["store", "sha256"],
+                condition=~models.Q(sha256="") & models.Q(store__isnull=False),
+                name="core_mediaasset_unique_store_sha256",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.title or self.original_name or str(self.id)
+
+    @property
+    def original_name(self) -> str:
+        return (self.file.name or "").rsplit("/", 1)[-1] if self.file else ""
+
+    @property
+    def url(self) -> str:
+        if self.file:
+            try:
+                return self.file.url
+            except ValueError:
+                return ""
+        return self.external_url or ""
+
+    def compute_metadata(self) -> None:
+        if not self.file:
+            self.sha256 = ""
+            self.size_bytes = 0
+            self.mime_type = ""
+            self.width = None
+            self.height = None
+            self.kind = detect_media_kind(self.external_url)
+            self.is_validated = bool(self.external_url)
+            return
+
+        digest = hashlib.sha256()
+        opened = False
+        try:
+            if hasattr(self.file, "open"):
+                self.file.open("rb")
+                opened = True
+            elif hasattr(self.file, "seek"):
+                self.file.seek(0)
+            for chunk in self.file.chunks():
+                digest.update(chunk)
+        finally:
+            if hasattr(self.file, "seek"):
+                try:
+                    self.file.seek(0)
+                except (ValueError, OSError):
+                    pass
+            elif opened and hasattr(self.file, "close"):
+                self.file.close()
+        self.sha256 = digest.hexdigest()
+        self.size_bytes = int(getattr(self.file, "size", 0) or 0)
+        guessed, _ = mimetypes.guess_type(self.file.name)
+        self.mime_type = guessed or ""
+        self.kind = detect_media_kind(self.file.name, self.mime_type)
+        self.is_validated = self.size_bytes > 0
+
+    def save(self, *args, **kwargs):
+        skip_metadata = kwargs.pop("skip_metadata", False)
+        if not skip_metadata and (not self.sha256 or not self.size_bytes):
+            if self.file or self.external_url:
+                self.compute_metadata()
+        if not self.title:
+            self.title = (self.original_name or self.external_url or str(self.id))[:128]
+        super().save(*args, **kwargs)
 
 
 class UserManager(BaseUserManager):
@@ -52,6 +203,13 @@ class User(AbstractUser):
     locale = models.CharField(max_length=5, choices=Locale.choices, default=Locale.EN)
     timezone = models.CharField(max_length=64, default="Asia/Tashkent")
     photo_url = models.CharField(max_length=512, blank=True, default="")
+    photo = models.ForeignKey(
+        "MediaAsset",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="profile_users",
+    )
     is_platform_admin = models.BooleanField(default=False, db_index=True)
     account_frozen = models.BooleanField(default=False)
     phone_verified = models.BooleanField(default=False)
@@ -103,6 +261,11 @@ class Store(models.Model):
     description = models.CharField(max_length=200, blank=True, default="")
     notify_telegram = models.CharField(max_length=64, blank=True, default="")
     setup_completed = models.BooleanField(default=False, db_index=True)
+    payout_card_encrypted = models.TextField(blank=True, default="")
+    payout_card_last4 = models.CharField(max_length=4, blank=True, default="")
+    payout_card_brand = models.CharField(max_length=16, blank=True, default="")
+    payout_holder_first_name = models.CharField(max_length=64, blank=True, default="")
+    payout_holder_last_name = models.CharField(max_length=64, blank=True, default="")
     status = models.CharField(
         max_length=16,
         choices=Status.choices,
@@ -218,6 +381,13 @@ class Product(models.Model):
         db_index=True,
     )
     tone = models.CharField(max_length=16, blank=True, default="")
+    cover = models.ForeignKey(
+        MediaAsset,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="product_covers",
+    )
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -244,12 +414,17 @@ class StoreCustomer(models.Model):
         on_delete=models.SET_NULL,
         related_name="store_customers",
     )
+    first_name = models.CharField(max_length=128, blank=True, default="")
+    last_name = models.CharField(max_length=128, blank=True, default="")
     display_name = models.CharField(max_length=128)
     username = models.CharField(max_length=64, blank=True, default="")
     phone = models.CharField(max_length=16, blank=True, default="")
     telegram_id = models.BigIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     last_order_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    last_seen_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    is_frozen = models.BooleanField(default=False)
+    is_blocked = models.BooleanField(default=False)
 
     class Meta:
         ordering = ["-last_order_at", "-id"]
@@ -264,13 +439,115 @@ class StoreCustomer(models.Model):
             models.Index(fields=["store", "last_order_at"], name="core_sc_store_last_order_idx"),
         ]
 
+    def save(self, *args, **kwargs):
+        composed = " ".join(
+            part for part in ((self.first_name or "").strip(), (self.last_name or "").strip()) if part
+        ).strip()
+        if composed:
+            self.display_name = composed[:128]
+        elif not (self.display_name or "").strip():
+            self.display_name = "Customer"
+        super().save(*args, **kwargs)
+
     def __str__(self) -> str:
         return self.display_name or self.username or str(self.pk)
 
 
+class CustomerActivity(models.Model):
+    class Kind(models.TextChoices):
+        ORDER_CREATED = "order_created", "Order created"
+        PRODUCT_VIEWED = "product_viewed", "Product viewed"
+        CART_ADDED = "cart_added", "Added to cart"
+        LOGIN = "login", "Login"
+        CATEGORY_VIEWED = "category_viewed", "Category viewed"
+
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="customer_activities")
+    customer = models.ForeignKey(
+        StoreCustomer,
+        on_delete=models.CASCADE,
+        related_name="activities",
+    )
+    kind = models.CharField(max_length=32, choices=Kind.choices, db_index=True)
+    detail = models.CharField(max_length=256, blank=True, default="")
+    created_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(
+                fields=["store", "customer", "created_at"],
+                name="core_custact_store_cust_at_idx",
+            ),
+            models.Index(fields=["store", "kind", "created_at"], name="core_custact_kind_at_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.created_at is None:
+            from django.utils import timezone
+
+            self.created_at = timezone.now()
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.customer_id}:{self.kind}"
+
+
+class CustomerSession(models.Model):
+    class DeviceType(models.TextChoices):
+        MOBILE = "mobile", "Mobile"
+        DESKTOP = "desktop", "Desktop"
+        TABLET = "tablet", "Tablet"
+        UNKNOWN = "unknown", "Unknown"
+
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="customer_sessions")
+    customer = models.ForeignKey(
+        StoreCustomer,
+        on_delete=models.CASCADE,
+        related_name="sessions",
+    )
+    client_session_id = models.CharField(max_length=64, db_index=True)
+    device_label = models.CharField(max_length=128, blank=True, default="")
+    device_type = models.CharField(
+        max_length=16,
+        blank=True,
+        default="",
+        choices=DeviceType.choices,
+    )
+    ip_address = models.CharField(max_length=64, blank=True, default="")
+    location = models.CharField(max_length=128, blank=True, default="")
+    started_at = models.DateTimeField(db_index=True)
+    last_active_at = models.DateTimeField(db_index=True)
+    ended_at = models.DateTimeField(null=True, blank=True, db_index=True)
+
+    class Meta:
+        ordering = ["-last_active_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store", "customer", "client_session_id"],
+                name="core_csess_client_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["store", "customer", "-last_active_at"],
+                name="core_csess_cust_act_idx",
+            ),
+            models.Index(
+                fields=["store", "customer", "-started_at"],
+                name="core_csess_started_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.customer_id}:{self.client_session_id}"
+
+
 class Order(models.Model):
     class Status(models.TextChoices):
-        PROCESSING = "processing", "Processing"
+        NEW = "new", "New"
+        CONFIRMED = "confirmed", "Confirmed"
+        ASSEMBLING = "assembling", "Assembling"
+        DELIVERING = "delivering", "Delivering"
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
 
@@ -280,11 +557,20 @@ class Order(models.Model):
     status = models.CharField(
         max_length=16,
         choices=Status.choices,
-        default=Status.PROCESSING,
+        default=Status.NEW,
         db_index=True,
     )
     currency = models.CharField(max_length=3, default="UZS")
     total = models.DecimalField(max_digits=18, decimal_places=2)
+    # Frozen at create — survive later customer rename / phone change.
+    customer_display_name = models.CharField(max_length=200, blank=True, default="")
+    customer_username = models.CharField(max_length=64, blank=True, default="")
+    customer_phone = models.CharField(max_length=32, blank=True, default="")
+    customer_email = models.CharField(max_length=254, blank=True, default="")
+    delivery_method = models.CharField(max_length=64, blank=True, default="")
+    delivery_address = models.CharField(max_length=512, blank=True, default="")
+    delivery_cost = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    delivery_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -301,6 +587,35 @@ class Order(models.Model):
         return self.number
 
 
+class OrderStatusEvent(models.Model):
+    """Immutable log of order status transitions (one row per change)."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="status_events")
+    status = models.CharField(max_length=16, choices=Order.Status.choices, db_index=True)
+    from_status = models.CharField(max_length=16, blank=True, default="")
+    comment = models.CharField(max_length=255, blank=True, default="")
+    actor_user_id = models.PositiveIntegerField(null=True, blank=True)
+    actor_display_name = models.CharField(max_length=200, blank=True, default="")
+    actor_role = models.CharField(max_length=32, blank=True, default="")
+    created_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        indexes = [
+            models.Index(fields=["order", "created_at"], name="core_ordstatus_order_at_idx"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.created_at is None:
+            from django.utils import timezone
+
+            self.created_at = timezone.now()
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.order_id}:{self.status}"
+
+
 class OrderItem(models.Model):
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
     product = models.ForeignKey(
@@ -310,7 +625,14 @@ class OrderItem(models.Model):
         on_delete=models.SET_NULL,
         related_name="order_items",
     )
+    # Catalog snapshots — order history must not depend on live Product.
     name = models.CharField(max_length=200)
+    sku = models.CharField(max_length=64, blank=True, default="")
+    category_name = models.CharField(max_length=120, blank=True, default="")
+    category_id_snapshot = models.PositiveIntegerField(null=True, blank=True)
+    image_url = models.CharField(max_length=512, blank=True, default="")
+    variant_label = models.CharField(max_length=128, blank=True, default="")
+    discount_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     quantity = models.PositiveIntegerField()
     unit_price = models.DecimalField(max_digits=18, decimal_places=2)
     line_total = models.DecimalField(max_digits=18, decimal_places=2)
@@ -330,6 +652,7 @@ class StoreBot(models.Model):
     description = models.TextField(blank=True, default="")
     token_encrypted = models.TextField(blank=True, default="")
     token_last4 = models.CharField(max_length=8, blank=True, default="")
+    token_fingerprint = models.CharField(max_length=64, blank=True, default="", db_index=True)
     webhook_secret = models.CharField(max_length=64, blank=True, default="")
     welcome_enabled = models.BooleanField(default=True)
     welcome_message = models.TextField(blank=True, default="")
@@ -340,6 +663,15 @@ class StoreBot(models.Model):
     last_sync_error_detail = models.TextField(blank=True, default="")
     last_synced_at = models.DateTimeField(null=True, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["token_fingerprint"],
+                condition=models.Q(is_running=True) & ~models.Q(token_fingerprint=""),
+                name="core_storebot_running_token_fp_uniq",
+            ),
+        ]
 
     def __str__(self) -> str:
         return self.display_name or self.username or f"bot:{self.store_id}"
@@ -443,6 +775,13 @@ class Invoice(models.Model):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.UNPAID, db_index=True)
     amount = models.DecimalField(max_digits=18, decimal_places=2)
     currency = models.CharField(max_length=3, default="UZS")
+    plan_code = models.CharField(max_length=16, blank=True, default="")
+    plan_name = models.CharField(max_length=64, blank=True, default="")
+    tax_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    discount_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    total_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    payee_name = models.CharField(max_length=200, blank=True, default="")
+    payee_details = models.TextField(blank=True, default="")
     is_latest = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
@@ -473,6 +812,8 @@ class Notification(models.Model):
     )
     kind = models.CharField(max_length=16, choices=Kind.choices, db_index=True)
     title = models.CharField(max_length=255)
+    title_key = models.CharField(max_length=64, blank=True, default="")
+    title_params = models.JSONField(default=dict, blank=True)
     href = models.CharField(max_length=255, blank=True, default="")
     important = models.BooleanField(default=False)
     read_at = models.DateTimeField(null=True, blank=True, db_index=True)

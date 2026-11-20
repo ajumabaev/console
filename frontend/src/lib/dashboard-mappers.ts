@@ -2,6 +2,7 @@ import type { ProductStatusKey } from "@/content/dashboard/products";
 import type { CategoryStatusKey } from "@/content/dashboard/categories";
 import type { CustomerStatusKey } from "@/content/dashboard/customers";
 import type { OrderStatusKey } from "@/content/dashboard/messages";
+import { normalizeOrderStatus } from "@/lib/order-status";
 import type {
   CategoryListItem,
   CustomerListItem,
@@ -70,7 +71,12 @@ export type OrderRow = {
   amount: string;
   status: OrderStatusKey;
   date: string;
-  products: Array<{ name: string; qty: number; tone: string }>;
+  products: Array<{
+    name: string;
+    qty: number;
+    tone: string;
+    image_url: string | null;
+  }>;
 };
 
 export function mapOrderRow(item: OrderListItem): OrderRow {
@@ -85,15 +91,16 @@ export function mapOrderRow(item: OrderListItem): OrderRow {
     orderId: item.id,
     customer: item.customer_name,
     handle: item.customer_username
-      ? `@${item.customer_username.replace(/^@/, "")}`
+      ? item.customer_username.replace(/^@+/, "")
       : "",
     amount: item.total,
-    status: item.status,
+    status: normalizeOrderStatus(item.status),
     date,
     products: (item.products ?? []).map((p) => ({
       name: p.name,
       qty: p.qty,
       tone: p.tone || DEFAULT_PRODUCT_TONE,
+      image_url: p.image_url?.trim() || null,
     })),
   };
 }
@@ -107,6 +114,8 @@ export type CustomerRow = {
   lastOrder: string;
   status: CustomerStatusKey;
   lastOrderAt: string | null;
+  online: boolean;
+  lastSeenAt: string | null;
 };
 
 export function mapCustomerRow(item: CustomerListItem): CustomerRow {
@@ -120,13 +129,15 @@ export function mapCustomerRow(item: CustomerListItem): CustomerRow {
     id: String(item.id),
     name: item.display_name,
     username: item.username
-      ? `@${item.username.replace(/^@/, "")}`
+      ? item.username.replace(/^@+/, "")
       : "",
     orders: item.orders_count,
     spent: item.total_spent,
     lastOrder,
     status: item.status,
     lastOrderAt: item.last_order_at,
+    online: Boolean(item.presence?.online),
+    lastSeenAt: item.presence?.last_seen_at ?? null,
   };
 }
 

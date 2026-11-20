@@ -18,7 +18,7 @@ export function TableEmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center rounded-2xl bg-surface px-6 py-16 text-center sm:py-20",
+        "flex h-full min-h-0 flex-1 flex-col items-center justify-center rounded-2xl bg-surface px-6 py-16 text-center sm:py-20",
         className,
       )}
     >

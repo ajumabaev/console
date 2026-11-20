@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from apps.core.seed_demo import (
+    ensure_customer_tracking_demo,
     ensure_demo_billing_and_notifications,
     seed_first_store_if_empty,
     seed_store_demo,
@@ -23,6 +24,7 @@ class Command(BaseCommand):
                 return
             created = seed_store_demo(store)
             if not created:
+                ensure_customer_tracking_demo(store)
                 ensure_demo_billing_and_notifications(store)
         else:
             created = seed_first_store_if_empty()
@@ -30,5 +32,5 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("Demo data created"))
         else:
             self.stdout.write(
-                "Skipped catalog seed (already has products/orders); billing/notifications ensured"
+                "Skipped catalog seed (already has products/orders); tracking/billing ensured"
             )

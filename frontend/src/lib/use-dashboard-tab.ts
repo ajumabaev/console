@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 function readTabFromLocation<T extends string>(
   allowed: readonly T[],
@@ -28,7 +28,6 @@ export function useDashboardTab<T extends string>(
   fallback: T,
   initialTab?: string | null,
 ): [T, (next: T) => void] {
-  const router = useRouter();
   const pathname = usePathname();
   const [tab, setTabState] = useState<T>(() =>
     parseTab(initialTab, allowed, fallback),
@@ -49,15 +48,16 @@ export function useDashboardTab<T extends string>(
   const setTab = useCallback(
     (next: T) => {
       setTabState(next);
-      const params = new URLSearchParams(
-        typeof window !== "undefined" ? window.location.search : "",
-      );
+      if (typeof window === "undefined") return;
+      const params = new URLSearchParams(window.location.search);
       if (next === fallback) params.delete("tab");
       else params.set("tab", next);
       const query = params.toString();
-      router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+      const url = query ? `${pathname}?${query}` : pathname;
+      /* Avoid Next soft-nav remount (table border flash) — URL still shareable. */
+      window.history.replaceState(window.history.state, "", url);
     },
-    [fallback, pathname, router],
+    [fallback, pathname],
   );
 
   return [tab, setTab];

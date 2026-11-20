@@ -12,59 +12,32 @@ type OverviewMetricsProps = {
 export function OverviewMetrics({ copy, metrics }: OverviewMetricsProps) {
   const labels = copy.metrics;
 
-  const items = metrics
-    ? [
-        {
-          key: "orders",
-          label: labels.orders.label,
-          value: String(metrics.orders_count),
-          delta: metrics.orders_delta_pct,
-        },
-        {
-          key: "revenue",
-          label: labels.revenue.label,
-          value: `${formatUzs(metrics.revenue)}${labels.revenue.suffix}`,
-          delta: metrics.revenue_delta_pct,
-        },
-        {
-          key: "customers",
-          label: labels.customers.label,
-          value: String(metrics.customers_count),
-          delta: metrics.customers_delta_pct,
-        },
-        {
-          key: "products",
-          label: labels.products.label,
-          value: String(metrics.products_count),
-          delta: undefined as string | undefined,
-        },
-      ]
-    : [
-        {
-          key: "orders",
-          label: labels.orders.label,
-          value: labels.orders.value,
-          delta: labels.orders.delta,
-        },
-        {
-          key: "revenue",
-          label: labels.revenue.label,
-          value: `${formatUzs(labels.revenue.amount)}${labels.revenue.suffix}`,
-          delta: labels.revenue.delta,
-        },
-        {
-          key: "customers",
-          label: labels.customers.label,
-          value: labels.customers.value,
-          delta: labels.customers.delta,
-        },
-        {
-          key: "products",
-          label: labels.products.label,
-          value: labels.products.value,
-          delta: undefined as string | undefined,
-        },
-      ];
+  const items = [
+    {
+      key: "orders",
+      label: labels.orders.label,
+      value: String(metrics?.orders_count ?? 0),
+      delta: metrics?.orders_delta_pct ?? "0%",
+    },
+    {
+      key: "revenue",
+      label: labels.revenue.label,
+      value: `${formatUzs(metrics?.revenue ?? "0")}${labels.revenue.suffix}`,
+      delta: metrics?.revenue_delta_pct ?? "0%",
+    },
+    {
+      key: "customers",
+      label: labels.customers.label,
+      value: String(metrics?.customers_count ?? 0),
+      delta: metrics?.customers_delta_pct ?? "0%",
+    },
+    {
+      key: "products",
+      label: labels.products.label,
+      value: String(metrics?.products_count ?? 0),
+      delta: undefined as string | undefined,
+    },
+  ];
 
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -77,12 +50,14 @@ export function OverviewMetrics({ copy, metrics }: OverviewMetricsProps) {
           <p
             className={cn(
               "mt-1 font-semibold tabular-nums tracking-tight text-ink",
-              item.key === "revenue" ? "text-base sm:text-lg" : "text-xl sm:text-2xl",
+              item.key === "revenue"
+                ? "text-base sm:text-lg"
+                : "text-xl sm:text-2xl",
             )}
           >
             {item.value}
           </p>
-          <MetricDelta value={item.delta} />
+          {item.delta != null ? <MetricDelta value={item.delta} /> : null}
         </div>
       ))}
     </div>

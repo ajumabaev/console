@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from datetime import timedelta
 from typing import Any
 
@@ -33,27 +34,35 @@ from .webhook_services import (
 
 _LOCALIZED_DEFAULTS: dict[str, dict[str, str]] = {
     "en": {
-        "start_description": "Start the bot",
+        "start_description": "Hello",
         "description": (
             "Online store in Telegram. Catalog, cart and checkout in one place."
         ),
         "welcome": "Hello, {user.first_name} {user.last_name}!",
     },
     "ru": {
-        "start_description": "Запустить бота",
+        "start_description": "Привет",
         "description": (
             "Онлайн-магазин в Telegram. Каталог, корзина и оформление заказа в одном месте."
         ),
         "welcome": "Здравствуйте, {user.first_name} {user.last_name}!",
     },
     "uz": {
-        "start_description": "Botni ishga tushirish",
+        "start_description": "Salom",
         "description": (
             "Telegramdagi onlayn do‘kon. Katalog, savat va buyurtma bir joyda."
         ),
         "welcome": "Assalomu alaykum, {user.first_name} {user.last_name}!",
     },
 }
+
+_LEGACY_START_DESCRIPTIONS = frozenset(
+    {
+        "Start the bot",
+        "Запустить бота",
+        "Botni ishga tushirish",
+    }
+)
 
 
 def _normalize_locale(locale: str | None) -> str:
@@ -86,6 +95,56 @@ def _mask_token(_last4: str, has_token: bool) -> str:
     if not has_token:
         return ""
     return "•" * 20
+
+
+def compute_token_fingerprint(plain: str) -> str:
+    cleaned = (plain or "").strip()
+    if not cleaned:
+        return ""
+    return hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+
+
+def assert_token_not_in_use(*, store_id: int, plain_token: str) -> None:
+    fp = compute_token_fingerprint(plain_token)
+    if not fp:
+        return
+    conflict = (
+        StoreBot.objects.filter(
+            token_fingerprint=fp,
+            is_running=True,
+        )
+        .exclude(store_id=store_id)
+        .only("id", "store_id")
+        .first()
+    )
+    if conflict is not None:
+        raise ClientError(
+            "BOT_TOKEN_ALREADY_IN_USE",
+            "This bot token is already running in another store",
+            409,
+        )
+
+
+def is_bot_running_for_store(bot: StoreBot | None) -> bool:
+    if bot is None or not bot.token_encrypted or not bot.is_running:
+        return False
+    fp = (bot.token_fingerprint or "").strip()
+    if not fp:
+        # Legacy without fingerprint still counts as running for THIS store.
+        return True
+    # If another store is also marked running with same fp (shouldn't happen
+    # after constraint), deny.
+    other = (
+        StoreBot.objects.filter(
+            token_fingerprint=fp,
+            is_running=True,
+        )
+        .exclude(pk=bot.pk)
+        .exists()
+    )
+    if other:
+        return False
+    return True
 
 
 def ensure_bot(store: Store, *, locale: str | None = None) -> StoreBot:
@@ -124,6 +183,13 @@ def ensure_bot(store: Store, *, locale: str | None = None) -> StoreBot:
                 "sort_order": 0,
             },
         )
+    else:
+        start_cmd = BotCommand.objects.filter(store_id=store.id, command="start").first()
+        if start_cmd is not None:
+            current = (start_cmd.description or "").strip()
+            if not current or current in _LEGACY_START_DESCRIPTIONS:
+                start_cmd.description = bundle["start_description"]
+                start_cmd.save(update_fields=["description"])
     return bot
 
 
@@ -150,7 +216,7 @@ def serialize_bot(bot: StoreBot) -> dict[str, Any]:
         "has_token": has_token,
         "welcome_enabled": bot.welcome_enabled,
         "welcome_message": bot.welcome_message or "",
-        "is_running": bot.is_running,
+        "is_running": is_bot_running_for_store(bot),
         "stats": _bot_stats(bot.store_id),
         "telegram": serialize_telegram_health(bot),
     }
@@ -189,14 +255,17 @@ def update_bot(
         if "token" in data and data["token"] is not None:
             token = str(data["token"]).strip()
             if token:
+                assert_token_not_in_use(store_id=store.id, plain_token=token)
                 bot.token_encrypted = encrypt_text(token)
                 bot.token_last4 = token[-4:] if len(token) >= 4 else token
+                bot.token_fingerprint = compute_token_fingerprint(token)
                 ensure_webhook_secret(bot)
                 token_saved = True
                 profile_fields_changed = True
             else:
                 bot.token_encrypted = ""
                 bot.token_last4 = ""
+                bot.token_fingerprint = ""
                 profile_fields_changed = True
         bot.save()
         was_running = bot.is_running
@@ -274,6 +343,8 @@ def start_bot(store: Store) -> dict[str, Any]:
     if not plain:
         raise ClientError("TOKEN_DECRYPT_FAILED", "Unable to decrypt bot token", 500)
 
+    assert_token_not_in_use(store_id=store.id, plain_token=plain)
+
     try:
         username = sync_telegram_critical(store=store, bot=bot, token=plain)
     except ClientError as exc:
@@ -292,6 +363,9 @@ def start_bot(store: Store) -> dict[str, Any]:
     profile_ok = sync_telegram_profile_only(store=store, bot=bot, token=plain)
     with transaction.atomic():
         bot = StoreBot.objects.select_for_update().get(pk=bot_pk)
+        if not (bot.token_fingerprint or "").strip():
+            bot.token_fingerprint = compute_token_fingerprint(plain)
+            bot.save(update_fields=["token_fingerprint", "updated_at"])
         persist_bot_telegram_health(
             bot,
             webhook_ok=True,

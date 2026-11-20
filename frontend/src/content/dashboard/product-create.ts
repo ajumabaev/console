@@ -42,12 +42,14 @@ export type ProductCreateCopy = {
     recommendations: string;
   };
   actions: {
+    cancel: string;
     saveDraft: string;
     publish: string;
   };
   validation: {
     nameRequired: string;
     priceRequired: string;
+    categoryRequired: string;
   };
   toasts: {
     published: string;
@@ -63,9 +65,9 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       title: "Basic information",
       name: "Name",
       sku: "SKU (optional)",
-      shortDescription: "Short description",
+      shortDescription: "Short description (optional)",
       shortMax: 160,
-      fullDescription: "Full description",
+      fullDescription: "Full description (optional)",
       fullMax: 4000,
     },
     images: {
@@ -82,12 +84,12 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       currencySuffix: " UZS",
     },
     pricing: {
-      title: "Price & stock",
+      title: "Price & quantity",
       price: "Price",
       currency: "UZS",
-      limitedStock: "Limited stock",
+      limitedStock: "Limited quantity",
       stock: "Stock quantity",
-      showStock: "Show stock to customers",
+      showStock: "Show quantity to customers",
     },
     visibility: {
       title: "Category & visibility",
@@ -102,12 +104,14 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       recommendations: "Add to recommendations",
     },
     actions: {
+      cancel: "Cancel",
       saveDraft: "Save as draft",
       publish: "Publish",
     },
     validation: {
       nameRequired: "Enter a name",
       priceRequired: "Enter a price",
+      categoryRequired: "Select a category",
     },
     toasts: {
       published: "Product published",
@@ -121,9 +125,9 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       title: "Основная информация",
       name: "Название",
       sku: "Артикул (необязательно)",
-      shortDescription: "Краткое описание",
+      shortDescription: "Краткое описание (необязательно)",
       shortMax: 160,
-      fullDescription: "Полное описание",
+      fullDescription: "Полное описание (необязательно)",
       fullMax: 4000,
     },
     images: {
@@ -140,12 +144,12 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       currencySuffix: " сум",
     },
     pricing: {
-      title: "Цена и наличие",
+      title: "Цена и количество",
       price: "Цена",
       currency: "Сум",
-      limitedStock: "Ограниченное наличие",
+      limitedStock: "Ограниченное количество",
       stock: "Наличие на складе",
-      showStock: "Отображать наличие товара",
+      showStock: "Отображать количество товара",
     },
     visibility: {
       title: "Категория и видимость",
@@ -160,12 +164,14 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       recommendations: "Добавить в рекомендации",
     },
     actions: {
+      cancel: "Отмена",
       saveDraft: "Сохранить в черновик",
       publish: "Опубликовать",
     },
     validation: {
       nameRequired: "Укажите название",
       priceRequired: "Укажите цену",
+      categoryRequired: "Выберите категорию",
     },
     toasts: {
       published: "Товар опубликован",
@@ -179,9 +185,9 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       title: "Asosiy ma’lumot",
       name: "Nomi",
       sku: "Artikul (ixtiyoriy)",
-      shortDescription: "Qisqa tavsif",
+      shortDescription: "Qisqa tavsif (ixtiyoriy)",
       shortMax: 160,
-      fullDescription: "To‘liq tavsif",
+      fullDescription: "To‘liq tavsif (ixtiyoriy)",
       fullMax: 4000,
     },
     images: {
@@ -198,12 +204,12 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       currencySuffix: " so‘m",
     },
     pricing: {
-      title: "Narx va mavjudlik",
+      title: "Narx va miqdor",
       price: "Narx",
       currency: "So‘m",
-      limitedStock: "Cheklangan mavjudlik",
-      stock: "Omboridagi soni",
-      showStock: "Mavjudlikni ko‘rsatish",
+      limitedStock: "Cheklangan miqdor",
+      stock: "Ombordagi miqdor",
+      showStock: "Mahsulot miqdorini ko‘rsatish",
     },
     visibility: {
       title: "Kategoriya va ko‘rinish",
@@ -218,12 +224,14 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       recommendations: "Tavsiyalarga qo‘shish",
     },
     actions: {
+      cancel: "Bekor qilish",
       saveDraft: "Qoralamaga saqlash",
       publish: "Nashr qilish",
     },
     validation: {
       nameRequired: "Nomini kiriting",
       priceRequired: "Narxni kiriting",
+      categoryRequired: "Kategoriyani tanlang",
     },
     toasts: {
       published: "Mahsulot nashr qilindi",

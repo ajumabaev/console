@@ -2,8 +2,6 @@
 
 import {
   Bold,
-  Heart,
-  Image as ImageIcon,
   ImagePlus,
   Italic,
   Link2,
@@ -15,18 +13,28 @@ import {
 import { useId, useRef, useState } from "react";
 
 import {
+  dashboardScrollBleedBottomInnerClass,
+  dashboardScrollBleedBottomOuterClass,
+  dashboardScrollBleedInnerClass,
+  dashboardScrollBleedOuterClass,
+  dashboardScrollHideBarClass,
+} from "@/components/dashboard/dashboard-toolbar";
+import { FloatingPageActions } from "@/components/dashboard/floating-page-actions";
+import {
   FormSelect,
   type FormSelectOption,
 } from "@/components/dashboard/form-select";
+import { ProductPreviewGallery } from "@/components/dashboard/product-preview-gallery";
 import { showToast } from "@/components/toast/toast-provider";
 import { Button } from "@/components/ui/button";
 import { useLocalizedRouter } from "@/components/ui/localized-link";
 import type { ProductCreateCopy } from "@/content/dashboard/product-create";
-import { ApiError } from "@/lib/api-client";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import { createProduct, fetchCategoriesList } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import { useOverflowWheelScroll } from "@/lib/hooks/use-overflow-wheel-scroll";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
 import type { ProductStatus } from "@/types/api";
 
@@ -43,13 +51,6 @@ const fieldClass =
   "w-full rounded-2xl bg-inset px-3.5 py-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
 
 const STATUS_ORDER: ProductStatus[] = ["active", "out_of_stock", "archived"];
-
-/** Align with dashboard main: offset by sidebar, max-w 1152px, same horizontal padding. */
-const floatingActionsClass =
-  "pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-4 sm:px-5 lg:left-[var(--sidebar-offset,0px)]";
-
-const floatingActionsInnerClass =
-  "pointer-events-auto mx-auto flex w-full max-w-[1152px] flex-col-reverse gap-2 rounded-2xl bg-surface px-4 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.10)] dark:shadow-[0_8px_28px_rgb(0_0_0/0.35)] sm:flex-row sm:justify-end";
 
 function Switch({
   checked,
@@ -90,15 +91,24 @@ function Section({
   title,
   children,
   className,
+  bodyClassName,
 }: {
   title: string;
   children: React.ReactNode;
   className?: string;
+  bodyClassName?: string;
 }) {
   return (
-    <section className={cn("rounded-2xl bg-surface p-4 sm:p-5", className)}>
-      <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">{title}</h2>
-      {children}
+    <section
+      className={cn(
+        "flex flex-col rounded-2xl bg-surface p-4 sm:p-5",
+        className,
+      )}
+    >
+      <h2 className="mb-4 shrink-0 text-sm font-semibold text-ink sm:text-base">
+        {title}
+      </h2>
+      <div className={cn("min-h-0 flex-1", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -110,8 +120,10 @@ function digitsOnly(value: string): string {
 export function ProductCreateView({ copy }: ProductCreateViewProps) {
   const router = useLocalizedRouter();
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const imagesScrollRef = useRef<HTMLDivElement>(null);
   const nameId = useId();
   const skuId = useId();
+  useOverflowWheelScroll(imagesScrollRef);
 
   const { data: categoriesData } = useCachedQuery(
     QUERY_KEYS.categories,
@@ -156,10 +168,13 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
     const next: ProductImage[] = [];
     Array.from(files)
       .slice(0, 8)
-      .forEach((file) => {
+      .forEach((file, index) => {
         if (!file.type.startsWith("image/")) return;
         next.push({
-          id: `${file.name}-${file.size}-${file.lastModified}`,
+          id:
+            typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
           url: URL.createObjectURL(file),
         });
       });
@@ -207,78 +222,191 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
       );
       router.push("/dashboard/products");
     } catch (error: unknown) {
-      const detail =
-        error instanceof ApiError
-          ? error.detail
-          : error instanceof Error
-            ? error.message
-            : copy.toasts.saveFailed;
-      showToast(detail || copy.toasts.saveFailed, "error");
+      showToast(apiErrorMessage(error, copy.toasts.saveFailed), "error");
     } finally {
       setSaving(null);
     }
   };
 
-  return (
-    <div className="flex flex-col gap-4 pb-28">
-      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,22rem)]">
-        <div className="flex flex-col gap-4">
-          <Section title={copy.basic.title}>
-            <div className="space-y-3">
-              <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block space-y-1.5" htmlFor={nameId}>
-                  <span className="text-xs font-medium text-muted">
-                    {copy.basic.name}
+  const renderImagesSection = (className?: string) => (
+    <Section
+      title={copy.images.title}
+      className={cn("h-full min-h-0 min-w-0 overflow-hidden", className)}
+      bodyClassName="flex flex-col"
+    >
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="sr-only"
+        onChange={(e) => {
+          onPickImages(e.target.files);
+          e.target.value = "";
+        }}
+      />
+      {/* Bleed L/R/B like filter chips — scroll track to card edges, pad inside. */}
+      <div
+        className={cn(
+          "min-h-0",
+          dashboardScrollBleedOuterClass,
+          dashboardScrollBleedBottomOuterClass,
+          "sm:relative sm:flex-1 xl:flex-none",
+        )}
+      >
+        <div
+          ref={imagesScrollRef}
+          className={cn(
+            "overscroll-contain",
+            dashboardScrollHideBarClass,
+            dashboardScrollBleedInnerClass,
+            dashboardScrollBleedBottomInnerClass,
+            // mobile: one row, overflow-x
+            "overflow-x-auto overflow-y-hidden",
+            // sm–lg: fill locked height, overflow-y
+            "sm:absolute sm:inset-0 sm:overflow-x-hidden sm:overflow-y-auto",
+            // xl: in-flow again, overflow-x
+            "xl:static xl:overflow-x-auto xl:overflow-y-hidden",
+          )}
+        >
+          <div
+            className={cn(
+              "grid gap-3",
+              "grid-flow-col auto-cols-[calc((100%-0.75rem)/2)]",
+              "sm:grid-flow-row sm:auto-cols-auto sm:grid-cols-2",
+              "xl:grid-flow-col xl:grid-cols-none xl:auto-cols-[calc((100%-2.25rem)/4)]",
+            )}
+          >
+            {images.map((image, index) => (
+              <div
+                key={image.id}
+                className="relative aspect-square w-full overflow-hidden rounded-2xl bg-inset"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={image.url}
+                  alt=""
+                  className="h-full w-full object-cover"
+                />
+                {index === 0 ? (
+                  <span className="absolute left-2 top-2 inline-flex min-h-6 items-center rounded-full bg-accent px-2 text-[11px] font-semibold text-on-accent">
+                    {copy.images.mainBadge}
                   </span>
-                  <input
-                    id={nameId}
-                    type="text"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className={fieldClass}
-                    autoComplete="off"
-                  />
-                  {nameError ? (
-                    <span className="text-xs text-danger">{nameError}</span>
-                  ) : null}
-                </label>
-                <label className="block space-y-1.5" htmlFor={skuId}>
-                  <span className="text-xs font-medium text-muted">
-                    {copy.basic.sku}
-                  </span>
-                  <input
-                    id={skuId}
-                    type="text"
-                    value={sku}
-                    onChange={(e) => setSku(e.target.value)}
-                    className={fieldClass}
-                    autoComplete="off"
-                  />
-                </label>
+                ) : null}
+                <button
+                  type="button"
+                  className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:opacity-90"
+                  aria-label={copy.images.remove}
+                  onClick={() => removeImage(image.id)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                </button>
               </div>
+            ))}
+            <button
+              type="button"
+              onClick={() => imageInputRef.current?.click()}
+              className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-inset text-sm font-medium text-muted transition-colors hover:text-ink"
+            >
+              <ImagePlus className="h-5 w-5" strokeWidth={1.75} />
+              {copy.images.add}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Section>
+  );
 
-              <label className="block space-y-1.5">
+  const renderPreviewSection = (className?: string) => (
+    <Section title={copy.preview.title} className={cn("h-full min-w-0", className)}>
+      <div className="overflow-hidden rounded-2xl bg-inset p-3">
+        <ProductPreviewGallery
+          images={images}
+          emptyLabel={copy.preview.noImage}
+        />
+        <div className="mt-3 min-w-0">
+          <p className="truncate text-sm font-semibold text-ink">
+            {name.trim() || copy.preview.nameFallback}
+          </p>
+          <p className="mt-1 text-sm font-semibold tabular-nums text-ink">
+            {previewPrice}
+            {copy.preview.currencySuffix}
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="accent"
+          className="mt-3 h-10 w-full rounded-full text-sm"
+        >
+          {copy.preview.addToCart}
+        </Button>
+      </div>
+    </Section>
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,22rem)] xl:items-start">
+        <Section title={copy.basic.title} className="xl:col-start-1">
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="block space-y-1.5" htmlFor={nameId}>
+                <span className="text-xs font-medium text-muted">
+                  {copy.basic.name}
+                </span>
+                <input
+                  id={nameId}
+                  type="text"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className={fieldClass}
+                  autoComplete="off"
+                />
+                {nameError ? (
+                  <span className="text-xs text-danger">{nameError}</span>
+                ) : null}
+              </label>
+              <label className="block space-y-1.5" htmlFor={skuId}>
+                <span className="text-xs font-medium text-muted">
+                  {copy.basic.sku}
+                </span>
+                <input
+                  id={skuId}
+                  type="text"
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  className={fieldClass}
+                  autoComplete="off"
+                />
+              </label>
+            </div>
+
+            {/* sm only: side-by-side; desktop/mobile: stacked, short first */}
+            <div className="grid gap-3 sm:grid-cols-2 sm:items-stretch lg:grid-cols-1">
+              <div className="flex min-h-0 flex-col space-y-1.5">
                 <span className="text-xs font-medium text-muted">
                   {copy.basic.shortDescription}
                 </span>
-                <textarea
-                  rows={3}
-                  value={shortDescription}
-                  maxLength={copy.basic.shortMax}
-                  onChange={(e) => setShortDescription(e.target.value)}
-                  className={cn(fieldClass, "resize-none")}
-                />
+                <div className="flex min-h-[13.5rem] flex-1 flex-col overflow-hidden rounded-2xl bg-inset">
+                  <textarea
+                    rows={7}
+                    value={shortDescription}
+                    maxLength={copy.basic.shortMax}
+                    onChange={(e) => setShortDescription(e.target.value)}
+                    className="min-h-0 flex-1 resize-none bg-transparent px-3.5 py-2.5 text-sm text-ink outline-none"
+                  />
+                </div>
                 <p className="text-left text-xs tabular-nums text-muted">
                   {shortDescription.length}/{copy.basic.shortMax}
                 </p>
-              </label>
+              </div>
 
-              <div className="space-y-1.5">
+              <div className="flex min-h-0 flex-col space-y-1.5">
                 <span className="text-xs font-medium text-muted">
                   {copy.basic.fullDescription}
                 </span>
-                <div className="overflow-hidden rounded-2xl bg-inset">
-                  <div className="flex flex-wrap gap-1 border-b border-border px-2 py-1.5">
+                <div className="flex min-h-[13.5rem] flex-1 flex-col overflow-hidden rounded-2xl bg-inset">
+                  <div className="flex shrink-0 flex-wrap gap-1 border-b border-border px-2 py-1.5">
                     {[Bold, Italic, Underline, List, ListOrdered, Link2].map(
                       (Icon, index) => (
                         <button
@@ -294,11 +422,11 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
                     )}
                   </div>
                   <textarea
-                    rows={7}
+                    rows={6}
                     value={fullDescription}
                     maxLength={copy.basic.fullMax}
                     onChange={(e) => setFullDescription(e.target.value)}
-                    className="w-full resize-none bg-transparent px-3.5 py-2.5 text-sm text-ink outline-none"
+                    className="min-h-0 flex-1 resize-none bg-transparent px-3.5 py-2.5 text-sm text-ink outline-none"
                   />
                 </div>
                 <p className="text-left text-xs tabular-nums text-muted">
@@ -306,239 +434,159 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
                 </p>
               </div>
             </div>
-          </Section>
+          </div>
+        </Section>
 
-          <Section title={copy.images.title}>
-            <input
-              ref={imageInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              className="sr-only"
-              onChange={(e) => {
-                onPickImages(e.target.files);
-                e.target.value = "";
-              }}
-            />
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-              {images.map((image, index) => (
-                <div
-                  key={image.id}
-                  className="relative aspect-square overflow-hidden rounded-2xl bg-inset"
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={image.url}
-                    alt=""
-                    className="h-full w-full object-cover"
-                  />
-                  {index === 0 ? (
-                    <span className="absolute left-2 top-2 inline-flex min-h-6 items-center rounded-full bg-accent px-2 text-[11px] font-semibold text-on-accent">
-                      {copy.images.mainBadge}
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white transition-opacity hover:opacity-90"
-                    aria-label={copy.images.remove}
-                    onClick={() => removeImage(image.id)}
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </button>
-                </div>
-              ))}
-              <button
-                type="button"
-                onClick={() => imageInputRef.current?.click()}
-                className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border bg-inset text-sm font-medium text-muted transition-colors hover:text-ink"
-              >
-                <ImagePlus className="h-5 w-5" strokeWidth={1.75} />
-                {copy.images.add}
-              </button>
-            </div>
-          </Section>
-
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Section title={copy.pricing.title} className="min-w-0">
-              <div className="space-y-3">
-                <div className="space-y-1.5">
-                  <span className="text-xs font-medium text-muted">
-                    {copy.pricing.price}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={price}
-                      onChange={(e) => setPrice(digitsOnly(e.target.value))}
-                      className={cn(fieldClass, "min-w-0 flex-1")}
-                    />
-                    <span className="shrink-0 text-sm font-medium text-muted">
-                      {copy.pricing.currency}
-                    </span>
-                  </div>
-                  {priceError ? (
-                    <span className="text-xs text-danger">{priceError}</span>
-                  ) : null}
-                </div>
-
-                <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
-                  <span className="text-sm font-medium text-ink">
-                    {copy.pricing.limitedStock}
-                  </span>
-                  <Switch
-                    checked={limitedStock}
-                    onChange={() => setLimitedStock((v) => !v)}
-                    label={copy.pricing.limitedStock}
-                  />
-                </div>
-
-                <div
-                  className={cn(
-                    "space-y-3 transition-opacity",
-                    !limitedStock && "pointer-events-none opacity-40",
-                  )}
-                >
-                  <label className="block space-y-1.5">
-                    <span className="text-xs font-medium text-muted">
-                      {copy.pricing.stock}
-                    </span>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={stock}
-                      disabled={!limitedStock}
-                      onChange={(e) => setStock(digitsOnly(e.target.value))}
-                      className={fieldClass}
-                    />
-                  </label>
-                  <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
-                    <span className="text-sm font-medium text-ink">
-                      {copy.pricing.showStock}
-                    </span>
-                    <Switch
-                      checked={showStock}
-                      disabled={!limitedStock}
-                      onChange={() => setShowStock((v) => !v)}
-                      label={copy.pricing.showStock}
-                    />
-                  </div>
-                </div>
-              </div>
-            </Section>
-
-            <Section title={copy.visibility.title} className="min-w-0">
-              <div className="space-y-3">
-                <FormSelect
-                  label={copy.visibility.category}
-                  value={categoryId}
-                  options={categoryOptions}
-                  onChange={setCategoryId}
-                />
-                <FormSelect
-                  label={copy.visibility.status}
-                  value={status}
-                  options={statusOptions}
-                  onChange={(value) => setStatus(value as ProductStatus)}
-                />
-                <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
-                  <span className="text-sm font-medium text-ink">
-                    {copy.visibility.recommendations}
-                  </span>
-                  <Switch
-                    checked={recommendations}
-                    onChange={() => setRecommendations((v) => !v)}
-                    label={copy.visibility.recommendations}
-                  />
-                </div>
-              </div>
-            </Section>
+        {/* sm–lg: preview beside images; mobile preview is last (below) */}
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-stretch xl:col-start-1 xl:grid-cols-1">
+          <div className="min-h-0 min-w-0 sm:h-0 sm:min-h-full xl:h-auto xl:min-h-0">
+            {renderImagesSection()}
+          </div>
+          <div className="hidden min-w-0 sm:block xl:hidden">
+            {renderPreviewSection()}
           </div>
         </div>
 
-        <div className="xl:sticky xl:top-4 xl:self-start">
-          <Section title={copy.preview.title}>
-            <div className="overflow-hidden rounded-2xl bg-inset p-3">
-              <div className="flex gap-2">
-                <div className="aspect-square min-w-0 flex-1 overflow-hidden rounded-xl bg-surface">
-                  {images[0] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={images[0].url}
-                      alt=""
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-muted">
-                      <ImageIcon className="h-12 w-12" strokeWidth={1.25} aria-hidden />
-                      <span className="sr-only">{copy.preview.noImage}</span>
-                    </div>
-                  )}
+        <div className="grid gap-4 sm:grid-cols-2 sm:items-stretch xl:col-start-1">
+          <Section title={copy.pricing.title} className="min-w-0 h-full">
+            <div className="space-y-3">
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-muted">
+                  {copy.pricing.price}
+                </span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={price}
+                    onChange={(e) => setPrice(digitsOnly(e.target.value))}
+                    className={cn(fieldClass, "min-w-0 flex-1")}
+                  />
+                  <span className="shrink-0 text-sm font-medium text-muted">
+                    {copy.pricing.currency}
+                  </span>
                 </div>
-                {images.length > 1 ? (
-                  <div className="flex w-12 shrink-0 flex-col gap-1.5">
-                    {images.slice(1, 4).map((image) => (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        key={image.id}
-                        src={image.url}
-                        alt=""
-                        className="aspect-square w-full rounded-lg object-cover"
-                      />
-                    ))}
-                  </div>
+                {priceError ? (
+                  <span className="text-xs text-danger">{priceError}</span>
                 ) : null}
               </div>
-              <div className="mt-3 flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-ink">
-                    {name.trim() || copy.preview.nameFallback}
-                  </p>
-                  <p className="mt-1 text-sm font-semibold tabular-nums text-ink">
-                    {previewPrice}
-                    {copy.preview.currencySuffix}
-                  </p>
-                </div>
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted">
-                  <Heart className="h-4 w-4" strokeWidth={1.75} />
+
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
+                <span className="text-sm font-medium text-ink">
+                  {copy.pricing.limitedStock}
                 </span>
+                <Switch
+                  checked={limitedStock}
+                  onChange={() => setLimitedStock((v) => !v)}
+                  label={copy.pricing.limitedStock}
+                />
               </div>
-              <Button
-                type="button"
-                variant="accent"
-                className="mt-3 h-10 w-full rounded-full text-sm"
+
+              <div
+                className={cn(
+                  "space-y-3 transition-opacity",
+                  !limitedStock && "pointer-events-none opacity-40",
+                )}
               >
-                {copy.preview.addToCart}
-              </Button>
+                <label className="block space-y-1.5">
+                  <span className="text-xs font-medium text-muted">
+                    {copy.pricing.stock}
+                  </span>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={stock}
+                    disabled={!limitedStock}
+                    onChange={(e) => setStock(digitsOnly(e.target.value))}
+                    className={fieldClass}
+                  />
+                </label>
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
+                  <span className="text-sm font-medium text-ink">
+                    {copy.pricing.showStock}
+                  </span>
+                  <Switch
+                    checked={showStock}
+                    disabled={!limitedStock}
+                    onChange={() => setShowStock((v) => !v)}
+                    label={copy.pricing.showStock}
+                  />
+                </div>
+              </div>
+            </div>
+          </Section>
+
+          <Section title={copy.visibility.title} className="min-w-0 h-full">
+            <div className="space-y-3">
+              <FormSelect
+                label={copy.visibility.category}
+                value={categoryId}
+                options={categoryOptions}
+                onChange={setCategoryId}
+              />
+              <FormSelect
+                label={copy.visibility.status}
+                value={status}
+                options={statusOptions}
+                onChange={(value) => setStatus(value as ProductStatus)}
+              />
+              <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
+                <span className="text-sm font-medium text-ink">
+                  {copy.visibility.recommendations}
+                </span>
+                <Switch
+                  checked={recommendations}
+                  onChange={() => setRecommendations((v) => !v)}
+                  label={copy.visibility.recommendations}
+                />
+              </div>
             </div>
           </Section>
         </div>
-      </div>
 
-      <div className={floatingActionsClass}>
-        <div className={floatingActionsInnerClass}>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 rounded-full px-4 text-sm"
-            disabled={saving !== null}
-            loading={saving === "draft"}
-            onClick={() => void onSubmit("draft")}
-          >
-            {copy.actions.saveDraft}
-          </Button>
-          <Button
-            type="button"
-            variant="accent"
-            className="h-10 rounded-full px-4 text-sm"
-            disabled={saving !== null}
-            loading={saving === "publish"}
-            onClick={() => void onSubmit("publish")}
-          >
-            {copy.actions.publish}
-          </Button>
+        {/* Mobile: preview at the very end */}
+        <div className="min-w-0 sm:hidden">{renderPreviewSection()}</div>
+
+        <div className="hidden xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:row-span-3 xl:block xl:self-start">
+          {renderPreviewSection()}
         </div>
       </div>
+
+      <FloatingPageActions className="flex-col-reverse sm:flex-row sm:justify-end">
+        {() => (
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-full px-4 text-sm"
+              disabled={saving !== null}
+              onClick={() => router.push("/dashboard/products")}
+            >
+              {copy.actions.cancel}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-10 rounded-full px-4 text-sm"
+              disabled={saving !== null}
+              loading={saving === "draft"}
+              onClick={() => void onSubmit("draft")}
+            >
+              {copy.actions.saveDraft}
+            </Button>
+            <Button
+              type="button"
+              variant="accent"
+              className="h-10 rounded-full px-4 text-sm"
+              disabled={saving !== null}
+              loading={saving === "publish"}
+              onClick={() => void onSubmit("publish")}
+            >
+              {copy.actions.publish}
+            </Button>
+          </>
+        )}
+      </FloatingPageActions>
     </div>
   );
 }

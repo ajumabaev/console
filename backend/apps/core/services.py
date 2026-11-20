@@ -396,6 +396,9 @@ def _build_me_payload(user: User, *, view: MeView) -> dict[str, Any]:
         badges = nav_badges(store, membership)
         market_setup = serialize_market_setup(store)
 
+    from .media_services import user_photo_url
+
+    photo_url = user_photo_url(user)
     payload: dict[str, Any] = {
         "id": user.id,
         "phone": user.phone,
@@ -410,10 +413,10 @@ def _build_me_payload(user: User, *, view: MeView) -> dict[str, Any]:
         "plan": plan,
         "nav_badges": badges,
         "market_setup": market_setup,
+        "photo_url": photo_url,
     }
     if view == "settings":
         payload["email"] = user.email
-        payload["photo_url"] = user.photo_url or ""
         payload["notification_prefs"] = serialize_prefs(ensure_prefs(user))
     return payload
 
@@ -555,9 +558,11 @@ def patch_me(
     first_name: str | None = None,
     last_name: str | None = None,
     photo_url: str | None = None,
+    photo_media_id: str | None = None,
     locale: str | None = None,
     timezone_name: str | None = None,
 ) -> dict[str, Any]:
+    from .media_services import attach_user_photo
     from .utils_timezone import is_valid_iana_timezone
 
     update_fields: list[str] = []
@@ -570,7 +575,10 @@ def patch_me(
     if last_name is not None:
         user.last_name = last_name.strip()[:150]
         update_fields.append("last_name")
-    if photo_url is not None:
+    # Prefer MediaAsset binding; legacy photo_url only when media id not provided.
+    if photo_media_id is not None:
+        attach_user_photo(user=user, media_id=photo_media_id)
+    elif photo_url is not None:
         user.photo_url = (photo_url or "")[:512]
         update_fields.append("photo_url")
     if locale is not None:
@@ -587,6 +595,8 @@ def patch_me(
             update_fields.append("timezone")
     if update_fields:
         user.save(update_fields=update_fields)
+        invalidate_user_read_cache(user.id)
+    elif photo_media_id is not None:
         invalidate_user_read_cache(user.id)
     return me_payload(user, view="settings")
 

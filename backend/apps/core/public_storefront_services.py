@@ -12,11 +12,27 @@ from django.db import IntegrityError, transaction
 from django.db.models import Prefetch, Q
 
 from .crypto import decrypt_text
+from .customer_telegram import (
+    apply_customer_profile,
+    compose_display_name,
+    normalize_tg_username,
+    split_display_name,
+)
 from .exceptions import ClientError
-from .models import Category, Order, OrderItem, Product, Store, StoreBot, StoreCustomer
+from .media_services import product_cover_url
+from .models import (
+    Category,
+    CustomerActivity,
+    Order,
+    OrderItem,
+    Product,
+    Store,
+    StoreBot,
+    StoreCustomer,
+)
 from .money import ZERO, MONEY_QUANT, money_str
 from .notification_services import notify_new_customer, notify_new_order
-from .orders_services import _next_order_number
+from .orders_services import _next_order_number, _record_status_event, record_customer_activity
 from .pagination import list_envelope, paginate_queryset
 from .period import iso_dt, utc_now
 from .phones import normalize_uz_phone
@@ -78,7 +94,7 @@ def get_public_storefront(slug: str) -> dict[str, Any]:
     )
     products = list(
         Product.objects.filter(store_id=store.id, status__in=PUBLIC_PRODUCT_STATUSES)
-        .select_related("category")
+        .select_related("category", "cover")
         .order_by("-created_at", "id")
     )
 
@@ -112,7 +128,7 @@ def get_public_product(slug: str, product_id: int) -> dict[str, Any]:
             pk=product_id,
             status__in=PUBLIC_PRODUCT_STATUSES,
         )
-        .select_related("category")
+        .select_related("category", "cover")
         .first()
     )
     if product is None:
@@ -139,7 +155,7 @@ def list_public_products(
     store = resolve_public_store(slug)
     qs = (
         Product.objects.filter(store_id=store.id, status__in=PUBLIC_PRODUCT_STATUSES)
-        .select_related("category")
+        .select_related("category", "cover")
         .order_by("-created_at", "id")
     )
 
@@ -208,14 +224,22 @@ def _aggregate_order_items(items: list[dict[str, Any]]) -> list[dict[str, int]]:
 def _upsert_store_customer(
     store: Store,
     *,
-    display_name: str,
+    first_name: str = "",
+    last_name: str = "",
+    display_name: str = "",
     phone: str,
     telegram_id: int | None,
     username: str = "",
 ) -> tuple[StoreCustomer, bool]:
-    name = (display_name or "").strip()
-    if not name:
-        raise ClientError("VALIDATION_ERROR", "display_name is required", 422)
+    fn = (first_name or "").strip()
+    ln = (last_name or "").strip()
+    if not fn:
+        fn, ln = split_display_name(display_name)
+    if not fn:
+        raise ClientError("VALIDATION_ERROR", "first_name is required", 422)
+
+    un = normalize_tg_username(username)
+    composed = compose_display_name(fn, ln) or "Customer"
 
     customer = (
         StoreCustomer.objects.select_for_update()
@@ -233,8 +257,10 @@ def _upsert_store_customer(
         try:
             customer = StoreCustomer.objects.create(
                 store=store,
-                display_name=name[:128],
-                username=(username or "")[:64],
+                first_name=fn[:128],
+                last_name=ln[:128],
+                display_name=composed[:128],
+                username=un,
                 phone=phone[:16],
                 telegram_id=telegram_id,
             )
@@ -253,19 +279,18 @@ def _upsert_store_customer(
     else:
         created = False
 
-    fields: list[str] = []
-    if customer.display_name != name[:128]:
-        customer.display_name = name[:128]
-        fields.append("display_name")
+    fields = apply_customer_profile(
+        customer,
+        first_name=fn,
+        last_name=ln,
+        username=un,
+    )
     if phone and customer.phone != phone[:16]:
         customer.phone = phone[:16]
         fields.append("phone")
     if telegram_id is not None and customer.telegram_id != telegram_id:
         customer.telegram_id = telegram_id
         fields.append("telegram_id")
-    if username and customer.username != username[:64]:
-        customer.username = username[:64]
-        fields.append("username")
     if fields:
         customer.save(update_fields=fields)
     return customer, created
@@ -299,6 +324,8 @@ def serialize_public_order_list(order: Order) -> dict[str, Any]:
 
 
 def serialize_public_order_detail(order: Order) -> dict[str, Any]:
+    customer_name = (order.customer_display_name or order.customer.display_name or "").strip()
+    customer_phone = (order.customer_phone or order.customer.phone or "").strip() or None
     return {
         "id": order.id,
         "number": order.number,
@@ -307,14 +334,16 @@ def serialize_public_order_detail(order: Order) -> dict[str, Any]:
         "total": money_str(order.total),
         "created_at": iso_dt(order.created_at),
         "customer": {
-            "display_name": order.customer.display_name,
-            "phone": order.customer.phone or None,
+            "display_name": customer_name,
+            "phone": customer_phone,
             "telegram_id": order.customer.telegram_id,
         },
         "items": [
             {
                 "product_id": item.product_id,
+                "sku": (item.sku or "").strip() or None,
                 "name": item.name,
+                "image_url": (item.image_url or "").strip() or None,
                 "quantity": item.quantity,
                 "unit_price": money_str(item.unit_price),
                 "line_total": money_str(item.line_total),
@@ -325,6 +354,36 @@ def serialize_public_order_detail(order: Order) -> dict[str, Any]:
     }
 
 
+def _compose_delivery_address(shipping: dict[str, Any] | None) -> str:
+    """Freeze checkout address on the order — never read live customer later."""
+    if not isinstance(shipping, dict):
+        return ""
+    parts = [
+        str(
+            shipping.get("line1")
+            or shipping.get("branch_address")
+            or shipping.get("address")
+            or ""
+        ).strip(),
+        str(shipping.get("city") or "").strip(),
+        str(shipping.get("district") or "").strip(),
+        str(shipping.get("country") or "").strip(),
+    ]
+    return ", ".join(part for part in parts if part)[:512]
+
+
+def _delivery_method_label(shipping: dict[str, Any] | None) -> str:
+    if not isinstance(shipping, dict):
+        return ""
+    method = str(
+        shipping.get("method")
+        or shipping.get("delivery_method")
+        or shipping.get("type")
+        or ""
+    ).strip()
+    return method[:64]
+
+
 @transaction.atomic
 def place_public_order(
     slug: str,
@@ -332,10 +391,17 @@ def place_public_order(
     customer: dict[str, Any],
     items: list[dict[str, Any]],
     telegram_init_data: str | None = None,
+    shipping: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     store = resolve_public_store(slug)
     phone = _normalize_public_phone(customer.get("phone"), required=True)
     display_name = customer.get("display_name") or ""
+    ship = shipping if isinstance(shipping, dict) else {}
+    customer_email = str(
+        customer.get("email") or ship.get("email") or ""
+    ).strip()[:254]
+    delivery_address = _compose_delivery_address(ship)
+    delivery_method = _delivery_method_label(ship)
 
     body_tg_id = customer.get("telegram_id")
     telegram_id: int | None = None
@@ -346,19 +412,25 @@ def place_public_order(
             raise ClientError("VALIDATION_ERROR", "Invalid telegram_id", 422) from exc
 
     username = ""
+    first_name = ""
+    last_name = ""
     tg_user = _soft_telegram_user(store, telegram_init_data)
     if tg_user is not None:
         try:
             telegram_id = int(tg_user["id"])
         except (TypeError, ValueError, KeyError):
             pass
-        username = str(tg_user.get("username") or "")[:64]
+        # TG is authoritative for profile fields when present.
+        first_name = str(tg_user.get("first_name") or "").strip()
+        last_name = str(tg_user.get("last_name") or "").strip()
+        username = normalize_tg_username(str(tg_user.get("username") or ""))
 
     line_specs = _aggregate_order_items(items)
     product_ids = [row["product_id"] for row in line_specs]
     products = {
         p.id: p
         for p in Product.objects.select_for_update()
+        .select_related("category", "cover")
         .filter(store_id=store.id, id__in=product_ids)
         .order_by("id")
     }
@@ -378,10 +450,17 @@ def place_public_order(
         unit = product.price
         line_total = (unit * qty).quantize(Decimal("0.01"))
         total += line_total
+        category = product.category
         line_rows.append(
             {
                 "product": product,
                 "name": product.name,
+                "sku": product.sku or "",
+                "category_name": (category.name if category is not None else "") or "",
+                "category_id_snapshot": product.category_id,
+                "image_url": product_cover_url(product)[:512],
+                "variant_label": "",
+                "discount_amount": ZERO,
                 "quantity": qty,
                 "unit_price": unit,
                 "line_total": line_total,
@@ -391,6 +470,8 @@ def place_public_order(
 
     store_customer, created = _upsert_store_customer(
         store,
+        first_name=first_name,
+        last_name=last_name,
         display_name=str(display_name),
         phone=phone,
         telegram_id=telegram_id,
@@ -401,9 +482,17 @@ def place_public_order(
         store=store,
         customer=store_customer,
         number=_next_order_number(store.id),
-        status=Order.Status.PROCESSING,
+        status=Order.Status.NEW,
         currency=store.currency or "UZS",
         total=total,
+        customer_display_name=(store_customer.display_name or "")[:200],
+        customer_username=(store_customer.username or "")[:64],
+        customer_phone=(store_customer.phone or phone or "")[:32],
+        customer_email=customer_email,
+        delivery_method=delivery_method,
+        delivery_address=delivery_address,
+        delivery_cost=ZERO,
+        delivery_date=None,
     )
     OrderItem.objects.bulk_create(
         [
@@ -411,6 +500,12 @@ def place_public_order(
                 order=order,
                 product=row["product"],
                 name=row["name"],
+                sku=row["sku"],
+                category_name=row["category_name"],
+                category_id_snapshot=row["category_id_snapshot"],
+                image_url=row["image_url"],
+                variant_label=row["variant_label"],
+                discount_amount=row["discount_amount"],
                 quantity=row["quantity"],
                 unit_price=row["unit_price"],
                 line_total=row["line_total"],
@@ -432,6 +527,14 @@ def place_public_order(
     now = utc_now()
     store_customer.last_order_at = now
     store_customer.save(update_fields=["last_order_at"])
+    _record_status_event(order, Order.Status.NEW, at=now)
+    record_customer_activity(
+        store,
+        store_customer,
+        kind=CustomerActivity.Kind.ORDER_CREATED,
+        detail=f"№{order.number}",
+        at=now,
+    )
 
     if created:
         notify_new_customer(store, store_customer)
@@ -512,9 +615,11 @@ def _product_is_sellable(product: Product | None) -> bool:
     return product is not None and product.status == Product.Status.ACTIVE and product.stock > 0
 
 
-def _serialize_cover(_product: Product) -> dict[str, Any] | None:
-    # StoreBox products have no media yet — null cover is valid for FE.
-    return None
+def _serialize_cover(product: Product) -> dict[str, Any] | None:
+    url = product_cover_url(product)
+    if not url:
+        return None
+    return {"url": url, "alt": product.name or ""}
 
 
 def _serialize_market_product_card(product: Product) -> dict[str, Any]:
@@ -567,7 +672,7 @@ def _serialize_market_product_detail(product: Product, store: Store) -> dict[str
 def _public_products_qs(store_id: int):
     return (
         Product.objects.filter(store_id=store_id, status__in=PUBLIC_PRODUCT_STATUSES)
-        .select_related("category")
+        .select_related("category", "cover")
         .order_by("-created_at", "id")
     )
 
@@ -835,7 +940,7 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
         products = {
             p.id: p
             for p in Product.objects.filter(store_id=store.id, id__in=product_ids).select_related(
-                "category"
+                "category", "cover"
             )
         }
 
@@ -928,7 +1033,7 @@ def add_public_cart_item(
     state["currency"] = cur
 
     product = (
-        Product.objects.filter(store_id=store.id, pk=variant_id).select_related("category").first()
+        Product.objects.filter(store_id=store.id, pk=variant_id).select_related("category", "cover").first()
     )
     if not _product_is_sellable(product):
         raise ClientError("VARIANT_UNAVAILABLE", "This item is not available", 404)
@@ -971,7 +1076,7 @@ def set_public_cart_item_quantity(
 
     product = (
         Product.objects.filter(store_id=store.id, pk=int(item["product_id"]))
-        .select_related("category")
+        .select_related("category", "cover")
         .first()
     )
     if not _product_is_sellable(product):
@@ -996,24 +1101,31 @@ def clear_public_cart(slug: str, *, session_key: str) -> tuple[dict[str, Any], s
 def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, Any]:
     """NikoVella-compatible order payload (+ StoreBox extras for existing FE)."""
     items = list(order.items.all())
-    lines = [
-        {
-            "product_id": item.product_id,
-            "sku": "",
-            "name": item.name,
-            "quantity": item.quantity,
-            "unit_price": money_str(item.unit_price),
-            "line_total": money_str(item.line_total),
-            "tone": item.tone or None,
-            "snapshot": {
-                "product_slug": str(item.product_id) if item.product_id else "",
-                "options": {},
-                "options_display": [],
-                "cover": None,
-            },
-        }
-        for item in items
-    ]
+    lines = []
+    for item in items:
+        image_url = (item.image_url or "").strip()
+        cover = {"url": image_url, "alt": item.name or ""} if image_url else None
+        lines.append(
+            {
+                "product_id": item.product_id,
+                "sku": (item.sku or "").strip(),
+                "name": item.name,
+                "quantity": item.quantity,
+                "unit_price": money_str(item.unit_price),
+                "line_total": money_str(item.line_total),
+                "tone": item.tone or None,
+                "snapshot": {
+                    "product_slug": str(item.product_id) if item.product_id else "",
+                    "sku": (item.sku or "").strip(),
+                    "category_name": (item.category_name or "").strip(),
+                    "options": {},
+                    "options_display": [],
+                    "cover": cover,
+                },
+            }
+        )
+    customer_name = (order.customer_display_name or order.customer.display_name or "").strip()
+    customer_phone = (order.customer_phone or order.customer.phone or "").strip()
     terminal = order.status in {Order.Status.COMPLETED, Order.Status.CANCELLED}
     payload: dict[str, Any] = {
         "id": order.id,
@@ -1037,19 +1149,22 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
             {"name": item.name, "qty": item.quantity, "tone": item.tone or None} for item in items
         ],
         "customer": {
-            "display_name": order.customer.display_name,
-            "phone": order.customer.phone or None,
+            "display_name": customer_name,
+            "phone": customer_phone or None,
             "telegram_id": order.customer.telegram_id,
         },
     }
     if detail:
+        delivery_address = (order.delivery_address or "").strip()
         payload.update(
             {
                 "subtotal": money_str(order.total),
-                "shipping": "0",
+                "shipping": money_str(order.delivery_cost),
                 "shipping_address": {
-                    "full_name": order.customer.display_name,
-                    "phone": order.customer.phone or "",
+                    "full_name": customer_name,
+                    "phone": customer_phone,
+                    "email": (order.customer_email or "").strip() or None,
+                    "line1": delivery_address or None,
                 },
             }
         )
@@ -1099,7 +1214,9 @@ def checkout_public_cart(
     product_ids = [int(row["product_id"]) for row in state["items"]]
     products = {
         p.id: p
-        for p in Product.objects.filter(store_id=store.id, id__in=product_ids).order_by("id")
+        for p in Product.objects.filter(store_id=store.id, id__in=product_ids)
+        .select_related("category", "cover")
+        .order_by("id")
     }
     order_items: list[dict[str, Any]] = []
     for row in state["items"]:
@@ -1120,10 +1237,12 @@ def checkout_public_cart(
         customer={
             "display_name": display_name,
             "phone": phone,
+            "email": str(ship.get("email") or "").strip(),
             "telegram_id": None,
         },
         items=order_items,
         telegram_init_data=telegram_init_data,
+        shipping=ship,
     )
     order_id = int(order_payload["id"])
     order = _public_orders_qs(store.id).filter(pk=order_id).first()

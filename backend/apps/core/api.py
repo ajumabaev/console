@@ -68,6 +68,8 @@ from .services import (
     refresh_session,
     select_store,
 )
+from .store_notify_services import update_store_notify_telegram, verify_store_notify_telegram
+from .store_payment_services import save_store_payment_method
 from .store_setup_services import complete_store_setup
 
 api = NinjaAPI(title="StoreBox API", csrf=False)
@@ -108,6 +110,7 @@ class MePatchIn(Schema):
     first_name: str | None = None
     last_name: str | None = None
     photo_url: str | None = None
+    photo_media_id: str | None = None
     locale: str | None = None
     timezone: str | None = None
 
@@ -138,6 +141,15 @@ class StoreSetupIn(Schema):
     description: str = ""
     bot_token: str = ""
     bot_username: str = ""
+
+
+class StorePaymentMethodIn(Schema):
+    card_number: str
+    holder_first_name: str
+    holder_last_name: str
+
+
+class StoreNotifyIn(Schema):
     notify_telegram: str
 
 
@@ -186,6 +198,20 @@ class PublicCheckoutIn(Schema):
     telegram_init_data: str | None = None
 
 
+class PublicActivityEventIn(Schema):
+    type: str
+    at: str | None = None
+    product_slug: str | None = None
+    category_slug: str | None = None
+    quantity: int | None = None
+
+
+class PublicActivityEventsIn(Schema):
+    client_session_id: str
+    events: list[PublicActivityEventIn]
+    telegram_init_data: str | None = None
+
+
 def _no_store_json(data: dict, *, status: int = 200) -> JsonResponse:
     response = JsonResponse(data, status=status)
     response["Cache-Control"] = "no-store"
@@ -196,6 +222,13 @@ def _public_json(data: dict, *, status: int = 200, max_age: int = 60) -> JsonRes
     response = JsonResponse(data, status=status)
     response["Cache-Control"] = f"public, max-age={max_age}"
     return response
+
+
+def _client_ip_from_request(request: HttpRequest) -> str:
+    forwarded = (request.META.get("HTTP_X_FORWARDED_FOR") or "").strip()
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:64]
+    return str(request.META.get("REMOTE_ADDR") or "")[:64]
 
 
 def _cart_session_from_request(request: HttpRequest, store_id: int) -> str:
@@ -406,6 +439,26 @@ def public_cart_delete(request: HttpRequest, slug: str):
     return _cart_json(payload, store_id=store.id, session_key=session_key)
 
 
+@router.post("/public/store/{slug}/activity/events")
+def public_activity_events(request: HttpRequest, slug: str, body: PublicActivityEventsIn):
+    from . import customer_tracking_services
+
+    store = resolve_public_store(slug)
+    customer = customer_tracking_services.resolve_customer_for_activity(
+        store,
+        telegram_init_data=body.telegram_init_data,
+    )
+    payload = customer_tracking_services.ingest_public_activity_events(
+        store,
+        client_session_id=body.client_session_id,
+        events=[row.model_dump() for row in body.events],
+        customer=customer,
+        ip=_client_ip_from_request(request),
+        ua=str(request.META.get("HTTP_USER_AGENT") or "")[:512],
+    )
+    return _no_store_json(payload)
+
+
 @router.post("/public/store/{slug}/checkout")
 def public_checkout(request: HttpRequest, slug: str, body: PublicCheckoutIn):
     store = resolve_public_store(slug)
@@ -512,6 +565,7 @@ def me_patch(request: HttpRequest, body: MePatchIn):
             first_name=body.first_name,
             last_name=body.last_name,
             photo_url=body.photo_url,
+            photo_media_id=body.photo_media_id,
             locale=body.locale,
             timezone_name=body.timezone,
         )
@@ -581,6 +635,42 @@ def stores_setup(request: HttpRequest, body: StoreSetupIn):
             description=body.description,
             bot_token=body.bot_token,
             bot_username=body.bot_username,
+        )
+    )
+
+
+@router.put("/stores/payment-method")
+def stores_payment_method(request: HttpRequest, body: StorePaymentMethodIn):
+    user, store, _membership = require_store_user(request, require_active_plan=True)
+    return _no_store_json(
+        save_store_payment_method(
+            store,
+            user_id=user.id,
+            card_number=body.card_number,
+            holder_first_name=body.holder_first_name,
+            holder_last_name=body.holder_last_name,
+        )
+    )
+
+
+@router.patch("/stores/notify")
+def stores_notify_patch(request: HttpRequest, body: StoreNotifyIn):
+    user, store, _membership = require_store_user(request, require_active_plan=True)
+    return _no_store_json(
+        update_store_notify_telegram(
+            store,
+            notify_telegram=body.notify_telegram,
+            user_id=user.id,
+        )
+    )
+
+
+@router.post("/stores/notify/verify")
+def stores_notify_verify(request: HttpRequest, body: StoreNotifyIn):
+    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    return _no_store_json(
+        verify_store_notify_telegram(
+            store,
             notify_telegram=body.notify_telegram,
         )
     )

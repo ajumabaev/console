@@ -1,17 +1,35 @@
 "use client";
 
-import { Check, Download, MoreHorizontal, Plus, Search, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Check, Download, Plus, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
+import { ConfirmModal } from "@/components/dashboard/confirm-modal";
 import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
+import {
+  DashboardFilterTabs,
+  DashboardToolbar,
+  DashboardToolbarSearch,
+} from "@/components/dashboard/dashboard-toolbar";
 import { ExportModal } from "@/components/dashboard/export-modal";
 import { FilterMenu } from "@/components/dashboard/filter-menu";
+import { FloatingPageActions } from "@/components/dashboard/floating-page-actions";
+import {
+  RowActionsItem,
+  RowActionsMenu,
+} from "@/components/dashboard/row-actions-menu";
+import {
+  formatMobileCardTitle,
+  MobileTableCard,
+  MobileTableCardList,
+  MobileTableDetailRow,
+} from "@/components/dashboard/mobile-table-cards";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { TablePagination } from "@/components/dashboard/table-pagination";
 import { showToast } from "@/components/toast/toast-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useLocalizedRouter } from "@/components/ui/localized-link";
 import { TableRowsSkeleton } from "@/components/ui/skeleton";
 import { getExportModalCopy } from "@/content/dashboard/export";
 import { getFilterCopy } from "@/content/dashboard/filters";
@@ -20,14 +38,12 @@ import type {
   ProductTabKey,
   ProductsPageCopy,
 } from "@/content/dashboard/products";
-import { ApiError } from "@/lib/api-client";
 import { deleteProduct, fetchProductsList } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { mapProductRow, type ProductRow } from "@/lib/dashboard-mappers";
 import type { ExportColumn, ExportRow } from "@/lib/export-download";
-import { formatUzs } from "@/lib/format";
+import { formatEmptyCell, formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
-import { useCloseOverlayOnPageScroll } from "@/lib/overlay-scroll";
 import { formatShowingLabel, paginateItems } from "@/lib/pagination";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
 import {
@@ -64,12 +80,6 @@ const StatusIcon = {
   archived: X,
 } as const;
 
-const floatingActionsClass =
-  "pointer-events-none fixed inset-x-0 bottom-0 z-20 px-4 pb-4 sm:px-5 lg:left-[var(--sidebar-offset,0px)]";
-
-const floatingActionsInnerClass =
-  "pointer-events-auto mx-auto flex w-full max-w-[1152px] flex-col-reverse gap-2 rounded-2xl bg-surface px-4 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.10)] dark:shadow-[0_8px_28px_rgb(0_0_0/0.35)] sm:flex-row sm:items-center sm:justify-between";
-
 function matchesTab(status: ProductStatusKey, stock: number, tab: ProductTabKey): boolean {
   if (tab === "all") return status !== "archived";
   if (tab === "inStock") return status === "active" && stock > 0;
@@ -77,13 +87,8 @@ function matchesTab(status: ProductStatusKey, stock: number, tab: ProductTabKey)
   return status === "archived";
 }
 
-function apiErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.detail) return error.detail;
-  if (error instanceof Error && error.message) return error.message;
-  return fallback;
-}
-
 export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
+  const router = useLocalizedRouter();
   const { data, loading, error, reload } = useCachedQuery(
     QUERY_KEYS.products,
     () => fetchProductsList(),
@@ -204,7 +209,7 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
     paged.items.length > 0 && paged.items.every((row) => selected.has(row.id));
 
   const selectedCount = selected.size;
-  const showSelectionBar = selectedCount > 0 && confirm === null;
+  const showSelectionBar = selectedCount > 0;
 
   const toggleAll = () => {
     setSelected((prev) => {
@@ -239,8 +244,9 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
       for (const id of ids) {
         try {
           await deleteProduct(Number(id));
-        } catch (error: unknown) {
-          showToast(apiErrorMessage(error, copy.toasts.deleteFailed), "error");
+        } catch {
+          setConfirm(null);
+          showToast(copy.toasts.deleteFailed, "error");
           return;
         }
       }
@@ -302,8 +308,8 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
   }
 
   return (
-    <div className={cn("flex flex-col gap-4", (showSelectionBar || confirm) && "pb-28")}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-col gap-4">
+      <DashboardFilterTabs aria-label={copy.columns.status}>
         {TAB_ORDER.map((key) => {
           const item = copy.tabs[key];
           const active = tab === key;
@@ -311,9 +317,11 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
             <button
               key={key}
               type="button"
+              role="tab"
+              aria-selected={active}
               onClick={() => setTab(key)}
               className={cn(
-                "inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors duration-200",
+                "inline-flex shrink-0 min-h-10 items-center gap-2 rounded-full px-3.5 text-sm font-medium transition-colors duration-200",
                 active
                   ? "bg-accent text-on-accent"
                   : "bg-surface text-muted hover:text-ink",
@@ -331,64 +339,65 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
             </button>
           );
         })}
-      </div>
+      </DashboardFilterTabs>
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <label className="relative min-w-0 flex-1">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <input
-            type="search"
+      <DashboardToolbar
+        search={
+          <DashboardToolbarSearch
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
             placeholder={copy.searchPlaceholder}
-            className="h-10 w-full rounded-full bg-surface py-2 pl-10 pr-4 text-sm text-ink outline-none ring-0 placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/40"
           />
-        </label>
-        {showCategoryFilter ? (
-          <FilterMenu
-            label={category === "all" ? filters.categoryAll : category}
-            value={category}
-            options={categoryOptions}
-            open={openMenu === "category"}
-            onOpenChange={(next) => setOpenMenu(next ? "category" : null)}
-            onChange={setCategory}
-          />
-        ) : null}
-        <FilterMenu
-          label={`${filters.sortLabel}: ${filters.productSort[sort]}`}
-          value={sort}
-          options={sortOptions}
-          open={openMenu === "sort"}
-          onOpenChange={(next) => setOpenMenu(next ? "sort" : null)}
-          onChange={(value) => setSort(value as ProductSortKey)}
-        />
-        <button
-          type="button"
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-surface px-3.5 text-sm font-medium text-muted transition-colors hover:text-ink"
-          onClick={() => {
-            if (exportRows.length === 0) {
-              showToast(exportCopy.empty, "info");
-              return;
-            }
-            setExportOpen(true);
-          }}
-        >
-          <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-          {copy.export}
-        </button>
-        <Button
-          href="/dashboard/products/new"
-          variant="accent"
-          className="h-10 shrink-0 rounded-full px-3.5 text-sm"
-        >
-          <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
-          {copy.addProduct}
-        </Button>
-      </div>
+        }
+        filters={
+          <>
+            {showCategoryFilter ? (
+              <FilterMenu
+                label={category === "all" ? filters.categoryAll : category}
+                sheetTitle={filters.sheetCategory}
+                value={category}
+                options={categoryOptions}
+                open={openMenu === "category"}
+                onOpenChange={(next) => setOpenMenu(next ? "category" : null)}
+                onChange={setCategory}
+              />
+            ) : null}
+            <FilterMenu
+              label={`${filters.sortLabel}: ${filters.productSort[sort]}`}
+              sheetTitle={filters.sheetSort}
+              value={sort}
+              options={sortOptions}
+              open={openMenu === "sort"}
+              onOpenChange={(next) => setOpenMenu(next ? "sort" : null)}
+              onChange={(value) => setSort(value as ProductSortKey)}
+            />
+            <button
+              type="button"
+              className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-surface px-3.5 text-sm font-medium text-muted transition-colors hover:text-ink"
+              onClick={() => {
+                if (exportRows.length === 0) {
+                  showToast(exportCopy.empty, "info");
+                  return;
+                }
+                setExportOpen(true);
+              }}
+            >
+              <Download className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              {copy.export}
+            </button>
+          </>
+        }
+        primaryAction={
+          <Button
+            href="/dashboard/products/new"
+            variant="accent"
+            className="h-10 shrink-0 rounded-full px-3.5 text-sm"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+            {copy.addProduct}
+          </Button>
+        }
+      />
 
       {paged.total === 0 ? (
         <TableEmptyState
@@ -397,102 +406,184 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
           description={copy.empty.description}
         />
       ) : (
-        <section className="overflow-hidden rounded-2xl bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs font-medium text-muted">
-                  <th className="h-14 w-12 px-4 align-middle">
-                    <div className="flex items-center">
-                      <Checkbox
-                        checked={allVisibleSelected}
-                        onChange={toggleAll}
-                        aria-label={copy.selectAll}
-                      />
-                    </div>
-                  </th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.product}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.category}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.price}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.stock}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.status}</th>
-                  <th className="h-14 w-12 pr-4 align-middle">
-                    <span className="sr-only">{copy.rowActions}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {paged.items.map((row) => {
-                  const Icon = StatusIcon[row.status];
-                  return (
-                    <tr key={row.id} className="align-middle">
-                      <td className="px-4 py-5 align-middle">
-                        <div className="flex items-center">
-                          <Checkbox
-                            checked={selected.has(row.id)}
-                            onChange={() => toggleRow(row.id)}
-                            aria-label={`${copy.selectRow} ${row.name}`}
-                          />
-                        </div>
-                      </td>
-                      <td className="py-5 pr-3 align-middle">
-                        <div className="flex items-center gap-3">
-                          <span
-                            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                            style={{ backgroundColor: row.tone }}
-                            aria-hidden
-                          >
-                            {row.name.slice(0, 1)}
-                          </span>
-                          <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-ink">{row.name}</p>
-                            <p className="truncate text-xs text-muted">
-                              {copy.skuPrefix}
-                              {row.sku}
-                            </p>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="py-5 pr-3 align-middle text-sm text-ink">{row.category}</td>
-                      <td className="py-5 pr-3 align-middle text-sm font-semibold tabular-nums text-ink">
+        <>
+          <MobileTableCardList>
+            {paged.items.map((row) => {
+              const Icon = StatusIcon[row.status];
+              return (
+                <MobileTableCard
+                  key={row.id}
+                  title={formatMobileCardTitle(copy.cardTitle, row.id)}
+                  onClick={() => router.push(`/dashboard/products/${row.id}`)}
+                >
+                  <MobileTableDetailRow
+                    label={copy.columns.product}
+                    value={
+                      <span>
+                        {row.name}
+                        <span className="mt-0.5 block text-xs text-muted">
+                          {copy.skuPrefix}
+                          {row.sku}
+                        </span>
+                      </span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.category}
+                    value={formatEmptyCell(row.category)}
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.price}
+                    value={
+                      <span className="font-semibold tabular-nums">
                         {formatUzs(row.price)}
                         {copy.currencySuffix}
-                      </td>
-                      <td className="py-5 pr-3 align-middle text-sm tabular-nums text-ink">
-                        {row.stock}
-                      </td>
-                      <td className="py-5 pr-3 align-middle">
-                        <span
-                          className={cn(
-                            "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                            statusTone[row.status],
-                          )}
-                        >
-                          <Icon className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
-                          {copy.statuses[row.status]}
-                        </span>
-                      </td>
-                      <td className="py-5 pr-4 align-middle">
-                        <RowActionsMenu
-                          open={menuOpenId === row.id}
-                          onOpenChange={(open) =>
-                            setMenuOpenId(open ? row.id : null)
-                          }
-                          label={copy.rowActions}
-                          deleteLabel={copy.actions.delete}
-                          onDelete={() => {
-                            setMenuOpenId(null);
-                            setConfirm({ kind: "one", id: row.id });
-                          }}
+                      </span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.stock}
+                    value={<span className="tabular-nums">{row.stock}</span>}
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.status}
+                    value={
+                      <span
+                        className={cn(
+                          "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                          statusTone[row.status],
+                        )}
+                      >
+                        <Icon
+                          className="h-3.5 w-3.5"
+                          strokeWidth={2.25}
+                          aria-hidden
                         />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                        {copy.statuses[row.status]}
+                      </span>
+                    }
+                  />
+                </MobileTableCard>
+              );
+            })}
+          </MobileTableCardList>
+          <section className="hidden overflow-hidden rounded-2xl bg-surface lg:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs font-medium text-muted">
+                    <th className="h-14 w-12 px-4 align-middle">
+                      <div className="flex items-center">
+                        <Checkbox
+                          checked={allVisibleSelected}
+                          onChange={toggleAll}
+                          aria-label={copy.selectAll}
+                        />
+                      </div>
+                    </th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.product}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.category}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.price}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.stock}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.status}</th>
+                    <th className="h-14 w-12 pr-4 align-middle">
+                      <span className="sr-only">{copy.rowActions}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {paged.items.map((row) => {
+                    const Icon = StatusIcon[row.status];
+                    return (
+                      <tr
+                        key={row.id}
+                        className="cursor-pointer align-middle transition-colors hover:bg-inset/40"
+                        onClick={() =>
+                          router.push(`/dashboard/products/${row.id}`)
+                        }
+                      >
+                        <td
+                          className="px-4 py-5 align-middle"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <div className="flex items-center">
+                            <Checkbox
+                              checked={selected.has(row.id)}
+                              onChange={() => toggleRow(row.id)}
+                              aria-label={`${copy.selectRow} ${row.name}`}
+                            />
+                          </div>
+                        </td>
+                        <td className="py-5 pr-3 align-middle">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
+                              style={{ backgroundColor: row.tone }}
+                              aria-hidden
+                            >
+                              {row.name.slice(0, 1)}
+                            </span>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-ink">{row.name}</p>
+                              <p className="truncate text-xs text-muted">
+                                {copy.skuPrefix}
+                                {row.sku}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-5 pr-3 align-middle text-sm text-ink">
+                          {formatEmptyCell(row.category)}
+                        </td>
+                        <td className="py-5 pr-3 align-middle text-sm font-semibold tabular-nums text-ink">
+                          {formatUzs(row.price)}
+                          {copy.currencySuffix}
+                        </td>
+                        <td className="py-5 pr-3 align-middle text-sm tabular-nums text-ink">
+                          {row.stock}
+                        </td>
+                        <td className="py-5 pr-3 align-middle">
+                          <span
+                            className={cn(
+                              "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                              statusTone[row.status],
+                            )}
+                          >
+                            <Icon className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+                            {copy.statuses[row.status]}
+                          </span>
+                        </td>
+                        <td
+                          className="py-5 pr-4 align-middle"
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <RowActionsMenu
+                            open={menuOpenId === row.id}
+                            onOpenChange={(open) =>
+                              setMenuOpenId(open ? row.id : null)
+                            }
+                            label={copy.rowActions}
+                            sheetTitle={filters.sheetAction}
+                          >
+                            <RowActionsItem
+                              danger
+                              onClick={() => {
+                                setMenuOpenId(null);
+                                setConfirm({ kind: "one", id: row.id });
+                              }}
+                            >
+                              {copy.actions.delete}
+                            </RowActionsItem>
+                          </RowActionsMenu>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
 
       <TablePagination
@@ -504,9 +595,9 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
       />
 
       {showSelectionBar ? (
-        <div className={floatingActionsClass}>
-          <div className={cn(floatingActionsInnerClass, "sm:justify-end")}>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <FloatingPageActions className="flex-col-reverse sm:flex-row sm:justify-end">
+          {() => (
+            <>
               <Button
                 type="button"
                 variant="outline"
@@ -525,43 +616,31 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
               >
                 {copy.actions.delete}
               </Button>
-            </div>
-          </div>
-        </div>
+            </>
+          )}
+        </FloatingPageActions>
       ) : null}
 
-      {confirm ? (
-        <div className={floatingActionsClass}>
-          <div className={floatingActionsInnerClass}>
-            <p className="px-1 text-sm text-ink sm:max-w-[36rem] sm:px-0">
-              {confirm.kind === "one"
-                ? copy.confirm.deleteOne
-                : copy.confirm.deleteSelected}
-            </p>
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button
-                type="button"
-                variant="outline"
-                className="h-10 rounded-full px-4 text-sm"
-                disabled={deleting}
-                onClick={() => setConfirm(null)}
-              >
-                {copy.actions.cancel}
-              </Button>
-              <Button
-                type="button"
-                variant="danger"
-                className="h-10 rounded-full px-4 text-sm"
-                disabled={deleting}
-                loading={deleting}
-                onClick={onConfirmDelete}
-              >
-                {copy.actions.confirm}
-              </Button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <ConfirmModal
+        open={confirm !== null}
+        title={
+          confirm?.kind === "one"
+            ? copy.confirm.deleteOne.title
+            : copy.confirm.deleteSelected.title
+        }
+        description={
+          confirm?.kind === "one"
+            ? copy.confirm.deleteOne.description
+            : copy.confirm.deleteSelected.description
+        }
+        confirmLabel={copy.actions.confirm}
+        cancelLabel={copy.actions.cancel}
+        loading={deleting}
+        onConfirm={onConfirmDelete}
+        onClose={() => {
+          if (!deleting) setConfirm(null);
+        }}
+      />
 
       <ExportModal
         open={exportOpen}
@@ -575,78 +654,3 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
   );
 }
 
-function RowActionsMenu({
-  open,
-  onOpenChange,
-  label,
-  deleteLabel,
-  onDelete,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  label: string;
-  deleteLabel: string;
-  onDelete: () => void;
-}) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const panelId = useId();
-  const triggerId = useId();
-
-  useCloseOverlayOnPageScroll(open, () => onOpenChange(false), rootRef);
-
-  useEffect(() => {
-    if (!open) return;
-
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (rootRef.current?.contains(target)) return;
-      onOpenChange(false);
-    };
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onOpenChange(false);
-    };
-
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onOpenChange]);
-
-  return (
-    <div ref={rootRef} className="relative">
-      <button
-        id={triggerId}
-        type="button"
-        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
-        aria-label={label}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => onOpenChange(!open)}
-      >
-        <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
-      </button>
-      {open ? (
-        <div
-          id={panelId}
-          role="menu"
-          aria-labelledby={triggerId}
-          data-dashboard-overlay=""
-          className="absolute right-0 top-[calc(100%+0.5rem)] z-40 min-w-[10rem] overflow-hidden rounded-2xl bg-surface py-1.5 shadow-[0_12px_40px_rgb(0_0_0/0.14)] dark:shadow-[0_12px_40px_rgb(0_0_0/0.45)]"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="flex w-full items-center px-3.5 py-2.5 text-left text-sm text-danger transition-colors hover:bg-inset"
-            onClick={onDelete}
-          >
-            {deleteLabel}
-          </button>
-        </div>
-      ) : null}
-    </div>
-  );
-}

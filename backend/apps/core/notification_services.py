@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 from django.db import transaction
@@ -24,6 +25,12 @@ NavSection = Literal["orders", "customers"]
 NAV_BADGE_CAP = 99
 
 PREF_FIELDS = ("new_order", "low_stock", "new_customer", "broadcast_done")
+
+_TITLE_INFER_PATTERNS: tuple[tuple[re.Pattern[str], str, str], ...] = (
+    (re.compile(r"^New order (.+)$"), "new_order", "number"),
+    (re.compile(r"^Low stock:\s*(.+)$"), "low_stock", "product_name"),
+    (re.compile(r"^New customer (.+)$"), "new_customer", "customer_name"),
+)
 
 
 def ensure_prefs(user: User) -> UserNotificationPrefs:
@@ -52,11 +59,26 @@ def patch_prefs(user: User, data: dict[str, Any]) -> dict[str, Any]:
     return serialize_prefs(prefs)
 
 
+def _infer_title_key_params(title: str) -> tuple[str, dict[str, str]]:
+    text = (title or "").strip()
+    for pattern, key, param_name in _TITLE_INFER_PATTERNS:
+        match = pattern.match(text)
+        if match:
+            return key, {param_name: match.group(1).strip()}
+    return "", {}
+
+
 def serialize_notification(n: Notification) -> dict[str, Any]:
+    title_key = (n.title_key or "").strip()
+    title_params = dict(n.title_params or {}) if isinstance(n.title_params, dict) else {}
+    if not title_key:
+        title_key, title_params = _infer_title_key_params(n.title)
     return {
         "id": n.id,
         "kind": n.kind,
         "title": n.title,
+        "title_key": title_key,
+        "title_params": title_params,
         "href": n.href or "",
         "important": n.important,
         "read_at": iso_dt(n.read_at),
@@ -127,12 +149,16 @@ def create_notification(
     href: str = "",
     important: bool = False,
     user: User | None = None,
+    title_key: str = "",
+    title_params: dict[str, Any] | None = None,
 ) -> Notification:
     return Notification.objects.create(
         store=store,
         user=user,
         kind=kind,
         title=title[:255],
+        title_key=(title_key or "")[:64],
+        title_params=title_params or {},
         href=(href or "")[:255],
         important=important,
     )
@@ -176,6 +202,8 @@ def _dashboard_users_with_prefs(store: Store) -> list[tuple[User, UserNotificati
 def notify_new_order(store: Store, order: Order) -> None:
     """Notify dashboard members with new_order pref enabled."""
     title = f"New order {order.number}"
+    title_key = "new_order"
+    title_params: dict[str, Any] = {"number": order.number}
     href = f"/dashboard/orders?id={order.id}"
     rows: list[Notification] = []
     for user, prefs in _dashboard_users_with_prefs(store):
@@ -187,6 +215,8 @@ def notify_new_order(store: Store, order: Order) -> None:
                 user=user,
                 kind=Notification.Kind.ORDER,
                 title=title[:255],
+                title_key=title_key,
+                title_params=title_params,
                 href=href[:255],
                 important=True,
             )
@@ -196,7 +226,10 @@ def notify_new_order(store: Store, order: Order) -> None:
 
 
 def notify_new_customer(store: Store, customer: StoreCustomer) -> None:
-    title = f"New customer {customer.display_name}"
+    display_name = customer.display_name
+    title = f"New customer {display_name}"
+    title_key = "new_customer"
+    title_params: dict[str, Any] = {"customer_name": display_name}
     href = f"/dashboard/customers?id={customer.id}"
     rows: list[Notification] = []
     for user, prefs in _dashboard_users_with_prefs(store):
@@ -208,6 +241,8 @@ def notify_new_customer(store: Store, customer: StoreCustomer) -> None:
                 user=user,
                 kind=Notification.Kind.CUSTOMER,
                 title=title[:255],
+                title_key=title_key,
+                title_params=title_params,
                 href=href[:255],
                 important=False,
             )

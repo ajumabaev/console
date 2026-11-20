@@ -8,6 +8,8 @@ export type BotBroadcastsCopy = {
   selectAll: string;
   selectRow: string;
   rowActions: string;
+  /** Mobile card header, e.g. "Рассылка №{id}". */
+  cardTitle: string;
   statusFilterAll: string;
   statuses: Record<BotBroadcastStatusKey, string>;
   empty: { title: string; description: string };
@@ -165,6 +167,7 @@ export const botBroadcastsCopy: Record<Locale, BotBroadcastsCopy> = {
     selectAll: "Select all broadcasts",
     selectRow: "Select broadcast",
     rowActions: "Actions",
+    cardTitle: "Broadcast №{id}",
     statusFilterAll: "All statuses",
     statuses: {
       draft: "Draft",
@@ -196,6 +199,7 @@ export const botBroadcastsCopy: Record<Locale, BotBroadcastsCopy> = {
     selectAll: "Выбрать все рассылки",
     selectRow: "Выбрать рассылку",
     rowActions: "Действия",
+    cardTitle: "Рассылка №{id}",
     statusFilterAll: "Все статусы",
     statuses: {
       draft: "Черновик",
@@ -227,6 +231,7 @@ export const botBroadcastsCopy: Record<Locale, BotBroadcastsCopy> = {
     selectAll: "Barcha tarqatmalarni tanlash",
     selectRow: "Tarqatmani tanlash",
     rowActions: "Amallar",
+    cardTitle: "Tarqatma №{id}",
     statusFilterAll: "Barcha statuslar",
     statuses: {
       draft: "Qoralama",

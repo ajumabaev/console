@@ -1,10 +1,20 @@
 "use client";
 
-import { Check, Clock3, Loader2, MoreHorizontal, Plus, Search, X } from "lucide-react";
+import { Check, Clock3, Loader2, MoreHorizontal, Plus, X } from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
+import {
+  DashboardToolbar,
+  DashboardToolbarSearch,
+} from "@/components/dashboard/dashboard-toolbar";
 import { FilterMenu } from "@/components/dashboard/filter-menu";
+import {
+  formatMobileCardTitle,
+  MobileTableCard,
+  MobileTableCardList,
+  MobileTableDetailRow,
+} from "@/components/dashboard/mobile-table-cards";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { Button } from "@/components/ui/button";
@@ -129,45 +139,43 @@ export function BotBroadcastsPanel({ locale }: BotBroadcastsPanelProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <label className="relative min-w-0 flex-1">
-          <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <input
-            type="search"
+      <DashboardToolbar
+        search={
+          <DashboardToolbarSearch
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={setQuery}
             placeholder={copy.searchPlaceholder}
-            className="h-10 w-full rounded-full bg-surface py-2 pl-10 pr-4 text-sm text-ink outline-none ring-0 placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/40"
           />
-        </label>
-        <div className="flex flex-wrap items-center gap-2">
+        }
+        filters={
           <FilterMenu
             label={
               status === "all"
                 ? copy.statusFilterAll
                 : `${filters.statusPrefix}${copy.statuses[status]}`
             }
+            sheetTitle={filters.sheetStatus}
             value={status}
             options={statusOptions}
             open={statusOpen}
             onOpenChange={setStatusOpen}
-            onChange={(value) => setStatus(value as "all" | BotBroadcastStatusKey)}
+            onChange={(value) =>
+              setStatus(value as "all" | BotBroadcastStatusKey)
+            }
           />
+        }
+        primaryAction={
           <Button
             type="button"
             variant="accent"
             disabled
-            className="h-10 rounded-full px-3.5 text-sm opacity-60"
+            className="h-10 shrink-0 rounded-full px-3.5 text-sm opacity-60"
           >
             <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
             {copy.add}
           </Button>
-        </div>
-      </div>
+        }
+      />
 
       {filtered.length === 0 ? (
         <TableEmptyState
@@ -178,82 +186,135 @@ export function BotBroadcastsPanel({ locale }: BotBroadcastsPanelProps) {
           }
         />
       ) : (
-        <section className="overflow-hidden rounded-2xl bg-surface">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs font-medium text-muted">
-                  <th className="h-14 w-12 px-4 align-middle">
-                    <div className="flex items-center">
-                      <Checkbox
-                        checked={allSelected}
-                        onChange={toggleAll}
-                        aria-label={copy.selectAll}
-                      />
-                    </div>
-                  </th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.title}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.audience}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.delivered}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.status}</th>
-                  <th className="h-14 pr-3 align-middle font-medium">{copy.columns.date}</th>
-                  <th className="h-14 w-12 pr-4 align-middle">
-                    <span className="sr-only">{copy.rowActions}</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {filtered.map((row) => {
-                  const Icon = StatusIcon[row.status];
-                  return (
-                    <tr key={row.id} className="align-middle">
-                      <td className="px-4 py-5 align-middle">
-                        <div className="flex items-center">
-                          <Checkbox
-                            checked={selected.has(row.id)}
-                            onChange={() => toggleRow(row.id)}
-                            aria-label={`${copy.selectRow} ${row.title}`}
-                          />
-                        </div>
-                      </td>
-                      <td className="py-5 pr-3 text-sm font-medium text-ink">{row.title}</td>
-                      <td className="py-5 pr-3 text-sm text-muted">{row.audience}</td>
-                      <td className="py-5 pr-3 text-sm tabular-nums text-ink">{row.delivered}</td>
-                      <td className="py-5 pr-3">
-                        <span
+        <>
+          <MobileTableCardList>
+            {filtered.map((row) => {
+              const Icon = StatusIcon[row.status];
+              return (
+                <MobileTableCard
+                  key={row.id}
+                  title={formatMobileCardTitle(copy.cardTitle, row.id)}
+                >
+                  <MobileTableDetailRow
+                    label={copy.columns.title}
+                    value={row.title}
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.audience}
+                    value={row.audience}
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.delivered}
+                    value={
+                      <span className="tabular-nums">{row.delivered}</span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.status}
+                    value={
+                      <span
+                        className={cn(
+                          "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                          statusTone[row.status],
+                        )}
+                      >
+                        <Icon
                           className={cn(
-                            "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                            statusTone[row.status],
+                            "h-3.5 w-3.5",
+                            row.status === "sending" && "storebox-spinner",
                           )}
-                        >
-                          <Icon
+                          strokeWidth={2.25}
+                          aria-hidden
+                        />
+                        {copy.statuses[row.status]}
+                      </span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={copy.columns.date}
+                    value={row.date}
+                  />
+                </MobileTableCard>
+              );
+            })}
+          </MobileTableCardList>
+          <section className="hidden overflow-hidden rounded-2xl bg-surface lg:block">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-border text-xs font-medium text-muted">
+                    <th className="h-14 w-12 px-4 align-middle">
+                      <div className="flex items-center">
+                        <Checkbox
+                          checked={allSelected}
+                          onChange={toggleAll}
+                          aria-label={copy.selectAll}
+                        />
+                      </div>
+                    </th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.title}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.audience}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.delivered}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.status}</th>
+                    <th className="h-14 pr-3 align-middle font-medium">{copy.columns.date}</th>
+                    <th className="h-14 w-12 pr-4 align-middle">
+                      <span className="sr-only">{copy.rowActions}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {filtered.map((row) => {
+                    const Icon = StatusIcon[row.status];
+                    return (
+                      <tr key={row.id} className="align-middle">
+                        <td className="px-4 py-5 align-middle">
+                          <div className="flex items-center">
+                            <Checkbox
+                              checked={selected.has(row.id)}
+                              onChange={() => toggleRow(row.id)}
+                              aria-label={`${copy.selectRow} ${row.title}`}
+                            />
+                          </div>
+                        </td>
+                        <td className="py-5 pr-3 text-sm font-medium text-ink">{row.title}</td>
+                        <td className="py-5 pr-3 text-sm text-muted">{row.audience}</td>
+                        <td className="py-5 pr-3 text-sm tabular-nums text-ink">{row.delivered}</td>
+                        <td className="py-5 pr-3">
+                          <span
                             className={cn(
-                              "h-3.5 w-3.5",
-                              row.status === "sending" && "storebox-spinner",
+                              "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                              statusTone[row.status],
                             )}
-                            strokeWidth={2.25}
-                            aria-hidden
-                          />
-                          {copy.statuses[row.status]}
-                        </span>
-                      </td>
-                      <td className="py-5 pr-3 text-sm text-muted">{row.date}</td>
-                      <td className="py-5 pr-4">
-                        <button
-                          type="button"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
-                          aria-label={copy.rowActions}
-                        >
-                          <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                          >
+                            <Icon
+                              className={cn(
+                                "h-3.5 w-3.5",
+                                row.status === "sending" && "storebox-spinner",
+                              )}
+                              strokeWidth={2.25}
+                              aria-hidden
+                            />
+                            {copy.statuses[row.status]}
+                          </span>
+                        </td>
+                        <td className="py-5 pr-3 text-sm text-muted">{row.date}</td>
+                        <td className="py-5 pr-4">
+                          <button
+                            type="button"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
+                            aria-label={copy.rowActions}
+                          >
+                            <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </>
       )}
     </div>
   );

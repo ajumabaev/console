@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 
+import { useStoreQueriesEnabled } from "@/lib/dashboard-gate";
 import {
   fetchQueryCache,
   isQueryCacheFresh,
@@ -18,12 +19,15 @@ import {
 type UseCachedQueryOptions = {
   staleMs?: number;
   enabled?: boolean;
+  /** Skip plan/market gate (shell/me/notifications that must run while gated). */
+  bypassStoreGate?: boolean;
 };
 
 /**
  * Cache-backed query. Initial state is always empty on SSR + first client
  * paint (avoids hydration mismatch with sessionStorage). Cache is adopted in
  * useLayoutEffect before paint — soft-nav stays instant, reload skips skeleton.
+ * Store APIs stay idle while plan/market gates block (unless bypassStoreGate).
  */
 export function useCachedQuery<T>(
   key: string | null,
@@ -31,7 +35,10 @@ export function useCachedQuery<T>(
   options: UseCachedQueryOptions = {},
 ) {
   const staleMs = options.staleMs ?? 45_000;
-  const enabled = options.enabled ?? true;
+  const storeQueriesEnabled = useStoreQueriesEnabled();
+  const enabled =
+    (options.enabled ?? true) &&
+    (options.bypassStoreGate ? true : storeQueriesEnabled);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   const dataRef = useRef<T | undefined>(undefined);
@@ -59,7 +66,7 @@ export function useCachedQuery<T>(
         setData(next);
       } catch (err) {
         setError(err);
-        throw err;
+        /* Keep rejection local — callers use `error` state / QueryError. */
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -69,21 +76,32 @@ export function useCachedQuery<T>(
   );
 
   // Adopt session/memory cache before paint (SSR HTML still matched empty state).
+  // On key change without a hit, keep previous data and mark refreshing — avoids
+  // empty-state / skeleton flashes (analytics product table tabs, etc.).
   useLayoutEffect(() => {
     if (!key || !enabled) {
       setLoading(false);
+      setRefreshing(false);
       return;
     }
     const hit = peekQueryCache<T>(key);
     if (hit !== undefined) {
       setData(hit);
       setLoading(false);
+      if (!isQueryCacheFresh(key, staleMs)) setRefreshing(true);
+      return;
     }
-  }, [enabled, key]);
+    if (dataRef.current === undefined) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
+  }, [enabled, key, staleMs]);
 
   useEffect(() => {
     if (!key || !enabled) {
       setLoading(false);
+      setRefreshing(false);
       return;
     }
 
@@ -91,7 +109,10 @@ export function useCachedQuery<T>(
     if (hit !== undefined) {
       setData(hit);
       setLoading(false);
-      if (isQueryCacheFresh(key, staleMs)) return;
+      if (isQueryCacheFresh(key, staleMs)) {
+        setRefreshing(false);
+        return;
+      }
       void reload({ silent: true }).catch(() => {
         /* surfaced via error state */
       });

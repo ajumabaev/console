@@ -1,5 +1,4 @@
 import { apiFetch } from "@/market/lib/api";
-import type { MediaPayload } from "@/market/lib/catalog";
 import type { DisplayOption } from "@/market/lib/product";
 
 export type OrderStatus =
@@ -10,7 +9,12 @@ export type OrderStatus =
   | "completed"
   | "cancelled"
   | "expired"
-  | "failed";
+  | "failed"
+  /** StoreBox pipeline statuses from market order API. */
+  | "new"
+  | "confirmed"
+  | "assembling"
+  | "delivering";
 
 export type OrderAddress = {
   full_name?: string;
@@ -49,24 +53,30 @@ export type OrderPickup = {
 };
 
 export type OrderLine = {
+  product_id?: number | null;
   sku: string;
   name: string;
   quantity: number;
   unit_price?: string;
   line_total: string;
+  tone?: string | null;
   snapshot: {
     product_slug?: string;
+    sku?: string;
+    category_name?: string;
     options?: Record<string, string | boolean | number>;
     options_display?: DisplayOption[];
     size?: string;
     color?: string;
-    cover?: MediaPayload;
+    /** Cover media snapshot; `{ url, alt? }` or null when absent. */
+    cover?: { url: string; alt?: string } | null;
   } | null;
 };
 
 export type Order = {
-  id: string;
-  number: number;
+  id: number;
+  /** StoreBox order number, e.g. SB-12. */
+  number: string;
   status: OrderStatus;
   currency: string;
   subtotal?: string;
@@ -120,6 +130,10 @@ const STATUS_KEY: Record<OrderStatus, string> = {
   cancelled: "orderStatusCancelled",
   expired: "orderStatusExpired",
   failed: "orderStatusFailed",
+  new: "orderStatusPaid",
+  confirmed: "orderStatusPaid",
+  assembling: "orderStatusFulfilling",
+  delivering: "orderStatusShipped",
 };
 
 export function orderStatusKey(status: string): string {
@@ -258,6 +272,6 @@ export async function fetchOrders(opts: {
   return apiFetch(`/orders?${params.toString()}`);
 }
 
-export async function fetchOrder(id: string): Promise<Order> {
-  return apiFetch<Order>(`/orders/${encodeURIComponent(id)}`);
+export async function fetchOrder(id: string | number): Promise<Order> {
+  return apiFetch<Order>(`/orders/${encodeURIComponent(String(id))}`);
 }

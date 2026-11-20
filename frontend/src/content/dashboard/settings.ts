@@ -8,6 +8,7 @@ export type SettingsPageCopy = {
   tabs: Record<SettingsTabKey, string>;
   save: string;
   saved: string;
+  saveFailed: string;
   account: {
     profileTitle: string;
     storeTitle: string;
@@ -62,6 +63,8 @@ export type SettingsPageCopy = {
     invoices: string;
     viewAllInvoices: string;
     currencySuffix: string;
+    /** Mobile card header, e.g. "Счёт №{id}". */
+    cardTitle: string;
     emptyInvoices: {
       title: string;
       description: string;
@@ -78,10 +81,9 @@ export type SettingsPageCopy = {
     typeSubscription: string;
     latestBadge: string;
     rowActions: string;
-    summary: {
-      invoices: string;
-      paid: string;
-    };
+    downloadInvoice: string;
+    showing: string;
+    showingTotal: string;
   };
 };
 
@@ -94,6 +96,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
     },
     save: "Save changes",
     saved: "Settings saved",
+    saveFailed: "Something went wrong",
     account: {
       profileTitle: "Profile",
       storeTitle: "Store information",
@@ -176,6 +179,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       invoices: "Recent invoices",
       viewAllInvoices: "All invoices",
       currencySuffix: " UZS",
+      cardTitle: "Invoice №{id}",
       emptyInvoices: {
         title: "No invoices yet",
         description: "Invoices will appear here after paid or issued subscriptions.",
@@ -195,10 +199,9 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       typeSubscription: "Subscription",
       latestBadge: "Latest",
       rowActions: "Invoice actions",
-      summary: {
-        invoices: "invoices",
-        paid: "paid",
-      },
+      downloadInvoice: "Download",
+      showing: "Showing {from}–{to} of {total}",
+      showingTotal: "Showing {total}",
     },
   },
   ru: {
@@ -209,6 +212,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
     },
     save: "Сохранить",
     saved: "Настройки сохранены",
+    saveFailed: "Что-то пошло не так",
     account: {
       profileTitle: "Профиль",
       storeTitle: "Информация о магазине",
@@ -291,6 +295,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       invoices: "Последние счета",
       viewAllInvoices: "Все счета",
       currencySuffix: " сум",
+      cardTitle: "Счёт №{id}",
       emptyInvoices: {
         title: "Счетов пока нет",
         description: "Счета появятся здесь после оплаты или выставления подписки.",
@@ -310,10 +315,9 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       typeSubscription: "Подписка",
       latestBadge: "Последний",
       rowActions: "Действия со счётом",
-      summary: {
-        invoices: "счета",
-        paid: "оплачено",
-      },
+      downloadInvoice: "Скачать",
+      showing: "Показано {from}–{to} из {total}",
+      showingTotal: "Показано {total}",
     },
   },
   uz: {
@@ -324,6 +328,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
     },
     save: "Saqlash",
     saved: "Sozlamalar saqlandi",
+    saveFailed: "Nimadir noto‘g‘ri ketdi",
     account: {
       profileTitle: "Profil",
       storeTitle: "Do‘kon ma’lumoti",
@@ -406,6 +411,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       invoices: "So‘nggi hisoblar",
       viewAllInvoices: "Barcha hisoblar",
       currencySuffix: " so‘m",
+      cardTitle: "Hisob №{id}",
       emptyInvoices: {
         title: "Hali hisoblar yo‘q",
         description: "Obuna to‘langandan yoki hisob chiqarilgandan keyin bu yerda ko‘rinadi.",
@@ -425,10 +431,9 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       typeSubscription: "Obuna",
       latestBadge: "Eng so‘nggi",
       rowActions: "Hisob amallari",
-      summary: {
-        invoices: "hisob",
-        paid: "to‘langan",
-      },
+      downloadInvoice: "Yuklab olish",
+      showing: "{total} dan {from}–{to} ko‘rsatilmoqda",
+      showingTotal: "Ko‘rsatilmoqda: {total}",
     },
   },
 };

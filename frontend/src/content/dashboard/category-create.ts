@@ -18,6 +18,7 @@ export type CategoryCreateCopy = {
     showInCatalog: string;
   };
   actions: {
+    cancel: string;
     saveDraft: string;
     create: string;
   };
@@ -51,6 +52,7 @@ export const categoryCreateCopy: Record<Locale, CategoryCreateCopy> = {
       showInCatalog: "Show in catalog",
     },
     actions: {
+      cancel: "Cancel",
       saveDraft: "Save as draft",
       create: "Create",
     },
@@ -82,6 +84,7 @@ export const categoryCreateCopy: Record<Locale, CategoryCreateCopy> = {
       showInCatalog: "Показывать в каталоге",
     },
     actions: {
+      cancel: "Отмена",
       saveDraft: "Сохранить в черновик",
       create: "Создать",
     },
@@ -113,6 +116,7 @@ export const categoryCreateCopy: Record<Locale, CategoryCreateCopy> = {
       showInCatalog: "Katalogda ko‘rsatish",
     },
     actions: {
+      cancel: "Bekor qilish",
       saveDraft: "Qoralamaga saqlash",
       create: "Yaratish",
     },

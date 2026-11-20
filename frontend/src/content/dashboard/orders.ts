@@ -9,6 +9,8 @@ export type OrdersPageCopy = {
   period: string;
   statusFilter: string;
   statusAll: string;
+  /** Mobile card header, e.g. "Заказ №{id}". */
+  cardTitle: string;
   columns: {
     id: string;
     customer: string;
@@ -32,9 +34,46 @@ export type OrdersPageCopy = {
     amount: string;
     status: OrderStatusKey;
     date: string;
-    products: Array<{ name: string; qty: number; tone: string }>;
+    products: Array<{
+      name: string;
+      qty: number;
+      tone: string;
+      image_url?: string | null;
+    }>;
   }>;
 };
+
+function pluralRu(n: number, one: string, few: string, many: string): string {
+  const abs = Math.abs(n) % 100;
+  const last = abs % 10;
+  if (abs > 10 && abs < 20) return many;
+  if (last === 1) return one;
+  if (last >= 2 && last <= 4) return few;
+  return many;
+}
+
+/** Order products column summary: "{lines} · {units}". */
+export function formatOrderProductsSummary(
+  lines: number,
+  units: number,
+  locale: Locale,
+): string {
+  let linesLabel: string;
+  let unitsLabel: string;
+
+  if (locale === "ru") {
+    linesLabel = `${lines} ${pluralRu(lines, "товар", "товара", "товаров")}`;
+    unitsLabel = `${units} шт.`;
+  } else if (locale === "uz") {
+    linesLabel = `${lines} ta mahsulot`;
+    unitsLabel = `${units} dona`;
+  } else {
+    linesLabel = lines === 1 ? "1 product" : `${lines} products`;
+    unitsLabel = units === 1 ? "1 pc" : `${units} pcs`;
+  }
+
+  return `${linesLabel} · ${unitsLabel}`;
+}
 
 export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
   en: {
@@ -43,6 +82,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     period: "Last 7 days",
     statusFilter: "Status: All",
     statusAll: "All",
+    cardTitle: "Order №{id}",
     columns: {
       id: "Order",
       customer: "Customer",
@@ -52,13 +92,16 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
       date: "Date",
     },
     statuses: {
-      processing: "Processing",
+      new: "New",
+      confirmed: "Confirmed",
+      assembling: "Assembling",
+      delivering: "Delivering",
       completed: "Completed",
       cancelled: "Cancelled",
     },
     currencySuffix: " UZS",
-    showing: "Showing {from}–{to} of {total} orders",
-    showingTotal: "Showing {total} orders",
+    showing: "Showing {from}–{to} of {total}",
+    showingTotal: "Showing {total}",
     empty: {
       title: "No orders yet",
       description: "Orders from your bot will appear here.",
@@ -68,11 +111,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     rowActions: "Actions",
     rows: [
       {
-        id: "#SB-1048",
+        id: "SB-1048",
         customer: "Bekzod U.",
         handle: "@bekzod_uz",
         amount: "1250000",
-        status: "processing",
+        status: "assembling",
         date: "17 Nov, 14:22",
         products: [
           { name: "Hoodie", qty: 1, tone: "#3b82f6" },
@@ -80,7 +123,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1047",
+        id: "SB-1047",
         customer: "Madina K.",
         handle: "@madina_k",
         amount: "890000",
@@ -89,7 +132,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Sneakers", qty: 1, tone: "#0ea5e9" }],
       },
       {
-        id: "#SB-1046",
+        id: "SB-1046",
         customer: "Jasur T.",
         handle: "@jasur_t",
         amount: "450000",
@@ -101,7 +144,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1045",
+        id: "SB-1045",
         customer: "Aziza M.",
         handle: "@aziza_m",
         amount: "320000",
@@ -110,11 +153,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Bag", qty: 1, tone: "#ef4444" }],
       },
       {
-        id: "#SB-1044",
+        id: "SB-1044",
         customer: "Dilshod R.",
         handle: "@dilshod_r",
         amount: "2100000",
-        status: "processing",
+        status: "assembling",
         date: "15 Nov, 21:03",
         products: [
           { name: "Jacket", qty: 1, tone: "#06b6d4" },
@@ -122,7 +165,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1043",
+        id: "SB-1043",
         customer: "Nilufar S.",
         handle: "@nilufar_s",
         amount: "670000",
@@ -131,11 +174,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Dress", qty: 1, tone: "#f97316" }],
       },
       {
-        id: "#SB-1042",
+        id: "SB-1042",
         customer: "Oybek N.",
         handle: "@oybek_n",
         amount: "540000",
-        status: "processing",
+        status: "assembling",
         date: "14 Nov, 09:12",
         products: [
           { name: "Watch", qty: 1, tone: "#eab308" },
@@ -143,7 +186,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1041",
+        id: "SB-1041",
         customer: "Sevara A.",
         handle: "@sevara_a",
         amount: "980000",
@@ -159,6 +202,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     period: "Последние 7 дней",
     statusFilter: "Статус: Все",
     statusAll: "Все",
+    cardTitle: "Заказ №{id}",
     columns: {
       id: "Заказ",
       customer: "Клиент",
@@ -168,13 +212,16 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
       date: "Дата",
     },
     statuses: {
-      processing: "В обработке",
-      completed: "Выполнен",
+      new: "Новый",
+      confirmed: "Подтверждён",
+      assembling: "В сборке",
+      delivering: "Доставляется",
+      completed: "Завершён",
       cancelled: "Отменён",
     },
     currencySuffix: " сум",
-    showing: "Показано {from}–{to} из {total} заказов",
-    showingTotal: "Показано {total} заказов",
+    showing: "Показано {from}–{to} из {total}",
+    showingTotal: "Показано {total}",
     empty: {
       title: "Заказов пока нет",
       description: "Заказы из вашего бота появятся здесь.",
@@ -184,11 +231,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     rowActions: "Действия",
     rows: [
       {
-        id: "#SB-1048",
+        id: "SB-1048",
         customer: "Бекзод У.",
         handle: "@bekzod_uz",
         amount: "1250000",
-        status: "processing",
+        status: "assembling",
         date: "17 ноя, 14:22",
         products: [
           { name: "Худи", qty: 1, tone: "#3b82f6" },
@@ -196,7 +243,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1047",
+        id: "SB-1047",
         customer: "Мадина К.",
         handle: "@madina_k",
         amount: "890000",
@@ -205,7 +252,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Кроссовки", qty: 1, tone: "#0ea5e9" }],
       },
       {
-        id: "#SB-1046",
+        id: "SB-1046",
         customer: "Жасур Т.",
         handle: "@jasur_t",
         amount: "450000",
@@ -217,7 +264,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1045",
+        id: "SB-1045",
         customer: "Азиза М.",
         handle: "@aziza_m",
         amount: "320000",
@@ -226,11 +273,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Сумка", qty: 1, tone: "#ef4444" }],
       },
       {
-        id: "#SB-1044",
+        id: "SB-1044",
         customer: "Дилшод Р.",
         handle: "@dilshod_r",
         amount: "2100000",
-        status: "processing",
+        status: "assembling",
         date: "15 ноя, 21:03",
         products: [
           { name: "Куртка", qty: 1, tone: "#06b6d4" },
@@ -238,7 +285,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1043",
+        id: "SB-1043",
         customer: "Нилуфар С.",
         handle: "@nilufar_s",
         amount: "670000",
@@ -247,11 +294,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Платье", qty: 1, tone: "#f97316" }],
       },
       {
-        id: "#SB-1042",
+        id: "SB-1042",
         customer: "Ойбек Н.",
         handle: "@oybek_n",
         amount: "540000",
-        status: "processing",
+        status: "assembling",
         date: "14 ноя, 09:12",
         products: [
           { name: "Часы", qty: 1, tone: "#eab308" },
@@ -259,7 +306,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1041",
+        id: "SB-1041",
         customer: "Севара А.",
         handle: "@sevara_a",
         amount: "980000",
@@ -275,6 +322,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     period: "So‘nggi 7 kun",
     statusFilter: "Holat: Barchasi",
     statusAll: "Barchasi",
+    cardTitle: "Buyurtma №{id}",
     columns: {
       id: "Buyurtma",
       customer: "Mijoz",
@@ -284,13 +332,16 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
       date: "Sana",
     },
     statuses: {
-      processing: "Jarayonda",
-      completed: "Bajarildi",
+      new: "Yangi",
+      confirmed: "Tasdiqlangan",
+      assembling: "Yig‘ilmoqda",
+      delivering: "Yetkazilmoqda",
+      completed: "Yakunlangan",
       cancelled: "Bekor qilindi",
     },
     currencySuffix: " so‘m",
-    showing: "{from}–{to} / {total} buyurtma ko‘rsatilmoqda",
-    showingTotal: "{total} ta buyurtma ko‘rsatilmoqda",
+    showing: "{total} dan {from}–{to} ko‘rsatilmoqda",
+    showingTotal: "Ko‘rsatilmoqda: {total}",
     empty: {
       title: "Hali buyurtmalar yo‘q",
       description: "Botdagi buyurtmalar shu yerda ko‘rinadi.",
@@ -300,11 +351,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     rowActions: "Amallar",
     rows: [
       {
-        id: "#SB-1048",
+        id: "SB-1048",
         customer: "Bekzod U.",
         handle: "@bekzod_uz",
         amount: "1250000",
-        status: "processing",
+        status: "assembling",
         date: "17-noy, 14:22",
         products: [
           { name: "Hoodie", qty: 1, tone: "#3b82f6" },
@@ -312,7 +363,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1047",
+        id: "SB-1047",
         customer: "Madina K.",
         handle: "@madina_k",
         amount: "890000",
@@ -321,7 +372,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Krossovka", qty: 1, tone: "#0ea5e9" }],
       },
       {
-        id: "#SB-1046",
+        id: "SB-1046",
         customer: "Jasur T.",
         handle: "@jasur_t",
         amount: "450000",
@@ -333,7 +384,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1045",
+        id: "SB-1045",
         customer: "Aziza M.",
         handle: "@aziza_m",
         amount: "320000",
@@ -342,11 +393,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Sumka", qty: 1, tone: "#ef4444" }],
       },
       {
-        id: "#SB-1044",
+        id: "SB-1044",
         customer: "Dilshod R.",
         handle: "@dilshod_r",
         amount: "2100000",
-        status: "processing",
+        status: "assembling",
         date: "15-noy, 21:03",
         products: [
           { name: "Kurtka", qty: 1, tone: "#06b6d4" },
@@ -354,7 +405,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1043",
+        id: "SB-1043",
         customer: "Nilufar S.",
         handle: "@nilufar_s",
         amount: "670000",
@@ -363,11 +414,11 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Ko‘ylak", qty: 1, tone: "#f97316" }],
       },
       {
-        id: "#SB-1042",
+        id: "SB-1042",
         customer: "Oybek N.",
         handle: "@oybek_n",
         amount: "540000",
-        status: "processing",
+        status: "assembling",
         date: "14-noy, 09:12",
         products: [
           { name: "Soat", qty: 1, tone: "#eab308" },
@@ -375,7 +426,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "#SB-1041",
+        id: "SB-1041",
         customer: "Sevara A.",
         handle: "@sevara_a",
         amount: "980000",

@@ -1,23 +1,35 @@
 "use client";
 
-import { Camera, Check, MoreHorizontal, Receipt, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera, Check, Download, Receipt, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { ChangePasswordModal } from "@/components/dashboard/change-password-modal";
+import {
+  formatMobileCardTitle,
+  MobileTableCard,
+  MobileTableCardList,
+  MobileTableDetailRow,
+} from "@/components/dashboard/mobile-table-cards";
 import { PlanGateModal } from "@/components/dashboard/plan-gate-modal";
 import { ProfileAvatar } from "@/components/dashboard/profile-avatar";
 import { QueryError } from "@/components/dashboard/query-error";
+import {
+  RowActionsItem,
+  RowActionsMenu,
+} from "@/components/dashboard/row-actions-menu";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
+import { TablePagination } from "@/components/dashboard/table-pagination";
 import { Button } from "@/components/ui/button";
 import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import { showToast } from "@/components/toast/toast-provider";
+import { getFilterCopy } from "@/content/dashboard/filters";
 import { getDashboardCopy } from "@/content/dashboard/messages";
 import type {
   InvoiceStatusKey,
   SettingsPageCopy,
   SettingsTabKey,
 } from "@/content/dashboard/settings";
-import { ApiError } from "@/lib/api-client";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import {
   fetchBillingSummary,
   fetchMeSettings,
@@ -25,6 +37,7 @@ import {
   patchMe,
   patchNotificationPrefs,
   selectBillingPlan,
+  uploadMedia,
 } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import {
@@ -33,14 +46,12 @@ import {
   formatUzs,
 } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import { formatShowingLabel, paginateItems } from "@/lib/pagination";
 import {
   UZ_PHONE_PREFIX,
   formatUzLocalPhone,
 } from "@/lib/phone";
-import {
-  readFileAsDataUrl,
-  setProfileAvatarUrl,
-} from "@/lib/profile-avatar-store";
+import { setProfileAvatarUrl } from "@/lib/profile-avatar-store";
 import {
   QUERY_KEYS,
   markQueryCacheStale,
@@ -49,11 +60,14 @@ import {
 import { useDashboardTab } from "@/lib/use-dashboard-tab";
 import { useProfileAvatar } from "@/lib/use-profile-avatar";
 import type {
+  BillingInvoice,
   MePlan,
   NotificationPrefs,
   PlanCode,
 } from "@/types/api";
 import type { Locale } from "@/types/landing";
+
+const INVOICE_PAGE_SIZE = 5;
 
 const invoiceStatusTone: Record<InvoiceStatusKey, string> = {
   paid: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
@@ -128,7 +142,7 @@ function Field({
 }
 
 function apiErrorDetail(error: unknown, fallback: string): string {
-  return error instanceof ApiError ? error.detail : fallback;
+  return apiErrorMessage(error, fallback);
 }
 
 function planName(
@@ -152,6 +166,7 @@ function planUntilLine(
 }
 
 export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
+  const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const {
     data: me,
     loading: meLoading,
@@ -196,13 +211,30 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
   const [passwordOpen, setPasswordOpen] = useState(false);
   const [planModalOpen, setPlanModalOpen] = useState(false);
   const [selectingPlan, setSelectingPlan] = useState(false);
+  const [invoiceMenuId, setInvoiceMenuId] = useState<number | null>(null);
+  const [invoicePage, setInvoicePage] = useState(1);
+  const invoices = billing?.invoices ?? [];
+  const pagedInvoices = useMemo(
+    () => paginateItems(invoices, invoicePage, INVOICE_PAGE_SIZE),
+    [invoices, invoicePage],
+  );
+
+  useEffect(() => {
+    if (invoicePage !== pagedInvoices.page) {
+      setInvoicePage(pagedInvoices.page);
+    }
+  }, [invoicePage, pagedInvoices.page]);
   const storedAvatar = useProfileAvatar();
-  const [photoDraft, setPhotoDraft] = useState<string | null | undefined>(undefined);
+  const [photoDraftPreview, setPhotoDraftPreview] = useState<
+    string | null | undefined
+  >(undefined);
+  const [photoDraftFile, setPhotoDraftFile] = useState<File | null>(null);
   const [accountSaving, setAccountSaving] = useState(false);
   const [notificationsSaving, setNotificationsSaving] = useState(false);
   const [hydratedFromMe, setHydratedFromMe] = useState(false);
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const photoUrl = photoDraft !== undefined ? photoDraft : storedAvatar;
+  const photoUrl =
+    photoDraftPreview !== undefined ? photoDraftPreview : storedAvatar;
 
   useEffect(() => {
     if (!me || hydratedFromMe) return;
@@ -243,7 +275,8 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
   const profileDirty =
     firstName !== profileBaseline.firstName ||
     lastName !== profileBaseline.lastName ||
-    (photoDraft !== undefined && photoDraft !== storedAvatar);
+    photoDraftFile != null ||
+    (photoDraftPreview !== undefined && photoDraftPreview !== storedAvatar);
 
   const storeDirty =
     storeName !== storeBaseline.name ||
@@ -265,13 +298,11 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
       showToast(copy.account.photoTooLarge, "error");
       return;
     }
-    void readFileAsDataUrl(file)
-      .then((dataUrl) => {
-        setPhotoDraft(dataUrl);
-      })
-      .catch(() => {
-        showToast(copy.account.photoInvalid, "error");
-      });
+    setPhotoDraftFile(file);
+    setPhotoDraftPreview((prev) => {
+      if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+      return URL.createObjectURL(file);
+    });
     if (photoInputRef.current) photoInputRef.current.value = "";
   };
 
@@ -283,11 +314,21 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
         const nameDirty =
           firstName !== profileBaseline.firstName ||
           lastName !== profileBaseline.lastName;
+        const patch: {
+          first_name?: string;
+          last_name?: string;
+          photo_media_id?: string;
+        } = {};
         if (nameDirty) {
-          const nextMe = await patchMe({
-            first_name: firstName,
-            last_name: lastName,
-          });
+          patch.first_name = firstName;
+          patch.last_name = lastName;
+        }
+        if (photoDraftFile) {
+          const media = await uploadMedia(photoDraftFile);
+          patch.photo_media_id = media.id;
+        }
+        if (Object.keys(patch).length > 0) {
+          const nextMe = await patchMe(patch);
           writeQueryCache(QUERY_KEYS.meSettings, nextMe);
           mutateMe(nextMe);
           setProfileBaseline({
@@ -296,12 +337,15 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
           });
           setFirstName(nextMe.first_name);
           setLastName(nextMe.last_name);
+          if (nextMe.photo_url) {
+            setProfileAvatarUrl(nextMe.photo_url);
+          }
+          setPhotoDraftPreview((prev) => {
+            if (prev && prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+            return undefined;
+          });
+          setPhotoDraftFile(null);
           markQueryCacheStale(QUERY_KEYS.meShell);
-        }
-        /* Photo stays local for now (data URL); apply to store only on Save. */
-        if (photoDraft !== undefined) {
-          setProfileAvatarUrl(photoDraft);
-          setPhotoDraft(undefined);
         }
       }
       if (storeDirty) {
@@ -331,7 +375,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
       }
       showToast(copy.saved, "success");
     } catch (error: unknown) {
-      showToast(apiErrorDetail(error, "Failed to save"), "error");
+      showToast(apiErrorDetail(error, copy.saveFailed), "error");
     } finally {
       setAccountSaving(false);
     }
@@ -361,7 +405,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
       }
       showToast(copy.saved, "success");
     } catch (error: unknown) {
-      showToast(apiErrorDetail(error, "Failed to save"), "error");
+      showToast(apiErrorDetail(error, copy.saveFailed), "error");
     } finally {
       setNotificationsSaving(false);
     }
@@ -382,7 +426,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
       await reloadBilling();
       await reloadMe();
     } catch (error: unknown) {
-      const detail = apiErrorDetail(error, "Failed to select plan");
+      const detail = apiErrorDetail(error, copy.saveFailed);
       showToast(detail, "error");
       throw error instanceof Error ? error : new Error(detail);
     } finally {
@@ -398,8 +442,6 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
   if (meError && !me) {
     return <QueryError error={meError} onRetry={() => void reloadMe()} />;
   }
-
-  const invoices = billing?.invoices ?? [];
 
   return (
     <div className="flex flex-col gap-4">
@@ -432,13 +474,13 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
             void saveAccount();
           }}
         >
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
-            <section className="rounded-2xl bg-surface p-4 sm:p-5">
+          <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-stretch">
+            <section className="flex min-w-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
               <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
                 {copy.account.profileTitle}
               </h2>
-              <div className="flex flex-col gap-8 sm:flex-row sm:items-center sm:gap-12">
-                <div className="mx-auto shrink-0 px-6 sm:mx-0 sm:px-8">
+              <div className="flex flex-1 flex-col gap-6 lg:flex-row lg:items-center lg:gap-4">
+                <div className="mx-auto shrink-0 px-2 lg:mx-0 lg:px-0">
                   <div className="relative">
                     <ProfileAvatar
                       src={photoUrl}
@@ -496,7 +538,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
               </div>
             </section>
 
-            <section className="rounded-2xl bg-surface p-4 sm:p-5">
+            <section className="min-w-0 rounded-2xl bg-surface p-4 sm:p-5">
               <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
                 {copy.account.storeTitle}
               </h2>
@@ -591,11 +633,11 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
               );
             })}
           </div>
-          <div className="flex justify-end">
+          <div className="flex justify-end max-sm:block">
             <Button
               type="submit"
               variant="accent"
-              className="h-10 rounded-full px-4 text-sm"
+              className="h-10 w-full rounded-full px-4 text-sm sm:w-fit"
               disabled={!notificationsDirty}
               loading={notificationsSaving}
             >
@@ -612,9 +654,219 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
           ) : billingError && !billing ? (
             <QueryError error={billingError} onRetry={() => void reloadBilling()} />
           ) : (
-            <>
-              <section className="rounded-2xl bg-surface p-4 sm:max-w-sm sm:p-5">
-                <p className="text-xs font-medium text-muted">{copy.billing.plan}</p>
+            <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1fr)_17.5rem]">
+              {invoices.length === 0 ? (
+                <div className="min-w-0 sm:order-1">
+                  <TableEmptyState
+                    icon={Receipt}
+                    title={copy.billing.emptyInvoices.title}
+                    description={copy.billing.emptyInvoices.description}
+                  />
+                </div>
+              ) : (
+                <section className="min-w-0 space-y-4 rounded-2xl bg-surface p-4 sm:order-1 sm:p-5">
+                  <h2 className="text-sm font-semibold text-ink sm:text-base">
+                    {copy.billing.invoices}
+                  </h2>
+                  <MobileTableCardList tone="inset" beside>
+                    {pagedInvoices.items.map((row) => {
+                      const status = row.status as InvoiceStatusKey;
+                      const Icon =
+                        InvoiceStatusIcon[status] ?? InvoiceStatusIcon.unpaid;
+                      return (
+                        <MobileTableCard
+                          key={row.id}
+                          title={formatMobileCardTitle(
+                            copy.billing.cardTitle,
+                            row.id,
+                          )}
+                        >
+                          <MobileTableDetailRow
+                            label={copy.billing.columns.date}
+                            value={
+                              formatLocaleDate(row.date, locale) || row.date
+                            }
+                          />
+                          <MobileTableDetailRow
+                            label={copy.billing.columns.type}
+                            value={
+                              <span className="inline-flex flex-wrap items-center justify-end gap-2">
+                                <span className="font-medium">
+                                  {copy.billing.typeSubscription}
+                                </span>
+                                {row.is_latest ? (
+                                  <span className="inline-flex min-h-6 items-center rounded-full bg-surface px-2 text-[11px] font-semibold text-muted">
+                                    {copy.billing.latestBadge}
+                                  </span>
+                                ) : null}
+                              </span>
+                            }
+                          />
+                          <MobileTableDetailRow
+                            label={copy.billing.columns.reference}
+                            value={
+                              <span className="font-semibold tabular-nums">
+                                {row.reference}
+                              </span>
+                            }
+                          />
+                          <MobileTableDetailRow
+                            label={copy.billing.columns.status}
+                            value={
+                              <span
+                                className={cn(
+                                  "inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold",
+                                  invoiceStatusTone[status] ??
+                                    invoiceStatusTone.unpaid,
+                                )}
+                              >
+                                <Icon
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={2.25}
+                                  aria-hidden
+                                />
+                                {copy.billing.statuses[status] ?? status}
+                              </span>
+                            }
+                          />
+                          <MobileTableDetailRow
+                            label={copy.billing.columns.amount}
+                            value={
+                              <span className="font-semibold tabular-nums">
+                                {formatUzs(row.amount)}
+                                {copy.billing.currencySuffix}
+                              </span>
+                            }
+                          />
+                        </MobileTableCard>
+                      );
+                    })}
+                  </MobileTableCardList>
+                  <div className="hidden overflow-x-auto lg:block">
+                    <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-border text-xs font-medium text-muted">
+                          <th className="pb-3 pr-3 font-medium">
+                            {copy.billing.columns.date}
+                          </th>
+                          <th className="pb-3 pr-3 font-medium">
+                            {copy.billing.columns.type}
+                          </th>
+                          <th className="pb-3 pr-3 font-medium">
+                            {copy.billing.columns.reference}
+                          </th>
+                          <th className="pb-3 pr-3 font-medium">
+                            {copy.billing.columns.status}
+                          </th>
+                          <th className="pb-3 pr-3 font-medium">
+                            {copy.billing.columns.amount}
+                          </th>
+                          <th className="w-10 pb-3 font-medium">
+                            <span className="sr-only">
+                              {copy.billing.columns.actions}
+                            </span>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border">
+                        {pagedInvoices.items.map((row) => {
+                          const status = row.status as InvoiceStatusKey;
+                          const Icon =
+                            InvoiceStatusIcon[status] ??
+                            InvoiceStatusIcon.unpaid;
+                          return (
+                            <tr key={row.id} className="align-middle">
+                              <td className="py-3.5 pr-3 text-sm text-muted">
+                                {formatLocaleDate(row.date, locale) ||
+                                  row.date}
+                              </td>
+                              <td className="py-3.5 pr-3">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-medium text-ink">
+                                    {copy.billing.typeSubscription}
+                                  </span>
+                                  {row.is_latest ? (
+                                    <span className="inline-flex min-h-6 items-center rounded-full bg-inset px-2 text-[11px] font-semibold text-muted">
+                                      {copy.billing.latestBadge}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </td>
+                              <td className="py-3.5 pr-3 text-sm font-semibold tabular-nums text-ink">
+                                {row.reference}
+                              </td>
+                              <td className="py-3.5 pr-3">
+                                <span
+                                  className={cn(
+                                    "inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-[11px] font-semibold",
+                                    invoiceStatusTone[status] ??
+                                      invoiceStatusTone.unpaid,
+                                  )}
+                                >
+                                  <Icon
+                                    className="h-3.5 w-3.5"
+                                    strokeWidth={2.25}
+                                    aria-hidden
+                                  />
+                                  {copy.billing.statuses[status] ?? status}
+                                </span>
+                              </td>
+                              <td className="py-3.5 pr-3 text-sm font-semibold tabular-nums text-ink">
+                                {formatUzs(row.amount)}
+                                {copy.billing.currencySuffix}
+                              </td>
+                              <td className="py-3.5">
+                                <RowActionsMenu
+                                  open={invoiceMenuId === row.id}
+                                  onOpenChange={(next) =>
+                                    setInvoiceMenuId(next ? row.id : null)
+                                  }
+                                  label={copy.billing.rowActions}
+                                  sheetTitle={filters.sheetAction}
+                                >
+                                  <RowActionsItem
+                                    onClick={() => {
+                                      downloadInvoiceReceipt(
+                                        row,
+                                        copy.billing,
+                                        locale,
+                                      );
+                                      setInvoiceMenuId(null);
+                                    }}
+                                  >
+                                    <Download
+                                      className="h-4 w-4 shrink-0 text-muted"
+                                      strokeWidth={1.75}
+                                    />
+                                    {copy.billing.downloadInvoice}
+                                  </RowActionsItem>
+                                </RowActionsMenu>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TablePagination
+                    page={pagedInvoices.page}
+                    pageCount={pagedInvoices.pageCount}
+                    total={pagedInvoices.total}
+                    showing={formatShowingLabel(
+                      copy.billing.showing,
+                      copy.billing.showingTotal,
+                      pagedInvoices,
+                    )}
+                    onPageChange={setInvoicePage}
+                    controlsTone="inset"
+                  />
+                </section>
+              )}
+
+              <section className="order-first self-start rounded-2xl bg-surface p-4 sm:sticky sm:top-4 sm:order-2 sm:w-[17.5rem] sm:p-5">
+                <p className="text-xs font-medium text-muted">
+                  {copy.billing.plan}
+                </p>
                 <p className="mt-1 text-xl font-semibold text-ink">
                   {planName(activePlan, copy.billing.planLabels)}
                 </p>
@@ -630,130 +882,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
                   {copy.billing.manage}
                 </Button>
               </section>
-
-              {invoices.length === 0 ? (
-                <TableEmptyState
-                  icon={Receipt}
-                  title={copy.billing.emptyInvoices.title}
-                  description={copy.billing.emptyInvoices.description}
-                />
-              ) : (
-                <section className="overflow-hidden rounded-2xl bg-surface">
-                  <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
-                    <h2 className="text-sm font-semibold text-ink sm:text-base">
-                      {copy.billing.invoices}
-                    </h2>
-                  </div>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[44rem] border-collapse text-left text-sm">
-                      <thead>
-                        <tr className="border-b border-border text-xs font-medium text-muted">
-                          <th className="h-12 pl-4 pr-3 align-middle font-medium sm:pl-5">
-                            {copy.billing.columns.date}
-                          </th>
-                          <th className="h-12 pr-3 align-middle font-medium">
-                            {copy.billing.columns.type}
-                          </th>
-                          <th className="h-12 pr-3 align-middle font-medium">
-                            {copy.billing.columns.reference}
-                          </th>
-                          <th className="h-12 pr-3 align-middle font-medium">
-                            {copy.billing.columns.status}
-                          </th>
-                          <th className="h-12 pr-3 align-middle font-medium">
-                            {copy.billing.columns.amount}
-                          </th>
-                          <th className="h-12 w-12 pr-4 align-middle sm:pr-5">
-                            <span className="sr-only">
-                              {copy.billing.columns.actions}
-                            </span>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border">
-                        {invoices.map((row) => {
-                          const status = row.status as InvoiceStatusKey;
-                          const Icon =
-                            InvoiceStatusIcon[status] ?? InvoiceStatusIcon.unpaid;
-                          return (
-                            <tr key={row.id} className="align-middle">
-                              <td className="py-4 pl-4 pr-3 text-xs text-muted sm:pl-5 sm:text-sm">
-                                {formatLocaleDate(row.date, locale) || row.date}
-                              </td>
-                              <td className="py-4 pr-3">
-                                <div className="flex flex-wrap items-center gap-2">
-                                  <span className="text-sm font-medium text-ink">
-                                    {copy.billing.typeSubscription}
-                                  </span>
-                                  {row.is_latest ? (
-                                    <span className="inline-flex min-h-6 items-center rounded-full bg-inset px-2 text-[11px] font-semibold text-muted">
-                                      {copy.billing.latestBadge}
-                                    </span>
-                                  ) : null}
-                                </div>
-                              </td>
-                              <td className="py-4 pr-3 text-xs font-semibold tabular-nums text-ink sm:text-sm">
-                                {row.reference}
-                              </td>
-                              <td className="py-4 pr-3">
-                                <span
-                                  className={cn(
-                                    "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                                    invoiceStatusTone[status] ??
-                                      invoiceStatusTone.unpaid,
-                                  )}
-                                >
-                                  <Icon
-                                    className="h-3.5 w-3.5"
-                                    strokeWidth={2.25}
-                                    aria-hidden
-                                  />
-                                  {copy.billing.statuses[status] ?? status}
-                                </span>
-                              </td>
-                              <td className="py-4 pr-3 text-xs font-semibold tabular-nums text-ink sm:text-sm">
-                                {formatUzs(row.amount)}
-                                {copy.billing.currencySuffix}
-                              </td>
-                              <td className="py-4 pr-4 sm:pr-5">
-                                <button
-                                  type="button"
-                                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
-                                  aria-label={copy.billing.rowActions}
-                                >
-                                  <MoreHorizontal
-                                    className="h-4 w-4"
-                                    strokeWidth={1.75}
-                                  />
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 text-xs text-muted sm:px-5 sm:text-sm">
-                    <p>
-                      {invoices.length} {copy.billing.summary.invoices}
-                    </p>
-                    <p className="font-medium tabular-nums text-ink">
-                      {formatUzs(
-                        String(
-                          invoices
-                            .filter((row) => row.status === "paid")
-                            .reduce(
-                              (sum, row) => sum + Number(row.amount),
-                              0,
-                            ),
-                        ),
-                      )}
-                      {copy.billing.currencySuffix} {copy.billing.summary.paid}
-                    </p>
-                  </div>
-                </section>
-              )}
-            </>
+            </div>
           )}
         </div>
       ) : null}
@@ -767,9 +896,43 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
         successTitle={planSuccessCopy.successTitle}
         successText={planSuccessCopy.successText}
         successContinue={planSuccessCopy.successContinue}
+        paymentTitle={planSuccessCopy.paymentTitle}
+        paymentContinue={planSuccessCopy.paymentContinue}
+        paymentClick={planSuccessCopy.paymentClick}
+        paymentPayme={planSuccessCopy.paymentPayme}
         onSelect={onSelectPlan}
         onClose={() => setPlanModalOpen(false)}
       />
     </div>
   );
 }
+
+function downloadInvoiceReceipt(
+  row: BillingInvoice,
+  billing: SettingsPageCopy["billing"],
+  locale: Locale,
+) {
+  const status = row.status as InvoiceStatusKey;
+  const planName = row.plan_name?.trim() || "";
+  const totalAmount = row.total_amount?.trim() || "";
+  const amountValue = totalAmount || row.amount;
+  const lines = [
+    billing.invoices,
+    `${billing.columns.reference}: ${row.reference}`,
+    `${billing.columns.date}: ${formatLocaleDate(row.date, locale) || row.date}`,
+    `${billing.columns.type}: ${billing.typeSubscription}`,
+    ...(planName ? [`${billing.plan}: ${planName}`] : []),
+    `${billing.columns.status}: ${billing.statuses[status] ?? row.status}`,
+    `${billing.columns.amount}: ${formatUzs(amountValue)}${billing.currencySuffix}`,
+  ];
+  const blob = new Blob([`${lines.join("\n")}\n`], {
+    type: "text/plain;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `${row.reference || `invoice-${row.id}`}.txt`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}
+

@@ -127,6 +127,12 @@ function clearAuthCookies(response: NextResponse): void {
   const expired = { path: "/", maxAge: 0 } as const;
   response.cookies.set(AUTH_SESSION_COOKIE, "", expired);
   response.cookies.set(ACCESS_COOKIE, "", { ...expired, httpOnly: true });
+  // Clear both current path=/ and legacy path=/api/auth refresh cookies.
+  response.cookies.set(REFRESH_COOKIE, "", {
+    path: "/",
+    maxAge: 0,
+    httpOnly: true,
+  });
   response.cookies.set(REFRESH_COOKIE, "", {
     path: "/api/auth",
     maxAge: 0,
@@ -138,6 +144,7 @@ function redirectToLogin(
   request: NextRequest,
   locale: Locale,
   decision: Extract<GateDecision, "login" | "expired">,
+  options?: { wipeCookies?: boolean },
 ): NextResponse {
   const loginUrl = request.nextUrl.clone();
   loginUrl.pathname = `/${locale}/login`;
@@ -155,7 +162,11 @@ function redirectToLogin(
     loginUrl.searchParams.set("reason", "auth");
   }
   const response = NextResponse.redirect(loginUrl, 307);
-  clearAuthCookies(response);
+  // Only wipe on definitive auth failure. Network blips during docker/dev
+  // restart must not destroy a still-valid refresh cookie.
+  if (options?.wipeCookies !== false) {
+    clearAuthCookies(response);
+  }
   return response;
 }
 
@@ -179,12 +190,16 @@ function backendOrigin(): string {
   return raw.replace(/\/api$/i, "");
 }
 
+type RefreshAttempt =
+  | { ok: true; setCookies: string[] }
+  | { ok: false; reason: "denied" | "network" };
+
 /** When access cookie expired/missing but refresh remains, rotate via backend. */
 async function tryRefreshAuthCookies(
   request: NextRequest,
-): Promise<string[] | null> {
+): Promise<RefreshAttempt> {
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
-  if (!refresh) return null;
+  if (!refresh) return { ok: false, reason: "denied" };
   try {
     const res = await fetch(`${backendOrigin()}/api/auth/refresh`, {
       method: "POST",
@@ -194,14 +209,21 @@ async function tryRefreshAuthCookies(
       },
       cache: "no-store",
     });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      // 5xx / empty during backend boot → treat as transient.
+      if (res.status >= 500) return { ok: false, reason: "network" };
+      return { ok: false, reason: "denied" };
+    }
     if (typeof res.headers.getSetCookie === "function") {
-      return res.headers.getSetCookie();
+      const setCookies = res.headers.getSetCookie();
+      if (setCookies.length === 0) return { ok: false, reason: "network" };
+      return { ok: true, setCookies };
     }
     const single = res.headers.get("set-cookie");
-    return single ? [single] : [];
+    if (!single) return { ok: false, reason: "network" };
+    return { ok: true, setCookies: [single] };
   } catch {
-    return null;
+    return { ok: false, reason: "network" };
   }
 }
 
@@ -277,16 +299,23 @@ async function applyDashboardGate(
   const hasRefresh = Boolean(request.cookies.get(REFRESH_COOKIE)?.value);
 
   if (!hasAccess && !hasRefresh) {
-    // Companion cookie alone is not enough to enter the dashboard.
-    return redirectToLogin(request, locale, "login");
+    // Companion cookie alone is not enough — but do not wipe a path-scoped
+    // legacy refresh cookie the browser simply did not attach to this URL.
+    return redirectToLogin(request, locale, "login", { wipeCookies: false });
   }
 
   if (!hasAccess && hasRefresh) {
-    const setCookies = await tryRefreshAuthCookies(request);
-    if (!setCookies || setCookies.length === 0) {
-      return redirectToLogin(request, locale, "expired");
+    const attempt = await tryRefreshAuthCookies(request);
+    if (attempt.ok) {
+      return nextWithRefreshedCookies(request, attempt.setCookies);
     }
-    return nextWithRefreshedCookies(request, setCookies);
+    if (attempt.reason === "network") {
+      // Backend restart / ECONNRESET: keep cookies, soft-send to login.
+      return redirectToLogin(request, locale, "expired", {
+        wipeCookies: false,
+      });
+    }
+    return redirectToLogin(request, locale, "expired", { wipeCookies: true });
   }
 
   return null;

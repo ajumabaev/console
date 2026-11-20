@@ -5,8 +5,7 @@ services:
     environment:
       ENVIRONMENT: development
     command: >
-      sh -c "python manage.py makemigrations core
-      && python manage.py migrate
+      sh -c "python manage.py migrate --noinput
       && python manage.py runserver 0.0.0.0:8000"
     volumes:
       - ./backend:/app
@@ -18,6 +17,9 @@ services:
     image: storebox-frontend:dev
     build:
       target: dev
+    # Forward SIGTERM so Next can flush manifests before Docker SIGKILL.
+    init: true
+    stop_grace_period: 20s
     environment:
       ENVIRONMENT: development
       NODE_ENV: development
@@ -31,17 +33,29 @@ services:
       # Host path for Chrome DevTools workspace (container /app → illegal path on Windows).
       CHROME_DEVTOOLS_WORKSPACE_ROOT: ${CHROME_DEVTOOLS_WORKSPACE_ROOT:-W:/projects/main/storebox/frontend}
     # Seed Linux modules from image into the named volume (avoids npm OOM on Windows).
+    # Wipe .next on every start: SIGKILL mid-write / concurrent first compiles
+    # leave corrupted pack JSON (Unexpected non-whitespace after JSON.parse).
+    # Prefer Turbopack in Docker — webpack re-corrupts prerender-manifest.json.
     command: >
       sh -c "if [ ! -x node_modules/.bin/next ]; then
       echo 'Seeding node_modules from image…';
       rm -rf node_modules/* node_modules/.[!.]* 2>/dev/null || true;
       cp -a /opt/node_modules/. node_modules/;
-      fi && npm run dev"
+      fi &&
+      echo 'Resetting Next.js cache…' &&
+      rm -rf /app/.next/dev /app/.next/cache /app/.next/server /app/.next/static /app/.next/types 2>/dev/null || true &&
+      find /app/.next -mindepth 1 -maxdepth 1 -exec rm -rf {} + 2>/dev/null || true &&
+      mkdir -p /app/.next &&
+      npm run dev:turbo"
     volumes:
       - ./frontend:/app
       - frontend_node_modules:/app/node_modules
+      # Keep .next on Linux volume — Windows bind mounts corrupt webpack/JSON
+      # manifests under concurrent compiles (JSON.parse / routes.d.ts garbage).
+      - frontend_next:/app/.next
     ports:
       - "3000:3000"
 
 volumes:
   frontend_node_modules:
+  frontend_next:

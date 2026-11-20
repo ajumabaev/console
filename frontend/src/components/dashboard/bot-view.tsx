@@ -5,9 +5,11 @@ import {
   Calendar,
   Check,
   Copy,
-  MoreHorizontal,
+  ExternalLink,
+  Megaphone,
   Plus,
-  Search,
+  ShoppingBag,
+  UserPlus,
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -15,14 +17,25 @@ import { useEffect, useMemo, useState } from "react";
 import { BotBroadcastsPanel } from "@/components/dashboard/bot-broadcasts-panel";
 import { BotSettingsPanel } from "@/components/dashboard/bot-settings-panel";
 import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
+import {
+  DashboardFilterTabs,
+  DashboardTabsBar,
+  DashboardToolbar,
+  DashboardToolbarSearch,
+} from "@/components/dashboard/dashboard-toolbar";
 import { FilterMenu } from "@/components/dashboard/filter-menu";
 import { MetricDelta } from "@/components/dashboard/metric-delta";
+import {
+  formatMobileCardTitle,
+  MobileTableCard,
+  MobileTableCardList,
+  MobileTableDetailRow,
+} from "@/components/dashboard/mobile-table-cards";
 import { PanelEmptyState } from "@/components/dashboard/panel-empty-state";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import { showToast } from "@/components/toast/toast-provider";
 import type {
@@ -33,6 +46,7 @@ import type {
 } from "@/content/dashboard/bot";
 import { getFilterCopy } from "@/content/dashboard/filters";
 import { ApiError } from "@/lib/api-client";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import {
   fetchBot,
   fetchBotCommands,
@@ -43,16 +57,34 @@ import {
 } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import {
-  formatLocaleDateTime,
+  formatEmptyCell,
   formatPercentLabel,
   formatUzs,
+  localeTag,
 } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { QUERY_KEYS } from "@/lib/query-cache";
-import { PERIOD_ORDER, type PeriodKey } from "@/lib/table-filters";
+import {
+  PERIOD_ORDER,
+  periodMaxDays,
+  type PeriodKey,
+} from "@/lib/table-filters";
 import { useDashboardTab } from "@/lib/use-dashboard-tab";
 import type { BotEventKind, BotResponse } from "@/types/api";
 import type { Locale } from "@/types/landing";
+
+function zeroDayLabels(days: number): string[] {
+  const n = Math.max(1, days);
+  const end = new Date();
+  end.setHours(12, 0, 0, 0);
+  const labels: string[] = [];
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const d = new Date(end);
+    d.setDate(end.getDate() - i);
+    labels.push(d.toISOString().slice(0, 10));
+  }
+  return labels;
+}
 
 type BotUiStatus = "active" | "degraded" | "stopped";
 
@@ -69,14 +101,6 @@ function resolveBotUiStatus(bot: Pick<BotResponse, "is_running" | "telegram">): 
   return "active";
 }
 
-function apiErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    if (error.detail.trim()) return error.detail;
-    if (error.code.trim()) return error.code;
-  }
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return fallback;
-}
 
 type BotViewProps = {
   copy: BotPageCopy;
@@ -96,6 +120,21 @@ const CommandStatusIcon = {
   active: Check,
   disabled: X,
 } as const;
+
+const EventIcon = {
+  order: ShoppingBag,
+  customer: UserPlus,
+  broadcast: Megaphone,
+} as const;
+
+const eventIconTone: Record<BotEventKind, string> = {
+  order: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+  customer:
+    "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+  broadcast: "bg-inset text-muted",
+};
+
+const BOT_EVENTS_LIMIT = 4;
 
 export function BotView({ copy, locale, initialTab }: BotViewProps) {
   const {
@@ -123,7 +162,6 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
   const [commandQuery, setCommandQuery] = useState("");
   const [commandStatus, setCommandStatus] = useState<"all" | BotCommandStatusKey>("all");
   const [commandStatusOpen, setCommandStatusOpen] = useState(false);
-  const [selectedCommands, setSelectedCommands] = useState<Set<string>>(() => new Set());
   const [botBusy, setBotBusy] = useState(false);
 
   const botUiStatus = bot ? resolveBotUiStatus(bot) : "stopped";
@@ -161,7 +199,7 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
         name: item.command.startsWith("/") ? item.command : `/${item.command}`,
         description: item.description,
         usage: item.usage_count ?? 0,
-        conversion: "",
+        conversion: "—",
         status: (item.is_active ? "active" : "disabled") as BotCommandStatusKey,
       })),
     [commandsData?.items],
@@ -190,14 +228,15 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
     });
   }, [commandQuery, commandStatus, commandRows]);
 
-  const chartValues = useMemo(() => {
-    const messages = bot?.stats.messages_7d ?? 0;
-    const users = bot?.stats.users_7d ?? 0;
-    const orders = bot?.stats.orders_7d ?? 0;
-    const point =
-      series === "messages" ? messages : series === "users" ? users : orders;
-    return Array.from({ length: copy.chartLabels.length }, () => point);
-  }, [bot?.stats, copy.chartLabels.length, series]);
+  /** No timeseries API yet — flat zero line until real series exist. */
+  const chartLabels = useMemo(
+    () => zeroDayLabels(periodMaxDays(period) ?? 7),
+    [period],
+  );
+  const chartValues = useMemo(
+    () => chartLabels.map(() => 0),
+    [chartLabels],
+  );
 
   const popularCommands = useMemo(() => {
     const items = (commandsData?.items ?? [])
@@ -216,40 +255,26 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
     }));
   }, [commandsData?.items]);
 
-  const formatEventTitle = (kind: BotEventKind, ref: string) => {
-    const template =
-      kind === "order"
-        ? copy.eventOrder
-        : kind === "customer"
-          ? copy.eventCustomer
-          : copy.eventBroadcast;
-    return template.replace("{ref}", ref);
-  };
+  const recentEvents = useMemo(
+    () => (eventsData?.items ?? []).slice(0, BOT_EVENTS_LIMIT),
+    [eventsData?.items],
+  );
 
-  const allCommandsSelected =
-    filteredCommands.length > 0 &&
-    filteredCommands.every((row) => selectedCommands.has(row.id));
-
-  const toggleAllCommands = () => {
-    setSelectedCommands((prev) => {
-      const next = new Set(prev);
-      if (allCommandsSelected) {
-        for (const row of filteredCommands) next.delete(row.id);
-      } else {
-        for (const row of filteredCommands) next.add(row.id);
-      }
-      return next;
-    });
-  };
-
-  const toggleCommand = (id: string) => {
-    setSelectedCommands((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const eventFeedItems = useMemo(
+    () =>
+      recentEvents.map((event) => {
+        const raw = event.ref.replace(/^@+/, "").trim();
+        const detail =
+          event.kind === "customer" && raw ? `@${raw}` : raw;
+        return {
+          id: event.id,
+          kind: event.kind,
+          detail,
+          created_at: event.at ?? "",
+        };
+      }),
+    [recentEvents],
+  );
 
   const copyToken = async () => {
     try {
@@ -272,17 +297,13 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
         showToast(copy.stoppedToast, "success");
         // stop returns 200 even if deleteWebhook failed — surface telegram error.
         if (next.telegram?.last_error_code) {
-          const detail =
-            next.telegram.last_error_detail?.trim() || copy.stopFailed;
-          showToast(detail, "warning");
+          showToast(copy.stopFailed, "warning");
         }
         return;
       }
       showToast(copy.startedToast, "success");
       if (next.telegram?.profile_ok === false) {
-        const detail =
-          next.telegram.last_error_detail?.trim() || copy.profilePartial;
-        showToast(detail, "warning");
+        showToast(copy.profilePartial, "warning");
       }
     } catch (error: unknown) {
       showToast(
@@ -316,6 +337,16 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
   const botUsername = bot?.username?.replace(/^@/, "").trim() || "";
   const openBotHref = botUsername ? `https://t.me/${botUsername}` : null;
 
+  const copyUsername = async () => {
+    if (!botUsername) return;
+    try {
+      await navigator.clipboard.writeText(botUsername);
+      showToast(copy.copied, "success");
+    } catch {
+      showToast(copy.copyUsername, "error");
+    }
+  };
+
   const messages7d = bot?.stats.messages_7d ?? 0;
   const users7d = bot?.stats.users_7d ?? 0;
   const orders7d = bot?.stats.orders_7d ?? 0;
@@ -337,89 +368,89 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
     if (kpi.key === "conversion") {
       return { ...kpi, value: conversionProxy, delta: "0%" };
     }
-    return { ...kpi, delta: "0%" };
+    return { ...kpi, value: "0", delta: "0%" };
   });
-
-  const activityValue =
-    series === "messages"
-      ? String(messages7d)
-      : series === "users"
-        ? String(users7d)
-        : String(orders7d);
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          {TAB_ORDER.map((key) => {
-            const active = tab === key;
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={cn(
-                  "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
-                  active ? "bg-accent text-on-accent" : "bg-surface text-muted hover:text-ink",
-                )}
-              >
-                {copy.tabs[key]}
-              </button>
-            );
-          })}
-        </div>
-        {tab === "overview" ? (
-          <FilterMenu
-            label={filters.periods[period]}
-            value={period}
-            options={periodOptions}
-            open={periodOpen}
-            onOpenChange={setPeriodOpen}
-            onChange={(value) => setPeriod(value as PeriodKey)}
-            icon={<Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden />}
-          />
-        ) : null}
-      </div>
+      <DashboardTabsBar
+        tabs={TAB_ORDER.map((key) => {
+          const active = tab === key;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(key)}
+              className={cn(
+                "inline-flex shrink-0 min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
+                active
+                  ? "bg-accent text-on-accent"
+                  : "bg-surface text-muted hover:text-ink",
+              )}
+            >
+              {copy.tabs[key]}
+            </button>
+          );
+        })}
+        actions={
+          tab === "overview" ? (
+            <FilterMenu
+              label={filters.periods[period]}
+              sheetTitle={filters.sheetPeriod}
+              value={period}
+              options={periodOptions}
+              open={periodOpen}
+              onOpenChange={setPeriodOpen}
+              onChange={(value) => setPeriod(value as PeriodKey)}
+              icon={
+                <Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              }
+            />
+          ) : null
+        }
+      />
 
       {tab === "commands" ? (
         <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label className="relative min-w-0 flex-1">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <input
-                type="search"
+          <DashboardToolbar
+            search={
+              <DashboardToolbarSearch
                 value={commandQuery}
-                onChange={(event) => setCommandQuery(event.target.value)}
+                onChange={setCommandQuery}
                 placeholder={copy.commandsPage.searchPlaceholder}
-                className="h-10 w-full rounded-full bg-surface py-2 pl-10 pr-4 text-sm text-ink outline-none ring-0 placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/40"
               />
-            </label>
-            <FilterMenu
-              label={
-                commandStatus === "all"
-                  ? copy.commandsPage.statusFilterAll
-                  : `${filters.statusPrefix}${copy.commandsPage.statuses[commandStatus]}`
-              }
-              value={commandStatus}
-              options={commandStatusOptions}
-              open={commandStatusOpen}
-              onOpenChange={setCommandStatusOpen}
-              onChange={(value) => setCommandStatus(value as "all" | BotCommandStatusKey)}
-            />
-            <Button
-              type="button"
-              variant="accent"
-              disabled
-              className="h-10 shrink-0 rounded-full px-3.5 text-sm opacity-60"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
-              {copy.commandsPage.add}
-            </Button>
-          </div>
+            }
+            filters={
+              <FilterMenu
+                label={
+                  commandStatus === "all"
+                    ? copy.commandsPage.statusFilterAll
+                    : `${filters.statusPrefix}${copy.commandsPage.statuses[commandStatus]}`
+                }
+                sheetTitle={filters.sheetStatus}
+                value={commandStatus}
+                options={commandStatusOptions}
+                open={commandStatusOpen}
+                onOpenChange={setCommandStatusOpen}
+                onChange={(value) =>
+                  setCommandStatus(value as "all" | BotCommandStatusKey)
+                }
+              />
+            }
+            primaryAction={
+              <Button
+                type="button"
+                variant="accent"
+                disabled
+                className="h-10 shrink-0 rounded-full px-3.5 text-sm opacity-60"
+              >
+                <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                {copy.commandsPage.add}
+              </Button>
+            }
+          />
 
           {filteredCommands.length === 0 ? (
             <TableEmptyState
@@ -436,91 +467,128 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
               }
             />
           ) : (
-            <section className="overflow-hidden rounded-2xl bg-surface">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[52rem] border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-xs font-medium text-muted">
-                      <th className="h-14 w-12 px-4 align-middle">
-                        <div className="flex items-center">
-                          <Checkbox
-                            checked={allCommandsSelected}
-                            onChange={toggleAllCommands}
-                            aria-label={copy.commandsPage.selectAll}
-                          />
-                        </div>
-                      </th>
-                      <th className="h-14 pr-3 align-middle font-medium">
-                        {copy.commandsPage.columns.command}
-                      </th>
-                      <th className="h-14 pr-3 align-middle font-medium">
-                        {copy.commandsPage.columns.description}
-                      </th>
-                      <th className="h-14 pr-3 align-middle font-medium">
-                        {copy.commandsPage.columns.usage}
-                      </th>
-                      <th className="h-14 pr-3 align-middle font-medium">
-                        {copy.commandsPage.columns.conversion}
-                      </th>
-                      <th className="h-14 pr-3 align-middle font-medium">
-                        {copy.commandsPage.columns.status}
-                      </th>
-                      <th className="h-14 w-12 pr-4 align-middle">
-                        <span className="sr-only">{copy.commandsPage.rowActions}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredCommands.map((row) => {
-                      const StatusIcon = CommandStatusIcon[row.status];
-                      return (
-                        <tr key={row.id} className="align-middle">
-                          <td className="px-4 py-5 align-middle">
-                            <div className="flex items-center">
-                              <Checkbox
-                                checked={selectedCommands.has(row.id)}
-                                onChange={() => toggleCommand(row.id)}
-                                aria-label={`${copy.commandsPage.selectRow} ${row.name}`}
-                              />
-                            </div>
-                          </td>
-                          <td className="py-5 pr-3 text-sm font-semibold tabular-nums text-ink">
+            <>
+              <MobileTableCardList>
+                {filteredCommands.map((row) => {
+                  const StatusIcon = CommandStatusIcon[row.status];
+                  return (
+                    <MobileTableCard
+                      key={row.id}
+                      title={formatMobileCardTitle(
+                        copy.commandsPage.cardTitle,
+                        row.id,
+                      )}
+                    >
+                      <MobileTableDetailRow
+                        label={copy.commandsPage.columns.command}
+                        value={
+                          <span className="font-semibold tabular-nums">
                             {row.name}
-                          </td>
-                          <td className="py-5 pr-3 text-sm text-muted">{row.description}</td>
-                          <td className="py-5 pr-3 text-sm font-medium tabular-nums text-ink">
+                          </span>
+                        }
+                      />
+                      <MobileTableDetailRow
+                        label={copy.commandsPage.columns.description}
+                        value={row.description}
+                      />
+                      <MobileTableDetailRow
+                        label={copy.commandsPage.columns.usage}
+                        value={
+                          <span className="font-medium tabular-nums">
                             {formatUzs(String(row.usage))}
-                          </td>
-                          <td className="py-5 pr-3 text-sm tabular-nums text-ink">
-                            {row.conversion}
-                          </td>
-                          <td className="py-5 pr-3">
-                            <span
-                              className={cn(
-                                "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                                commandStatusTone[row.status],
-                              )}
-                            >
-                              <StatusIcon className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
-                              {copy.commandsPage.statuses[row.status]}
-                            </span>
-                          </td>
-                          <td className="py-5 pr-4">
-                            <button
-                              type="button"
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
-                              aria-label={copy.commandsPage.rowActions}
-                            >
-                              <MoreHorizontal className="h-4 w-4" strokeWidth={1.75} />
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+                          </span>
+                        }
+                      />
+                      <MobileTableDetailRow
+                        label={copy.commandsPage.columns.conversion}
+                        value={
+                          <span className="tabular-nums">{row.conversion}</span>
+                        }
+                      />
+                      <MobileTableDetailRow
+                        label={copy.commandsPage.columns.status}
+                        value={
+                          <span
+                            className={cn(
+                              "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                              commandStatusTone[row.status],
+                            )}
+                          >
+                            <StatusIcon
+                              className="h-3.5 w-3.5"
+                              strokeWidth={2.25}
+                              aria-hidden
+                            />
+                            {copy.commandsPage.statuses[row.status]}
+                          </span>
+                        }
+                      />
+                    </MobileTableCard>
+                  );
+                })}
+              </MobileTableCardList>
+              <section className="hidden overflow-hidden rounded-2xl bg-surface lg:block">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[40rem] border-collapse text-left text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-xs font-medium text-muted">
+                        <th className="h-14 pl-4 pr-3 align-middle font-medium">
+                          {copy.commandsPage.columns.command}
+                        </th>
+                        <th className="h-14 pr-3 align-middle font-medium">
+                          {copy.commandsPage.columns.description}
+                        </th>
+                        <th className="h-14 pr-3 align-middle font-medium">
+                          {copy.commandsPage.columns.usage}
+                        </th>
+                        <th className="h-14 pr-3 align-middle font-medium">
+                          {copy.commandsPage.columns.conversion}
+                        </th>
+                        <th className="h-14 pr-4 align-middle font-medium">
+                          {copy.commandsPage.columns.status}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {filteredCommands.map((row) => {
+                        const StatusIcon = CommandStatusIcon[row.status];
+                        return (
+                          <tr key={row.id} className="align-middle">
+                            <td className="py-5 pl-4 pr-3 text-sm font-semibold tabular-nums text-ink">
+                              {row.name}
+                            </td>
+                            <td className="py-5 pr-3 text-sm text-muted">
+                              {formatEmptyCell(row.description)}
+                            </td>
+                            <td className="py-5 pr-3 text-sm font-medium tabular-nums text-ink">
+                              {formatUzs(String(row.usage))}
+                            </td>
+                            <td className="py-5 pr-3 text-sm tabular-nums text-ink">
+                              {row.conversion}
+                            </td>
+                            <td className="py-5 pr-4">
+                              <span
+                                className={cn(
+                                  "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                                  commandStatusTone[row.status],
+                                )}
+                              >
+                                <StatusIcon
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={2.25}
+                                  aria-hidden
+                                />
+                                {copy.commandsPage.statuses[row.status]}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            </>
           )}
         </>
       ) : null}
@@ -547,26 +615,26 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_17.5rem]">
             <section className="rounded-2xl bg-surface p-4 sm:p-5">
-              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-ink sm:text-base">
-                    {copy.activityTitle}
-                  </h2>
-                  <p className="mt-1 text-sm text-muted">
-                    {activityValue}{" "}
-                    <MetricDelta inline value="0%" />
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="text-sm font-semibold text-ink sm:text-base">
+                  {copy.activityTitle}
+                </h2>
+                <DashboardFilterTabs
+                  aria-label={copy.activityTitle}
+                  className="gap-1.5"
+                  bleed={false}
+                >
                   {SERIES_ORDER.map((key) => {
                     const active = series === key;
                     return (
                       <button
                         key={key}
                         type="button"
+                        role="tab"
+                        aria-selected={active}
                         onClick={() => setSeries(key)}
                         className={cn(
-                          "inline-flex h-8 items-center rounded-full px-3 text-xs font-medium transition-colors",
+                          "inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-medium transition-colors",
                           active
                             ? "bg-accent text-on-accent"
                             : "bg-inset text-muted hover:text-ink",
@@ -576,99 +644,38 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
                       </button>
                     );
                   })}
-                </div>
+                </DashboardFilterTabs>
               </div>
 
               <TrendChart
-                className="h-[168px] w-full sm:h-[200px]"
-                labels={copy.chartLabels}
+                className="h-[300px] w-full"
+                labels={chartLabels}
                 values={chartValues}
                 ariaLabel={copy.activityTitle}
+                valueFormat="count"
+                locale={locale}
               />
             </section>
 
-            <section
-              className={cn(
-                "flex h-full flex-col justify-between gap-5 rounded-2xl p-4 sm:p-5",
-                botUiStatus === "active"
-                  ? "bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))]"
-                  : "bg-surface",
-              )}
-            >
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-sm font-semibold text-ink">{copy.botName}</h2>
-                <span
-                  className={cn(
-                    "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-                    botUiStatus === "active" &&
-                      "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-                    botUiStatus === "degraded" && "bg-inset text-muted",
-                    botUiStatus === "stopped" && "bg-inset text-muted",
-                  )}
-                >
-                  {botUiStatus === "active"
-                    ? copy.active
-                    : botUiStatus === "degraded"
-                      ? copy.degraded
-                      : copy.stopped}
-                </span>
-              </div>
-
-              <div>
-                <p className="mb-1.5 text-xs font-medium text-muted">{copy.tokenLabel}</p>
-                <div className="flex items-center gap-2 rounded-full bg-inset px-3 py-2">
-                  <p className="min-w-0 flex-1 text-sm tabular-nums tracking-wider text-ink">
-                    {tokenMasked}
-                  </p>
-                  <button
-                    type="button"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink"
-                    aria-label={copy.copyToken}
-                    onClick={() => void copyToken()}
-                  >
-                    <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <Button
-                  type="button"
-                  variant={botRunning ? "danger" : "success"}
-                  loading={botBusy}
-                  disabled={botBusy}
-                  className="h-10 w-full rounded-full text-sm"
-                  onClick={() => void toggleBotRunning()}
-                >
-                  {botRunning ? copy.stopBot : copy.startBot}
-                </Button>
-                {openBotHref ? (
-                  <Button
-                    href={openBotHref}
-                    target="_blank"
-                    rel="noreferrer"
-                    variant="outline"
-                    className="h-10 w-full rounded-full text-sm"
-                  >
-                    {copy.openBot}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled
-                    className="h-10 w-full rounded-full text-sm opacity-60"
-                  >
-                    {copy.openBot}
-                  </Button>
-                )}
-              </div>
-            </section>
+            <div className="hidden xl:block">
+              <OverviewBotCard
+                copy={copy}
+                status={botUiStatus}
+                username={botUsername}
+                tokenMasked={tokenMasked}
+                running={botRunning}
+                busy={botBusy}
+                openHref={openBotHref}
+                onCopyUsername={() => void copyUsername()}
+                onCopyToken={() => void copyToken()}
+                onToggleRunning={() => void toggleBotRunning()}
+              />
+            </div>
           </div>
 
-          <div className="grid gap-4 xl:grid-cols-2">
-            <section className="rounded-2xl bg-surface p-4 sm:p-5">
-              <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
+          <div className="grid items-stretch gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(15rem,17.5rem)] xl:grid-cols-2">
+            <section className="flex h-full min-w-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
+              <h2 className="mb-4 shrink-0 text-sm font-semibold text-ink sm:text-base">
                 {copy.commandsTitle}
               </h2>
               {popularCommands.length === 0 ? (
@@ -676,14 +683,19 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
                   icon={DASHBOARD_NAV_ICONS.bot}
                   title={copy.empty.commands.title}
                   description={copy.empty.commands.description}
+                  className="min-h-0 flex-1 py-0"
                 />
               ) : (
                 <ul className="space-y-5">
                   {popularCommands.map((item) => (
                     <li key={item.name}>
                       <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium tabular-nums text-ink">{item.name}</span>
-                        <span className="text-muted tabular-nums">{item.percent}%</span>
+                        <span className="font-medium tabular-nums text-ink">
+                          {item.name}
+                        </span>
+                        <span className="text-muted tabular-nums">
+                          {item.percent}%
+                        </span>
                       </div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-inset">
                         <div
@@ -697,39 +709,246 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
               )}
             </section>
 
-            <section className="rounded-2xl bg-surface p-4 sm:p-5">
-              <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
+            <section className="flex h-full min-w-0 flex-col rounded-2xl bg-surface py-4 sm:py-5">
+              <h2 className="mb-4 shrink-0 px-4 text-sm font-semibold text-ink sm:px-5 sm:text-base">
                 {copy.eventsTitle}
               </h2>
-              {(eventsData?.items?.length ?? 0) === 0 ? (
+              {recentEvents.length === 0 ? (
                 <PanelEmptyState
                   icon={BarChart3}
                   title={copy.empty.events.title}
                   description={copy.empty.events.description}
+                  className="mx-4 flex-1 sm:mx-5"
                 />
               ) : (
-                <ul className="space-y-3">
-                  {(eventsData?.items ?? []).map((event) => (
-                    <li
-                      key={event.id}
-                      className="flex items-start justify-between gap-3 text-sm"
-                    >
-                      <span className="min-w-0 text-ink">
-                        {formatEventTitle(event.kind, event.ref)}
-                      </span>
-                      <span className="shrink-0 text-xs text-muted">
-                        {event.at
-                          ? formatLocaleDateTime(event.at, locale)
-                          : ""}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <BotEventsFeed
+                  copy={copy}
+                  items={eventFeedItems}
+                  locale={locale}
+                />
               )}
             </section>
+
+            <div className="h-full min-h-0 xl:hidden">
+              <OverviewBotCard
+                copy={copy}
+                status={botUiStatus}
+                username={botUsername}
+                tokenMasked={tokenMasked}
+                running={botRunning}
+                busy={botBusy}
+                openHref={openBotHref}
+                onCopyUsername={() => void copyUsername()}
+                onCopyToken={() => void copyToken()}
+                onToggleRunning={() => void toggleBotRunning()}
+              />
+            </div>
           </div>
         </>
       ) : null}
     </div>
+  );
+}
+
+function OverviewBotCard({
+  copy,
+  status,
+  username,
+  tokenMasked,
+  running,
+  busy,
+  openHref,
+  onCopyUsername,
+  onCopyToken,
+  onToggleRunning,
+}: {
+  copy: BotPageCopy;
+  status: BotUiStatus;
+  username: string;
+  tokenMasked: string;
+  running: boolean;
+  busy: boolean;
+  openHref: string | null;
+  onCopyUsername: () => void;
+  onCopyToken: () => void;
+  onToggleRunning: () => void;
+}) {
+  return (
+    <section
+      className={cn(
+        "flex h-full flex-col justify-between gap-5 rounded-2xl p-4 sm:p-5",
+        status === "active"
+          ? "bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))]"
+          : "bg-surface",
+      )}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-semibold text-ink">{copy.botName}</h2>
+        <span
+          className={cn(
+            "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
+            status === "active" &&
+              "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+            status === "degraded" && "bg-inset text-muted",
+            status === "stopped" && "bg-inset text-muted",
+          )}
+        >
+          {status === "active"
+            ? copy.active
+            : status === "degraded"
+              ? copy.degraded
+              : copy.stopped}
+        </span>
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-muted">
+            {copy.usernameLabel}
+          </p>
+          <div className="flex items-center gap-2 rounded-full bg-inset px-3 py-2">
+            <input
+              type="text"
+              readOnly
+              tabIndex={-1}
+              value={username || "—"}
+              className="min-w-0 flex-1 cursor-default bg-transparent text-sm text-ink outline-none"
+              onFocus={(e) => e.currentTarget.blur()}
+              aria-label={copy.usernameLabel}
+            />
+            <button
+              type="button"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-40"
+              aria-label={copy.copyUsername}
+              disabled={!username}
+              onClick={onCopyUsername}
+            >
+              <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          </div>
+        </div>
+        <div>
+          <p className="mb-1.5 text-xs font-medium text-muted">
+            {copy.tokenLabel}
+          </p>
+          <div className="flex items-center gap-2 rounded-full bg-inset px-3 py-2">
+            <p className="min-w-0 flex-1 text-sm tabular-nums tracking-wider text-ink">
+              {tokenMasked}
+            </p>
+            <button
+              type="button"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink"
+              aria-label={copy.copyToken}
+              onClick={onCopyToken}
+            >
+              <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          variant={running ? "danger" : "success"}
+          loading={busy}
+          disabled={busy}
+          className="h-10 w-full rounded-full text-sm"
+          onClick={onToggleRunning}
+        >
+          {running ? copy.stopBot : copy.startBot}
+        </Button>
+        {openHref ? (
+          <Button
+            href={openHref}
+            target="_blank"
+            rel="noreferrer"
+            variant="outline"
+            className="h-10 w-full rounded-full text-sm"
+          >
+            <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
+            {copy.openBot}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
+            disabled
+            className="h-10 w-full rounded-full text-sm opacity-60"
+          >
+            <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
+            {copy.openBot}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
+
+type BotEventFeedItem = {
+  id: string;
+  kind: BotEventKind;
+  detail: string;
+  created_at: string;
+};
+
+function formatEventTime(iso: string, locale: Locale): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleTimeString(localeTag(locale), {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+}
+
+function BotEventsFeed({
+  copy,
+  items,
+  locale,
+}: {
+  copy: BotPageCopy;
+  items: BotEventFeedItem[];
+  locale: Locale;
+}) {
+  return (
+    <ul className="divide-y divide-border">
+      {items.map((item) => {
+        const Icon = EventIcon[item.kind] ?? ShoppingBag;
+        const title = copy.eventKinds[item.kind];
+        const help = item.detail.trim();
+        const timestamp = formatEventTime(item.created_at, locale);
+        return (
+          <li
+            key={item.id}
+            className="flex items-start gap-3 px-4 py-3.5 first:pt-3 last:pb-3 sm:px-5"
+          >
+            <span
+              className={cn(
+                "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full",
+                eventIconTone[item.kind],
+              )}
+            >
+              <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium text-ink">{title}</p>
+              {help ? (
+                <p className="mt-0.5 text-xs text-muted">{help}</p>
+              ) : null}
+            </div>
+            {timestamp ? (
+              <time
+                className="shrink-0 pt-0.5 text-xs tabular-nums text-muted"
+                dateTime={item.created_at}
+              >
+                {timestamp}
+              </time>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

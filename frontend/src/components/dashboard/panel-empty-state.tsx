@@ -19,7 +19,7 @@ export function PanelEmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-center justify-center px-4 py-10 text-center",
+        "flex h-full min-h-0 flex-1 flex-col items-center justify-center px-4 py-10 text-center",
         className,
       )}
     >

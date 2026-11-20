@@ -9,6 +9,8 @@ export type CustomersPageCopy = {
   export: string;
   showing: string;
   showingTotal: string;
+  /** Mobile card header, e.g. "Клиент №{id}". */
+  cardTitle: string;
   empty: { title: string; description: string };
   columns: {
     customer: string;
@@ -16,8 +18,11 @@ export type CustomersPageCopy = {
     orders: string;
     spent: string;
     lastOrder: string;
+    activity: string;
     status: string;
   };
+  onlineBadge: string;
+  offlineBadge: string;
   statuses: Record<CustomerStatusKey, string>;
   currencySuffix: string;
   selectAll: string;
@@ -40,20 +45,24 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
     period: "Last 30 days",
     allCustomers: "All customers",
     export: "Export",
-    showing: "Showing {from}–{to} of {total} customers",
-    showingTotal: "Showing {total} customers",
+    showing: "Showing {from}–{to} of {total}",
+    showingTotal: "Showing {total}",
+    cardTitle: "Customer №{id}",
     empty: {
       title: "No customers found",
       description: "People who start your bot will show up here.",
     },
     columns: {
-      customer: "Customer",
+      customer: "Name",
       username: "Username",
       orders: "Orders",
       spent: "Total spent",
       lastOrder: "Last order",
+      activity: "Activity",
       status: "Status",
     },
+    onlineBadge: "Online",
+    offlineBadge: "Offline",
     statuses: {
       regular: "Regular",
       active: "Active",
@@ -143,20 +152,24 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
     period: "Последние 30 дней",
     allCustomers: "Все клиенты",
     export: "Экспорт",
-    showing: "Показано {from}–{to} из {total} клиентов",
-    showingTotal: "Показано {total} клиентов",
+    showing: "Показано {from}–{to} из {total}",
+    showingTotal: "Показано {total}",
+    cardTitle: "Клиент №{id}",
     empty: {
       title: "Клиентов не найдено",
       description: "Те, кто запускает бота, появятся здесь.",
     },
     columns: {
-      customer: "Клиент",
-      username: "Username",
+      customer: "Имя",
+      username: "Юзернейм",
       orders: "Заказы",
       spent: "Сумма покупок",
       lastOrder: "Последний заказ",
+      activity: "Активность",
       status: "Статус",
     },
+    onlineBadge: "Онлайн",
+    offlineBadge: "Офлайн",
     statuses: {
       regular: "Постоянный",
       active: "Активный",
@@ -246,20 +259,24 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
     period: "So‘nggi 30 kun",
     allCustomers: "Barcha mijozlar",
     export: "Eksport",
-    showing: "{from}–{to} / {total} mijoz ko‘rsatilmoqda",
-    showingTotal: "{total} ta mijoz ko‘rsatilmoqda",
+    showing: "{total} dan {from}–{to} ko‘rsatilmoqda",
+    showingTotal: "Ko‘rsatilmoqda: {total}",
+    cardTitle: "Mijoz №{id}",
     empty: {
       title: "Mijozlar topilmadi",
       description: "Botni ishga tushirganlar shu yerda ko‘rinadi.",
     },
     columns: {
-      customer: "Mijoz",
+      customer: "Ism",
       username: "Username",
       orders: "Buyurtmalar",
       spent: "Xaridlar summasi",
       lastOrder: "Oxirgi buyurtma",
+      activity: "Faollik",
       status: "Holat",
     },
+    onlineBadge: "Onlayn",
+    offlineBadge: "Oflayn",
     statuses: {
       regular: "Doimiy",
       active: "Faol",

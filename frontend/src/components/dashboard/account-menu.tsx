@@ -14,6 +14,7 @@ import {
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { DashboardActionSheet } from "@/components/dashboard/dashboard-action-sheet";
 import { useTheme } from "@/components/providers/theme-provider";
 import type { AccountMenuCopy } from "@/content/dashboard/account-menu";
 import { apiFetch } from "@/lib/api-client";
@@ -27,6 +28,7 @@ import {
   swapLocaleInPath,
 } from "@/lib/locale";
 import { writeStoredLocale } from "@/lib/locale-preference";
+import { useDashboardMobile } from "@/lib/use-dashboard-mobile";
 import type { OkResponse } from "@/types/api";
 import type { Locale, ThemePreference } from "@/types/landing";
 
@@ -59,6 +61,8 @@ export function AccountMenu({
 }: AccountMenuProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
+  const mobile = useDashboardMobile();
+  const isMobile = mobile === true;
   const { preference, setPreference } = useTheme();
   const [view, setView] = useState<MenuView>("root");
   const loginHref = localizePath("/login", locale);
@@ -69,7 +73,7 @@ export function AccountMenu({
   }, [open]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || isMobile) return;
 
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
@@ -91,7 +95,7 @@ export function AccountMenu({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose, view]);
+  }, [open, onClose, view, isMobile]);
 
   if (!open) return null;
 
@@ -117,10 +121,176 @@ export function AccountMenu({
 
   const panelLabel =
     view === "language"
-      ? copy.language
+      ? copy.sheetLanguage
       : view === "theme"
-        ? copy.theme
+        ? copy.sheetTheme
         : displayName;
+
+  const logout = () => {
+    void (async () => {
+      try {
+        await apiFetch<OkResponse>("/api/auth/logout", {
+          method: "POST",
+          skipAuthRefresh: true,
+        });
+      } catch {
+        /* Logout must always clear local session — ignore API errors. */
+      } finally {
+        invalidateQueryCache();
+        clearAuthSessionCookie();
+        onClose();
+        router.replace(loginHref);
+      }
+    })();
+  };
+
+  const rootBody = (
+    <>
+      {!isMobile ? (
+        <div className="border-b border-border px-4 py-3">
+          <p className="truncate text-sm font-semibold text-ink">{displayName}</p>
+        </div>
+      ) : null}
+
+      <div className={cn(isMobile ? "py-1" : "p-2")}>
+        <button
+          type="button"
+          className={cn(
+            "flex w-full items-center gap-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-inset",
+            isMobile ? "min-h-12 rounded-xl px-3.5 py-3" : "min-h-10 rounded-full px-3",
+          )}
+          onClick={() => setView("language")}
+        >
+          <Languages className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0 flex-1">{copy.language}</span>
+          <span className="truncate text-xs text-muted">{localeNames[locale]}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
+        </button>
+
+        <button
+          type="button"
+          className={cn(
+            "flex w-full items-center gap-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-inset",
+            isMobile ? "min-h-12 rounded-xl px-3.5 py-3" : "min-h-10 rounded-full px-3",
+          )}
+          onClick={() => setView("theme")}
+        >
+          <SunMoon className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0 flex-1">{copy.theme}</span>
+          <span className="truncate text-xs text-muted">{preferenceLabel}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
+        </button>
+
+        <div className="my-1 border-t border-border" role="separator" />
+
+        <button
+          type="button"
+          className={cn(
+            "flex w-full items-center gap-2.5 text-left text-sm font-medium text-danger transition-colors hover:bg-inset",
+            isMobile ? "min-h-12 rounded-xl px-3.5 py-3" : "min-h-10 rounded-full px-3",
+          )}
+          onClick={logout}
+        >
+          <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          {copy.logout}
+        </button>
+      </div>
+    </>
+  );
+
+  const languageBody = (
+    <div className={cn(isMobile ? "py-1" : "p-2")}>
+      {!isMobile ? (
+        <div className="mb-1 flex items-center gap-1 border-b border-border px-2 py-2">
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
+            aria-label={copy.languageBack}
+            onClick={() => setView("root")}
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+          <h2 className="text-sm font-semibold text-ink">{copy.language}</h2>
+        </div>
+      ) : null}
+      {LOCALES.map((code) => {
+        const active = locale === code;
+        return (
+          <button
+            key={code}
+            type="button"
+            className={cn(
+              "flex w-full items-center gap-2.5 text-left text-sm font-medium transition-colors hover:bg-inset",
+              isMobile ? "min-h-12 rounded-xl px-3.5 py-3" : "min-h-10 rounded-full px-3",
+              active ? "text-ink" : "text-muted hover:text-ink",
+            )}
+            onClick={() => selectLocale(code)}
+          >
+            <span className="min-w-0 flex-1">{localeNames[code]}</span>
+            {active ? (
+              <Check className="h-4 w-4 shrink-0 text-accent" strokeWidth={2.25} aria-hidden />
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const themeBody = (
+    <div className={cn(isMobile ? "py-1" : "p-2")}>
+      {!isMobile ? (
+        <div className="mb-1 flex items-center gap-1 border-b border-border px-2 py-2">
+          <button
+            type="button"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
+            aria-label={copy.themeBack}
+            onClick={() => setView("root")}
+          >
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
+          </button>
+          <h2 className="text-sm font-semibold text-ink">{copy.theme}</h2>
+        </div>
+      ) : null}
+      {THEME_OPTIONS.map(({ value, icon: Icon, labelKey }) => {
+        const active = preference === value;
+        return (
+          <button
+            key={value}
+            type="button"
+            className={cn(
+              "flex w-full items-center gap-2.5 text-left text-sm font-medium transition-colors hover:bg-inset",
+              isMobile ? "min-h-12 rounded-xl px-3.5 py-3" : "min-h-10 rounded-full px-3",
+              active ? "text-ink" : "text-muted hover:text-ink",
+            )}
+            onClick={() => setPreference(value)}
+          >
+            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            <span className="min-w-0 flex-1">{copy[labelKey]}</span>
+            {active ? (
+              <Check className="h-4 w-4 shrink-0 text-accent" strokeWidth={2.25} aria-hidden />
+            ) : null}
+          </button>
+        );
+      })}
+    </div>
+  );
+
+  const body =
+    view === "language" ? languageBody : view === "theme" ? themeBody : rootBody;
+
+  if (isMobile) {
+    return (
+      <DashboardActionSheet
+        open={open}
+        title={panelLabel}
+        onClose={onClose}
+        onBack={view === "root" ? undefined : () => setView("root")}
+        backLabel={view === "language" ? copy.languageBack : copy.themeBack}
+      >
+        {body}
+      </DashboardActionSheet>
+    );
+  }
 
   return (
     <div
@@ -131,141 +301,7 @@ export function AccountMenu({
       data-dashboard-overlay=""
       className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-1.5rem,16rem)] overflow-hidden rounded-2xl bg-surface shadow-[0_12px_40px_rgb(0_0_0/0.14)] dark:shadow-[0_12px_40px_rgb(0_0_0/0.45)]"
     >
-      {view === "root" ? (
-        <>
-          <div className="border-b border-border px-4 py-3">
-            <p className="truncate text-sm font-semibold text-ink">{displayName}</p>
-          </div>
-
-          <div className="p-2">
-            <button
-              type="button"
-              className="flex min-h-10 w-full items-center gap-2.5 rounded-full px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-inset"
-              onClick={() => setView("language")}
-            >
-              <Languages className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
-              <span className="min-w-0 flex-1">{copy.language}</span>
-              <span className="truncate text-xs text-muted">{localeNames[locale]}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
-            </button>
-
-            <button
-              type="button"
-              className="flex min-h-10 w-full items-center gap-2.5 rounded-full px-3 text-left text-sm font-medium text-ink transition-colors hover:bg-inset"
-              onClick={() => setView("theme")}
-            >
-              <SunMoon className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
-              <span className="min-w-0 flex-1">{copy.theme}</span>
-              <span className="truncate text-xs text-muted">{preferenceLabel}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
-            </button>
-
-            <div className="my-1 border-t border-border" role="separator" />
-
-            <button
-              type="button"
-              className="flex min-h-10 w-full items-center gap-2.5 rounded-full px-3 text-left text-sm font-medium text-danger transition-colors hover:bg-inset"
-              onClick={() => {
-                void (async () => {
-                  try {
-                    await apiFetch<OkResponse>("/api/auth/logout", {
-                      method: "POST",
-                      skipAuthRefresh: true,
-                    });
-                  } catch {
-                    /* Logout must always clear local session — ignore API errors. */
-                  } finally {
-                    invalidateQueryCache();
-                    clearAuthSessionCookie();
-                    onClose();
-                    router.replace(loginHref);
-                  }
-                })();
-              }}
-            >
-              <LogOut className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
-              {copy.logout}
-            </button>
-          </div>
-        </>
-      ) : null}
-
-      {view === "language" ? (
-        <>
-          <div className="flex items-center gap-1 border-b border-border px-2 py-2">
-            <button
-              type="button"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
-              aria-label={copy.languageBack}
-              onClick={() => setView("root")}
-            >
-              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-            <h2 className="text-sm font-semibold text-ink">{copy.language}</h2>
-          </div>
-
-          <div className="p-2">
-            {LOCALES.map((code) => {
-              const active = locale === code;
-              return (
-                <button
-                  key={code}
-                  type="button"
-                  className={cn(
-                    "flex min-h-10 w-full items-center gap-2.5 rounded-full px-3 text-left text-sm font-medium transition-colors hover:bg-inset",
-                    active ? "text-ink" : "text-muted hover:text-ink",
-                  )}
-                  onClick={() => selectLocale(code)}
-                >
-                  <span className="min-w-0 flex-1">{localeNames[code]}</span>
-                  {active ? (
-                    <Check className="h-4 w-4 shrink-0 text-accent" strokeWidth={2.25} aria-hidden />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      ) : null}
-
-      {view === "theme" ? (
-        <>
-          <div className="flex items-center gap-1 border-b border-border px-2 py-2">
-            <button
-              type="button"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
-              aria-label={copy.themeBack}
-              onClick={() => setView("root")}
-            >
-              <ChevronLeft className="h-4 w-4" strokeWidth={1.75} />
-            </button>
-            <h2 className="text-sm font-semibold text-ink">{copy.theme}</h2>
-          </div>
-
-          <div className="p-2">
-            {THEME_OPTIONS.map(({ value, icon: Icon, labelKey }) => {
-              const active = preference === value;
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  className={cn(
-                    "flex min-h-10 w-full items-center gap-2.5 rounded-full px-3 text-left text-sm font-medium transition-colors hover:bg-inset",
-                    active ? "text-ink" : "text-muted hover:text-ink",
-                  )}
-                  onClick={() => setPreference(value)}
-                >
-                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden />
-                  <span className="min-w-0 flex-1">{copy[labelKey]}</span>
-                  {active ? (
-                    <Check className="h-4 w-4 shrink-0 text-accent" strokeWidth={2.25} aria-hidden />
-                  ) : null}
-                </button>
-              );
-            })}
-          </div>
-        </>
-      ) : null}
+      {body}
     </div>
   );
 }

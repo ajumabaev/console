@@ -24,6 +24,7 @@ import {
   dashboardNavHref,
 } from "@/content/dashboard/messages";
 import { cn } from "@/lib/cn";
+import { useDashboardLayer } from "@/lib/dashboard-layer";
 import {
   fillDateTemplate,
   formatLocaleDate,
@@ -70,11 +71,12 @@ function planDisplayName(
   plan: MePlan | null | undefined,
   labels: DashboardCopy["plan"]["labels"],
 ): string {
-  if (!plan || plan.status === "none" || !plan.code) {
+  if (!plan || plan.status === "none") {
     return labels.start;
   }
+  if (!plan.code) return labels.start;
   const code = plan.code as PlanCode;
-  return labels[code] ?? labels.business;
+  return labels[code] ?? labels.start;
 }
 
 function planStatusLine(
@@ -119,6 +121,11 @@ export function DashboardSidebar({
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
+
+  // Mobile drawer only — desktop rail stays open without exclusive layer ownership.
+  useDashboardLayer(open && !isDesktop, onClose, {
+    id: "dashboard-sidebar",
+  });
 
   /**
    * Icon rail only after mount (`ready`) so SSR/client first paint match.
@@ -307,10 +314,13 @@ export function DashboardSidebar({
   );
 
   const showPlanCard =
-    !iconMode && plan != null && plan.status !== "none" && Boolean(plan.code);
+    !iconMode &&
+    plan != null &&
+    plan.status !== "none" &&
+    (plan.status === "active" || Boolean(plan.code));
 
   const planCard = showPlanCard ? (
-    <div className="m-3 rounded-2xl bg-canvas p-3.5">
+    <div className="m-3 mt-auto shrink-0 rounded-2xl bg-inset p-3.5">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">
         {planDisplayName(plan, copy.plan.labels)}
       </p>
@@ -319,7 +329,7 @@ export function DashboardSidebar({
       </p>
       {onManagePlan ? (
         <Button
-          variant="secondary"
+          variant="outline"
           className="mt-2 h-9 w-full justify-center rounded-full bg-surface text-xs"
           onClick={onManagePlan}
         >
@@ -367,6 +377,14 @@ export function DashboardSidebar({
             href={homeHref}
             size="sm"
             className={cn(iconMode && "gap-0 [&_span]:sr-only")}
+            onClick={() => {
+              if (
+                typeof window !== "undefined" &&
+                window.matchMedia("(max-width: 1023px)").matches
+              ) {
+                onClose();
+              }
+            }}
           />
           <button
             type="button"
@@ -379,7 +397,8 @@ export function DashboardSidebar({
         </div>
         {navList}
         {planCard}
-        {open ? (
+        {/* Only after ready so SSR/first paint never diverge on the resize handle. */}
+        {ready && open ? (
           <div
             role="separator"
             aria-orientation="vertical"

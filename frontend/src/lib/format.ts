@@ -4,6 +4,18 @@ export function formatUzs(amount: string): string {
   return digits.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
+/** Table / detail cells — empty string or null → em dash. */
+export function formatEmptyCell(value: string | null | undefined): string {
+  const bare = (value ?? "").trim();
+  return bare || "—";
+}
+
+/** Order number for tables: `SB-1048` (strips leading `#` / `№`). */
+export function formatOrderRef(number: string | null | undefined): string {
+  const bare = (number ?? "").trim().replace(/^[#№]+/u, "");
+  return bare || "—";
+}
+
 /** Locale tag for `toLocaleDateString` / `toLocaleString`. */
 export function localeTag(locale: string): string {
   if (locale === "ru") return "ru-RU";
@@ -32,7 +44,16 @@ export function formatLocaleDate(
   };
   const tz = options?.timeZone?.trim();
   if (tz) opts.timeZone = tz;
-  return date.toLocaleDateString(localeTag(locale), opts);
+  try {
+    return date.toLocaleDateString(localeTag(locale), opts);
+  } catch {
+    try {
+      delete opts.timeZone;
+      return date.toLocaleDateString(localeTag(locale), opts);
+    } catch {
+      return "";
+    }
+  }
 }
 
 /** Absolute time for notification rows (optional user TZ). */
@@ -54,6 +75,175 @@ export function formatLocaleDateTime(
   const tz = options?.timeZone?.trim();
   if (tz) opts.timeZone = tz;
   return date.toLocaleString(localeTag(locale), opts);
+}
+
+/** Compact timeline stamp: `17 нояб., 14:32` (no year). */
+export function formatTimelineDateTime(
+  iso: string | null | undefined,
+  locale: string,
+  options?: FormatDateOptions,
+): string {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const opts: Intl.DateTimeFormatOptions = {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  };
+  const tz = options?.timeZone?.trim();
+  if (tz) opts.timeZone = tz;
+  const parts = new Intl.DateTimeFormat(localeTag(locale), opts).formatToParts(
+    date,
+  );
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  const month = (parts.find((p) => p.type === "month")?.value ?? "").replace(
+    /\.$/,
+    "",
+  );
+  const hour = parts.find((p) => p.type === "hour")?.value ?? "";
+  const minute = parts.find((p) => p.type === "minute")?.value ?? "";
+  if (!day || !month || !hour || !minute) {
+    return date.toLocaleString(localeTag(locale), opts);
+  }
+  return `${day} ${month}., ${hour}:${minute}`;
+}
+
+function parseChartDate(raw: string): Date | null {
+  const text = raw.trim();
+  if (!/^\d{4}-\d{2}-\d{2}/.test(text)) return null;
+  const date = new Date(text.length === 10 ? `${text}T12:00:00` : text);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export type ChartAxisGranularity = "day" | "month" | "year";
+
+/** Pick how dense X labels should be from the label span. */
+export function chartAxisGranularity(
+  labels: readonly string[],
+): ChartAxisGranularity {
+  const dates = labels
+    .map(parseChartDate)
+    .filter((d): d is Date => d != null);
+  if (dates.length < 2) return "day";
+  const min = dates[0]!.getTime();
+  const max = dates[dates.length - 1]!.getTime();
+  const days = Math.max(1, Math.round((max - min) / 86_400_000) + 1);
+  if (days > 730) return "year";
+  if (days > 45) return "month";
+  return "day";
+}
+
+/**
+ * Compact chart axis label from ISO date.
+ * Granularity adapts: day → `17 нояб.`, month → `нояб. 2026`, year → `2026`.
+ */
+export function formatChartAxisLabel(
+  raw: string | null | undefined,
+  locale: string,
+  granularity: ChartAxisGranularity = "day",
+): string {
+  const text = (raw || "").trim();
+  if (!text) return "";
+  const date = parseChartDate(text);
+  if (!date) return text;
+  const tag = localeTag(locale);
+
+  if (granularity === "year") {
+    return date.toLocaleDateString(tag, { year: "numeric" });
+  }
+
+  if (granularity === "month") {
+    const parts = new Intl.DateTimeFormat(tag, {
+      month: "short",
+      year: "numeric",
+    }).formatToParts(date);
+    const month = (parts.find((p) => p.type === "month")?.value ?? "").replace(
+      /\.$/,
+      "",
+    );
+    const year = parts.find((p) => p.type === "year")?.value ?? "";
+    if (!month || !year) {
+      return date.toLocaleDateString(tag, { month: "short", year: "numeric" });
+    }
+    return `${month}. ${year}`;
+  }
+
+  const parts = new Intl.DateTimeFormat(tag, {
+    month: "short",
+    day: "numeric",
+  }).formatToParts(date);
+  const day = parts.find((p) => p.type === "day")?.value ?? "";
+  const month = (parts.find((p) => p.type === "month")?.value ?? "").replace(
+    /\.$/,
+    "",
+  );
+  if (!day || !month) {
+    return date.toLocaleDateString(tag, {
+      month: "short",
+      day: "numeric",
+    });
+  }
+  return `${day} ${month}.`;
+}
+
+/**
+ * Choose up to `maxTicks` indices evenly along the series (first…last).
+ * Positions stay uniform in plot space — never bucket-by-month (that left
+ * uneven gaps and duplicate month labels).
+ */
+export function pickChartAxisTickIndices(
+  labels: readonly string[],
+  maxTicks = 7,
+): number[] {
+  const n = labels.length;
+  if (n <= 0) return [];
+  if (n <= maxTicks) return Array.from({ length: n }, (_, i) => i);
+  return evenlyPickIndices(n, maxTicks);
+}
+
+/**
+ * Format X ticks for the chosen indices. Starts at span granularity; if two
+ * ticks would share the same text (e.g. two “нояб. 2026”), steps down to a
+ * finer format so labels stay unique.
+ */
+export function formatChartAxisTicks(
+  labels: readonly string[],
+  indices: readonly number[],
+  locale: string,
+): Array<{ index: number; label: string; raw: string }> {
+  const granularity = chartAxisGranularity(labels);
+  const attempt = (g: ChartAxisGranularity) =>
+    indices.map((index) => ({
+      index,
+      label: formatChartAxisLabel(labels[index] ?? "", locale, g),
+      raw: labels[index] ?? "",
+    }));
+
+  let ticks = attempt(granularity);
+  const uniqueCount = () => new Set(ticks.map((t) => t.label).filter(Boolean)).size;
+  if (uniqueCount() < ticks.length && granularity === "year") {
+    ticks = attempt("month");
+  }
+  if (uniqueCount() < ticks.length && granularity !== "day") {
+    ticks = attempt("day");
+  }
+  return ticks;
+}
+
+/** Evenly spaced indices in `0 … n-1`, always including endpoints. */
+function evenlyPickIndices(n: number, maxTicks: number): number[] {
+  if (n <= 0) return [];
+  if (n <= maxTicks) return Array.from({ length: n }, (_, i) => i);
+  const out: number[] = [];
+  const last = n - 1;
+  for (let t = 0; t < maxTicks; t += 1) {
+    const i = Math.round((t / (maxTicks - 1)) * last);
+    if (out[out.length - 1] !== i) out.push(i);
+  }
+  return out;
 }
 
 /** Replace `{date}` in copy templates. */

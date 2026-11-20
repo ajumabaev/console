@@ -10,16 +10,32 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import { NotifyTelegramModal } from "@/components/dashboard/notify-telegram-modal";
+import {
+  PaymentMethodModal,
+  type PaymentMethodPayload,
+} from "@/components/dashboard/payment-method-modal";
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/toast/toast-provider";
 import {
   getBotSettingsCopy,
   type BotSettingsCopy,
 } from "@/content/dashboard/bot-settings";
-import { ApiError } from "@/lib/api-client";
-import { patchBot, revealBotToken } from "@/lib/api-queries";
+import { apiErrorMessage } from "@/lib/api-error-message";
+import {
+  fetchMeShell,
+  patchBot,
+  putPaymentMethod,
+  revealBotToken,
+} from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
-import type { BotResponse } from "@/types/api";
+import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import {
+  QUERY_KEYS,
+  markQueryCacheStale,
+  peekQueryCache,
+} from "@/lib/query-cache";
+import type { BotResponse, MarketSetup, MeShellResponse } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
 type BotSettingsPanelProps = {
@@ -34,49 +50,23 @@ const fieldClass =
 type Baseline = {
   name: string;
   description: string;
-  welcomeOn: boolean;
-  welcome: string;
 };
 
-function Switch({
-  checked,
-  onChange,
-  label,
-}: {
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={cn(
-        "relative h-7 w-12 shrink-0 rounded-full transition-colors",
-        checked ? "bg-accent" : "bg-inset",
-      )}
-    >
-      <span
-        className={cn(
-          "absolute top-0.5 h-6 w-6 rounded-full bg-white transition-transform",
-          checked ? "left-5" : "left-0.5",
-        )}
-      />
-    </button>
-  );
+function apiErrorDetail(error: unknown, fallback: string): string {
+  return apiErrorMessage(error, fallback);
 }
 
-function apiErrorDetail(error: unknown, fallback: string): string {
-  if (error instanceof ApiError) {
-    if (error.detail.trim()) return error.detail;
-    if (error.code.trim()) return error.code;
-  }
-  if (error instanceof Error && error.message.trim()) return error.message;
-  return fallback;
-}
+const EMPTY_MARKET: MarketSetup = {
+  required: false,
+  store_name: "",
+  description: "",
+  bot_username: "",
+  has_token: false,
+  bot_running: false,
+  has_payment_method: false,
+  payment_method: null,
+  notify_telegram: "",
+};
 
 export function BotSettingsPanel({
   locale,
@@ -87,16 +77,20 @@ export function BotSettingsPanel({
   const tokenInputRef = useRef<HTMLInputElement>(null);
   const tokenInputId = useId();
 
+  const { data: meShell, mutate: mutateMeShell } = useCachedQuery(
+    QUERY_KEYS.meShell,
+    () => fetchMeShell(),
+    { staleMs: 45_000 },
+  );
+
+  const [marketSetup, setMarketSetup] = useState<MarketSetup>(EMPTY_MARKET);
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [description, setDescription] = useState("");
-  const [welcomeOn, setWelcomeOn] = useState(true);
   const [welcome, setWelcome] = useState("");
   const [baseline, setBaseline] = useState<Baseline>({
     name: "",
     description: "",
-    welcomeOn: true,
-    welcome: "",
   });
 
   const [tokenVisible, setTokenVisible] = useState(false);
@@ -104,36 +98,49 @@ export function BotSettingsPanel({
   const [tokenEditing, setTokenEditing] = useState(false);
   const [tokenDraft, setTokenDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [paymentsOpen, setPaymentsOpen] = useState(false);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
 
   useEffect(() => {
     if (!bot) return;
     const next: Baseline = {
       name: bot.display_name || "",
       description: bot.description || "",
-      welcomeOn: bot.welcome_enabled,
-      welcome: bot.welcome_message || "",
     };
     setBaseline(next);
     setName(next.name);
     setUsername(bot.username || "");
     setDescription(next.description);
-    setWelcomeOn(next.welcomeOn);
-    setWelcome(next.welcome);
+    setWelcome(bot.welcome_message || "");
     setTokenValue("");
     setTokenVisible(false);
     setTokenEditing(false);
     setTokenDraft("");
   }, [bot]);
 
+  useEffect(() => {
+    if (!meShell?.market_setup) return;
+    setMarketSetup(meShell.market_setup);
+  }, [meShell]);
+
   const dirty =
     name !== baseline.name ||
     description !== baseline.description ||
-    welcomeOn !== baseline.welcomeOn ||
-    welcome !== baseline.welcome ||
     (tokenEditing && tokenDraft.trim().length > 0);
 
   const masked = bot?.token_masked || copy.general.tokenMasked;
   const hasToken = Boolean(bot?.has_token);
+  const botUsername = bot?.username || marketSetup.bot_username || "";
+
+  const syncMarketSetup = (next: MarketSetup) => {
+    setMarketSetup(next);
+    const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+    if (cached) {
+      mutateMeShell({ ...cached, market_setup: next });
+    }
+    markQueryCacheStale(QUERY_KEYS.meSettings);
+  };
 
   const startTokenEdit = () => {
     setTokenEditing(true);
@@ -148,6 +155,17 @@ export function BotSettingsPanel({
     setTokenEditing(false);
     setTokenDraft("");
     setTokenVisible(false);
+  };
+
+  const copyUsername = async () => {
+    const value = username.replace(/^@+/, "").trim();
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      showToast(copy.copied, "success");
+    } catch (error: unknown) {
+      showToast(apiErrorDetail(error, copy.general.copyUsername), "error");
+    }
   };
 
   const copyToken = async () => {
@@ -191,8 +209,6 @@ export function BotSettingsPanel({
       const next = await patchBot({
         display_name: name,
         description,
-        welcome_enabled: welcomeOn,
-        welcome_message: welcome,
         ...(tokenEditing && tokenDraft.trim()
           ? { token: tokenDraft.trim() }
           : {}),
@@ -200,13 +216,10 @@ export function BotSettingsPanel({
       setBaseline({
         name: next.display_name || "",
         description: next.description || "",
-        welcomeOn: next.welcome_enabled,
-        welcome: next.welcome_message || "",
       });
       setName(next.display_name || "");
       setUsername(next.username || "");
       setDescription(next.description || "");
-      setWelcomeOn(next.welcome_enabled);
       setWelcome(next.welcome_message || "");
       setTokenValue("");
       setTokenVisible(false);
@@ -215,9 +228,7 @@ export function BotSettingsPanel({
       onSaved?.();
       showToast(copy.saved, "success");
       if (next.telegram?.profile_ok === false) {
-        const detail =
-          next.telegram.last_error_detail?.trim() || copy.profilePartial;
-        showToast(detail, "warning");
+        showToast(copy.profilePartial, "warning");
       }
     } catch (error: unknown) {
       // Critical Telegram fail (webhook / getMe) → HTTP error; never success toast.
@@ -229,6 +240,24 @@ export function BotSettingsPanel({
     }
   };
 
+  const onSavePayment = async (payload: PaymentMethodPayload) => {
+    setSavingPayment(true);
+    try {
+      const result = await putPaymentMethod(payload);
+      syncMarketSetup(result.market_setup);
+      showToast(copy.paymentsModal.saved, "success");
+      setPaymentsOpen(false);
+    } catch (error: unknown) {
+      showToast(
+        apiErrorDetail(error, copy.paymentsModal.saveFailed),
+        "error",
+      );
+      throw error instanceof Error ? error : new Error(String(error));
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
   const tokenFieldValue = tokenEditing
     ? tokenDraft
     : tokenVisible
@@ -236,55 +265,85 @@ export function BotSettingsPanel({
       : masked;
 
   return (
-    <form
-      method="post"
-      onSubmit={(event) => void onSave(event)}
-      className="grid gap-4 xl:grid-cols-2"
-    >
-      <div className="flex flex-col gap-4">
-        <GeneralCard
-          copy={copy}
-          name={name}
-          username={username}
-          description={description}
-          tokenInputId={tokenInputId}
-          tokenInputRef={tokenInputRef}
-          tokenEditing={tokenEditing}
-          tokenVisible={tokenVisible}
-          tokenFieldValue={tokenFieldValue}
-          hasToken={hasToken}
-          onName={setName}
-          onDescription={setDescription}
-          onTokenDraft={setTokenDraft}
-          onStartTokenEdit={startTokenEdit}
-          onCancelTokenEdit={cancelTokenEdit}
-          onToggleToken={() => void onRevealToggle()}
-          onCopyToken={() => void copyToken()}
-        />
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <WelcomeCard
-          copy={copy}
-          value={welcome}
-          enabled={welcomeOn}
-          onChange={setWelcome}
-          onToggle={() => setWelcomeOn((v) => !v)}
-        />
-        <IntegrationsCard copy={copy} />
-        <div className="flex justify-end">
-          <Button
-            type="submit"
-            variant="accent"
-            className="h-10 w-fit rounded-full px-4 text-sm"
-            disabled={!dirty}
-            loading={saving}
-          >
-            {copy.save}
-          </Button>
+    <>
+      <form
+        method="post"
+        onSubmit={(event) => void onSave(event)}
+        className="grid min-w-0 items-start gap-4 sm:grid-cols-2"
+      >
+        <div className="flex min-w-0 flex-col gap-4">
+          <GeneralCard
+            copy={copy}
+            name={name}
+            username={username}
+            description={description}
+            tokenInputId={tokenInputId}
+            tokenInputRef={tokenInputRef}
+            tokenEditing={tokenEditing}
+            tokenVisible={tokenVisible}
+            tokenFieldValue={tokenFieldValue}
+            hasToken={hasToken}
+            onName={setName}
+            onDescription={setDescription}
+            onTokenDraft={setTokenDraft}
+            onStartTokenEdit={startTokenEdit}
+            onCancelTokenEdit={cancelTokenEdit}
+            onToggleToken={() => void onRevealToggle()}
+            onCopyUsername={() => void copyUsername()}
+            onCopyToken={() => void copyToken()}
+          />
         </div>
-      </div>
-    </form>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <WelcomeCard copy={copy} value={welcome} />
+          <IntegrationsCard
+            copy={copy}
+            hasPayment={marketSetup.has_payment_method}
+            hasNotify={Boolean(marketSetup.notify_telegram.trim())}
+            onOpenPayments={() => setPaymentsOpen(true)}
+            onOpenNotifications={() => setNotifyOpen(true)}
+          />
+          <div className="flex justify-end max-sm:block">
+            <Button
+              type="submit"
+              variant="accent"
+              className="h-10 w-full rounded-full px-4 text-sm sm:w-fit"
+              disabled={!dirty}
+              loading={saving}
+            >
+              {copy.save}
+            </Button>
+          </div>
+        </div>
+      </form>
+
+      <PaymentMethodModal
+        open={paymentsOpen}
+        mode="settings"
+        copy={copy.paymentsModal}
+        initial={marketSetup.payment_method}
+        submitting={savingPayment}
+        onSave={onSavePayment}
+        onClose={() => {
+          if (!savingPayment) setPaymentsOpen(false);
+        }}
+      />
+
+      <NotifyTelegramModal
+        open={notifyOpen}
+        copy={copy.notificationsModal}
+        initialUsername={marketSetup.notify_telegram}
+        botUsername={botUsername}
+        onSaved={(notifyTelegram) => {
+          syncMarketSetup({
+            ...marketSetup,
+            notify_telegram: notifyTelegram,
+          });
+          showToast(copy.notificationsModal.saved, "success");
+        }}
+        onClose={() => setNotifyOpen(false)}
+      />
+    </>
   );
 }
 
@@ -305,6 +364,7 @@ function GeneralCard({
   onStartTokenEdit,
   onCancelTokenEdit,
   onToggleToken,
+  onCopyUsername,
   onCopyToken,
 }: {
   copy: BotSettingsCopy;
@@ -323,16 +383,18 @@ function GeneralCard({
   onStartTokenEdit: () => void;
   onCancelTokenEdit: () => void;
   onToggleToken: () => void;
+  onCopyUsername: () => void;
   onCopyToken: () => void;
 }) {
+  const usernameDisplay = username.replace(/^@+/, "").trim();
   return (
-    <section className="rounded-2xl bg-surface p-4 sm:p-5">
+    <section className="min-w-0 rounded-2xl bg-surface p-4 sm:p-5">
       <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
         {copy.general.title}
       </h2>
 
-      <div className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
+      <div className="min-w-0 space-y-3">
+        <div className="grid min-w-0 gap-3 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-muted">
               {copy.general.name}
@@ -345,23 +407,31 @@ function GeneralCard({
               className={fieldClass}
             />
           </label>
-          <label className="block space-y-1.5">
+          <div className="block space-y-1.5">
             <span className="text-xs font-medium text-muted">
               {copy.general.username}
             </span>
-            <input
-              type="text"
-              value={username}
-              readOnly
-              tabIndex={-1}
-              autoComplete="off"
-              aria-readonly="true"
-              className={cn(fieldClass, "cursor-default opacity-60")}
-            />
-            <span className="block text-xs text-muted">
-              {copy.general.usernameHint}
-            </span>
-          </label>
+            <div className="relative">
+              <input
+                type="text"
+                readOnly
+                tabIndex={-1}
+                value={usernameDisplay || "—"}
+                className={cn(fieldClass, "cursor-default pr-11")}
+                onFocus={(e) => e.currentTarget.blur()}
+                aria-label={copy.general.username}
+              />
+              <button
+                type="button"
+                className="absolute inset-y-0 right-1.5 my-auto inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:opacity-40"
+                aria-label={copy.general.copyUsername}
+                disabled={!usernameDisplay}
+                onClick={onCopyUsername}
+              >
+                <Copy className="h-3.5 w-3.5" strokeWidth={1.75} />
+              </button>
+            </div>
+          </div>
         </div>
 
         <label className="block space-y-1.5">
@@ -383,7 +453,7 @@ function GeneralCard({
           >
             {copy.general.token}
           </label>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl bg-inset py-1.5 pl-2 pr-1.5">
               <input
                 id={tokenInputId}
@@ -443,63 +513,61 @@ function GeneralCard({
 function WelcomeCard({
   copy,
   value,
-  enabled,
-  onChange,
-  onToggle,
 }: {
   copy: BotSettingsCopy;
   value: string;
-  enabled: boolean;
-  onChange: (v: string) => void;
-  onToggle: () => void;
 }) {
   return (
-    <section className="rounded-2xl bg-surface p-4 sm:p-5">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-ink sm:text-base">
-          {copy.welcome.title}
-        </h2>
-        <Switch
-          checked={enabled}
-          onChange={onToggle}
-          label={copy.welcome.title}
-        />
-      </div>
-      <textarea
-        rows={7}
-        value={value}
-        disabled={!enabled}
-        onChange={(e) => onChange(e.target.value)}
-        maxLength={copy.welcome.maxLength}
+    <section className="min-w-0 rounded-2xl bg-surface p-4 sm:p-5">
+      <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
+        {copy.welcome.title}
+      </h2>
+      <div
         className={cn(
           fieldClass,
-          "min-h-[10rem] resize-none disabled:opacity-60",
+          "min-h-[10rem] break-words whitespace-pre-wrap opacity-80 [overflow-wrap:anywhere]",
         )}
-      />
-      <p className="mt-3 text-left text-xs tabular-nums text-muted">
-        {value.length}/{copy.welcome.maxLength}
-      </p>
+      >
+        {value.trim() || "—"}
+      </div>
     </section>
   );
 }
 
-function IntegrationsCard({ copy }: { copy: BotSettingsCopy }) {
+function IntegrationsCard({
+  copy,
+  hasPayment,
+  hasNotify,
+  onOpenPayments,
+  onOpenNotifications,
+}: {
+  copy: BotSettingsCopy;
+  hasPayment: boolean;
+  hasNotify: boolean;
+  onOpenPayments: () => void;
+  onOpenNotifications: () => void;
+}) {
   return (
-    <section className="rounded-2xl bg-surface p-4 sm:p-5">
+    <section className="min-w-0 rounded-2xl bg-surface p-4 sm:p-5">
       <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
         {copy.integrations.title}
       </h2>
-      <ul className="space-y-2">
+      <ul className="min-w-0 space-y-2">
         {copy.integrations.items.map((item) => {
           const Icon = item.id === "payments" ? CreditCard : Bell;
+          const connected =
+            item.id === "payments" ? hasPayment : hasNotify;
+          const onOpen =
+            item.id === "payments" ? onOpenPayments : onOpenNotifications;
           return (
-            <li key={item.id}>
+            <li key={item.id} className="min-w-0">
               <button
                 type="button"
-                className="flex w-full items-center gap-3 rounded-2xl bg-inset px-3 py-3 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--inset)_80%,var(--accent))]"
+                className="flex w-full min-w-0 items-center gap-2.5 rounded-2xl bg-inset px-3 py-3 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--inset)_80%,var(--accent))]"
                 aria-label={`${item.label}, ${copy.integrations.open}`}
+                onClick={onOpen}
               >
-                <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface text-ink">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-ink">
                   <Icon
                     className="h-4 w-4"
                     strokeWidth={1.75}
@@ -509,11 +577,20 @@ function IntegrationsCard({ copy }: { copy: BotSettingsCopy }) {
                 <span className="min-w-0 flex-1 text-sm font-medium text-ink">
                   {item.label}
                 </span>
-                <span className="inline-flex min-h-7 items-center rounded-full bg-[color-mix(in_srgb,var(--success)_16%,transparent)] px-2.5 text-[11px] font-semibold text-success">
-                  {copy.integrations.connected}
+                <span
+                  className={cn(
+                    "inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                    connected
+                      ? "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success"
+                      : "bg-surface text-muted",
+                  )}
+                >
+                  {connected
+                    ? copy.integrations.connected
+                    : copy.integrations.notConnected}
                 </span>
                 <ChevronRight
-                  className="h-4 w-4 text-muted"
+                  className="h-4 w-4 shrink-0 text-muted"
                   strokeWidth={1.75}
                   aria-hidden
                 />

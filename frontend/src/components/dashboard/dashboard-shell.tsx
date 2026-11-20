@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -24,22 +25,45 @@ import {
 } from "@/content/dashboard/messages";
 import { getCategoryCreateCopy } from "@/content/dashboard/category-create";
 import { getCategoryEditCopy } from "@/content/dashboard/category-edit";
+import { getCustomerEditCopy } from "@/content/dashboard/customer-edit";
+import { getNotificationsPanelCopy } from "@/content/dashboard/notifications";
+import { getOrderDetailCopy } from "@/content/dashboard/order-detail";
 import { getProductCreateCopy } from "@/content/dashboard/product-create";
+import { getProductEditCopy } from "@/content/dashboard/product-edit";
 import { showToast } from "@/components/toast/toast-provider";
 import { ApiError } from "@/lib/api-client";
+import { apiErrorMessage } from "@/lib/api-error-message";
 import {
   completeStoreSetup,
+  createProduct,
   fetchMeShell,
   postNavSeen,
+  putPaymentMethod,
   selectBillingPlan,
+  uploadMedia,
 } from "@/lib/api-queries";
+import {
+  computeStoreQueriesEnabled,
+  isPlanLocked,
+  setStoreDataEnabled,
+  StoreQueriesEnabledProvider,
+} from "@/lib/dashboard-gate";
 import { PLAN_REQUIRED_EVENT } from "@/lib/dashboard-query-error";
 import { filterDashboardNav } from "@/lib/dashboard-permissions";
+import {
+  DashboardPageTitleProvider,
+  useDashboardPageTitleOverride,
+} from "@/lib/dashboard-page-title";
 import { getLocaleFromPathname, localizePath } from "@/lib/locale";
 import {
+  DASHBOARD_DESKTOP_MQ,
   SIDEBAR_DEFAULT_WIDTH,
   getClientSidebarWidth,
+  isDashboardDesktopViewport,
+  markSidebarBootReady,
+  persistSidebarOpen,
   persistSidebarWidth,
+  readStoredSidebarOpen,
 } from "@/lib/sidebar";
 import {
   QUERY_KEYS,
@@ -64,6 +88,9 @@ const EMPTY_MARKET_SETUP: MarketSetup = {
   description: "",
   bot_username: "",
   has_token: false,
+  bot_running: false,
+  has_payment_method: false,
+  payment_method: null,
   notify_telegram: "",
 };
 
@@ -119,6 +146,18 @@ function resolvePageTitle(
   if (pathMatches(pathname, localizePath("/dashboard/products/new", locale))) {
     return getProductCreateCopy(locale).title;
   }
+  const productsBase = localizePath("/dashboard/products", locale);
+  if (
+    pathname.startsWith(`${productsBase}/`) &&
+    !pathMatches(pathname, localizePath("/dashboard/products/new", locale))
+  ) {
+    const productId = pathname.slice(productsBase.length + 1).split("/")[0];
+    const productCopy = getProductEditCopy(locale);
+    if (productId && /^\d+$/.test(productId)) {
+      return productCopy.titleWithId.replace("{id}", productId);
+    }
+    return productCopy.title;
+  }
   if (pathMatches(pathname, localizePath("/dashboard/categories/new", locale))) {
     return getCategoryCreateCopy(locale).title;
   }
@@ -127,17 +166,41 @@ function resolvePageTitle(
     pathname.startsWith(`${categoriesBase}/`) &&
     !pathMatches(pathname, localizePath("/dashboard/categories/new", locale))
   ) {
-    return getCategoryEditCopy(locale).title;
+    const categoryId = pathname.slice(categoriesBase.length + 1).split("/")[0];
+    const categoryCopy = getCategoryEditCopy(locale);
+    if (categoryId && /^\d+$/.test(categoryId)) {
+      return categoryCopy.titleWithId.replace("{id}", categoryId);
+    }
+    return categoryCopy.title;
+  }
+  const customersBase = localizePath("/dashboard/customers", locale);
+  if (pathname.startsWith(`${customersBase}/`)) {
+    const customerId = pathname.slice(customersBase.length + 1).split("/")[0];
+    const customerCopy = getCustomerEditCopy(locale);
+    if (customerId && /^\d+$/.test(customerId)) {
+      return customerCopy.titleWithId.replace("{id}", customerId);
+    }
+    return customerCopy.title;
+  }
+  const ordersBase = localizePath("/dashboard/orders", locale);
+  if (pathname.startsWith(`${ordersBase}/`)) {
+    return getOrderDetailCopy(locale).title;
+  }
+  if (pathMatches(pathname, localizePath("/dashboard/notifications", locale))) {
+    return getNotificationsPanelCopy(locale).title;
   }
   return copy.pageTitles[navKey];
 }
 
-function isPlanLocked(plan: MePlan | null | undefined): boolean {
-  if (!plan) return false;
-  return plan.status === "none" || plan.status === "expired";
+export function DashboardShell(props: DashboardShellProps) {
+  return (
+    <DashboardPageTitleProvider>
+      <DashboardShellInner {...props} />
+    </DashboardPageTitleProvider>
+  );
 }
 
-export function DashboardShell({
+function DashboardShellInner({
   copy,
   locale,
   permissions = null,
@@ -155,7 +218,9 @@ export function DashboardShell({
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useLocalizedRouter();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Always closed on SSR + first client paint (match HTML). Boot CSS keeps
+  // desktop rail visually open until useLayoutEffect syncs real state.
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
   const [sidebarReady, setSidebarReady] = useState(false);
   const [plan, setPlan] = useState<MePlan | null>(planProp);
@@ -165,8 +230,14 @@ export function DashboardShell({
   );
   const [manageOpen, setManageOpen] = useState(false);
   const [forcePlanModal, setForcePlanModal] = useState(false);
+  /** Keep plan modal open on success until dismiss — then market gate may open. */
+  const [holdPlanSuccess, setHoldPlanSuccess] = useState(false);
+  /** Keep market gate open for first-product / success after setup in this session. */
+  const [holdMarketFirstProduct, setHoldMarketFirstProduct] = useState(false);
   const [selectingPlan, setSelectingPlan] = useState(false);
   const [submittingSetup, setSubmittingSetup] = useState(false);
+  const [savingPayment, setSavingPayment] = useState(false);
+  const [publishingFirstProduct, setPublishingFirstProduct] = useState(false);
   const [userDisplayName, setUserDisplayName] = useState(() =>
     formatUserDisplayName(userFirstName, userLastName),
   );
@@ -175,8 +246,40 @@ export function DashboardShell({
     const width = getClientSidebarWidth();
     setSidebarWidth(width);
     persistSidebarWidth(width);
+    const desktop = isDashboardDesktopViewport();
+    setSidebarOpen(desktop ? readStoredSidebarOpen() : false);
     setSidebarReady(true);
+    markSidebarBootReady();
+
+    const mq = window.matchMedia(DASHBOARD_DESKTOP_MQ);
+    const onViewportChange = () => {
+      if (mq.matches) {
+        setSidebarOpen(readStoredSidebarOpen());
+      } else {
+        setSidebarOpen(false);
+      }
+    };
+    mq.addEventListener("change", onViewportChange);
+    return () => mq.removeEventListener("change", onViewportChange);
   }, []);
+
+  const setSidebarOpenSafe = useCallback(
+    (next: boolean | ((prev: boolean) => boolean)) => {
+      setSidebarOpen((prev) => {
+        const value = typeof next === "function" ? next(prev) : next;
+        if (isDashboardDesktopViewport()) {
+          persistSidebarOpen(value);
+          document.documentElement.dataset.sidebarOpen = value ? "1" : "0";
+          document.documentElement.style.setProperty(
+            "--sidebar-boot-offset",
+            value ? `${sidebarWidth}px` : "0px",
+          );
+        }
+        return value;
+      });
+    },
+    [sidebarWidth],
+  );
 
   useEffect(() => {
     setPlan(planProp);
@@ -225,14 +328,33 @@ export function DashboardShell({
     () => resolveNavKey(pathname, pathLocale),
     [pathname, pathLocale],
   );
+  const titleOverride = useDashboardPageTitleOverride();
   const pageTitle = useMemo(
-    () => resolvePageTitle(pathname, pathLocale, navKey, copy),
-    [pathname, pathLocale, navKey, copy],
+    () =>
+      titleOverride ??
+      resolvePageTitle(pathname, pathLocale, navKey, copy),
+    [titleOverride, pathname, pathLocale, navKey, copy],
   );
   const planLocked = isPlanLocked(plan) || forcePlanModal;
-  const marketLocked = !planLocked && marketSetup.required;
-  const blockingModal = planLocked;
-  const modalOpen = blockingModal || manageOpen;
+  const planModalOpen =
+    planLocked || manageOpen || holdPlanSuccess;
+  const marketSetupRequired =
+    !planLocked && !holdPlanSuccess && marketSetup.required;
+  const marketModalOpen =
+    marketSetupRequired ||
+    (!planLocked && !holdPlanSuccess && holdMarketFirstProduct);
+  const marketLocked = marketSetupRequired;
+  const blockingModal = planLocked && !holdPlanSuccess;
+  const storeQueriesEnabled = computeStoreQueriesEnabled(
+    plan,
+    forcePlanModal,
+    marketSetup,
+  );
+
+  useLayoutEffect(() => {
+    setStoreDataEnabled(storeQueriesEnabled);
+    return () => setStoreDataEnabled(false);
+  }, [storeQueriesEnabled]);
 
   useLayoutEffect(() => {
     /* Keep class in sync for soft-nav; first paint is locked by layout boot script. */
@@ -250,6 +372,7 @@ export function DashboardShell({
   }, [planLocked, navKey, router]);
 
   useEffect(() => {
+    if (!storeQueriesEnabled) return;
     if (navKey !== "orders" && navKey !== "customers") return;
     let cancelled = false;
     void postNavSeen({ section: navKey })
@@ -270,13 +393,18 @@ export function DashboardShell({
     return () => {
       cancelled = true;
     };
-  }, [navKey]);
+  }, [navKey, storeQueriesEnabled]);
 
   const refreshMeShell = async () => {
     markQueryCacheStale(QUERY_KEYS.meShell);
     const next = await fetchMeShell();
     writeQueryCache(QUERY_KEYS.meShell, next);
-    setPlan(next.plan);
+    // Keep prior active plan if shell briefly omits it (cache race / partial payload).
+    setPlan((prev) => {
+      if (next.plan) return next.plan;
+      if (prev?.status === "active") return prev;
+      return next.plan;
+    });
     setNavBadges(next.nav_badges);
     setMarketSetup(next.market_setup ?? EMPTY_MARKET_SETUP);
     setUserDisplayName(
@@ -296,12 +424,13 @@ export function DashboardShell({
       }
       markQueryCacheStale(QUERY_KEYS.meSettings);
       markQueryCacheStale(QUERY_KEYS.billingSummary);
-      await refreshMeShell().catch(() => undefined);
+      // Hold plan success UI before market gate (market has higher z-index).
+      setHoldPlanSuccess(true);
       setForcePlanModal(false);
-      setManageOpen(true);
+      setManageOpen(false);
+      await refreshMeShell().catch(() => undefined);
     } catch (error: unknown) {
-      const detail =
-        error instanceof ApiError ? error.detail : "Failed to select plan";
+      const detail = apiErrorMessage(error, copy.errors.generic);
       showToast(detail, "error");
       throw error instanceof Error ? error : new Error(detail);
     } finally {
@@ -309,16 +438,22 @@ export function DashboardShell({
     }
   };
 
-  const onCompleteSetup = async (payload: {
+  const onClosePlanModal = () => {
+    setForcePlanModal(false);
+    setManageOpen(false);
+    setHoldPlanSuccess(false);
+  };
+
+  const onContinueSetup = async (payload: {
     name: string;
     description: string;
     bot_token: string;
     bot_username: string;
-    notify_telegram: string;
   }) => {
     setSubmittingSetup(true);
     try {
       const nextSetup = await completeStoreSetup(payload);
+      // required stays true until card is saved — no first-product hold yet.
       setMarketSetup(nextSetup);
       const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
       if (cached) {
@@ -331,100 +466,191 @@ export function DashboardShell({
       markQueryCacheStale(QUERY_KEYS.bot);
       await refreshMeShell().catch(() => undefined);
     } catch (error: unknown) {
-      const detail =
-        error instanceof ApiError
-          ? error.detail
-          : copy.marketGate.saveFailed;
-      showToast(detail || copy.marketGate.saveFailed, "error");
+      // Token may already be persisted while bot_running is still false —
+      // refresh so the form can treat the token as optional on retry.
+      await refreshMeShell().catch(() => undefined);
+      if (
+        error instanceof ApiError &&
+        (error.code === "TELEGRAM_GET_ME_FAILED" ||
+          error.code === "BOT_START_FAILED" ||
+          error.code === "BOT_TOKEN_ALREADY_IN_USE")
+      ) {
+        throw error;
+      }
+      const detail = apiErrorMessage(error, copy.marketGate.saveFailed);
+      showToast(detail, "error");
+      // Must reject so market-gate stays on form (does not advance to payment).
+      throw error instanceof Error ? error : new Error(detail);
     } finally {
       setSubmittingSetup(false);
     }
   };
 
-  const resolvedOffset = sidebarOpen ? `${sidebarWidth}px` : "0px";
-  const bootOffset = sidebarOpen
-    ? "var(--sidebar-boot-width, 240px)"
-    : "0px";
+  const onSavePayment = async (payload: {
+    card_number: string;
+    holder_first_name: string;
+    holder_last_name: string;
+  }): Promise<MarketSetup> => {
+    setSavingPayment(true);
+    try {
+      const result = await putPaymentMethod(payload);
+      const nextSetup = result.market_setup;
+      if (!nextSetup.required) {
+        setHoldMarketFirstProduct(true);
+      }
+      setMarketSetup(nextSetup);
+      const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+      if (cached) {
+        writeQueryCache(QUERY_KEYS.meShell, {
+          ...cached,
+          market_setup: nextSetup,
+        });
+      }
+      markQueryCacheStale(QUERY_KEYS.meSettings);
+      await refreshMeShell().catch(() => undefined);
+      return nextSetup;
+    } catch (error: unknown) {
+      const detail = apiErrorMessage(
+        error,
+        copy.marketGate.paymentSaveFailed,
+      );
+      showToast(detail, "error");
+      throw error instanceof Error ? error : new Error(detail);
+    } finally {
+      setSavingPayment(false);
+    }
+  };
 
+  const onPublishFirstProduct = async (payload: {
+    name: string;
+    price: string;
+    photo: File | null;
+  }) => {
+    setPublishingFirstProduct(true);
+    try {
+      let coverMediaId: string | null = null;
+      if (payload.photo) {
+        const media = await uploadMedia(payload.photo);
+        coverMediaId = media.id;
+      }
+      await createProduct({
+        name: payload.name,
+        sku: "",
+        price: payload.price,
+        // stock <= 0 forces out_of_stock on the backend — publish in stock.
+        stock: 1,
+        status: "active",
+        tone: null,
+        cover_media_id: coverMediaId,
+      });
+      markQueryCacheStale(QUERY_KEYS.products);
+    } catch (error: unknown) {
+      const detail = apiErrorMessage(error, copy.marketGate.saveFailed);
+      showToast(detail, "error");
+      throw error instanceof Error ? error : new Error(detail);
+    } finally {
+      setPublishingFirstProduct(false);
+    }
+  };
+
+  const onCloseMarketModal = () => {
+    setHoldMarketFirstProduct(false);
+  };
+
+  const resolvedOffset = sidebarOpen ? `${sidebarWidth}px` : "0px";
+  // Boot script sets --sidebar-boot-offset before paint (open width or 0).
+  const bootOffset = "var(--sidebar-boot-offset, 0px)";
+
+  // Home stays mounted behind plan/market gates (zeroed overview illusion).
   const showChildren =
-    (!planLocked || navKey === "home") && !marketLocked;
+    navKey === "home" || (!planLocked && !marketLocked);
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-canvas text-ink">
-      <PreferenceSync
-        locale={pathLocale}
-        timezone={userTimezone}
-        userLocale={userLocale}
-        enabled
-      />
-      <DashboardRouteWarmup />
-      <DashboardSidebar
-        copy={copy}
-        locale={pathLocale}
-        navKeys={navKeys}
-        open={sidebarOpen}
-        width={sidebarWidth}
-        ready={sidebarReady}
-        plan={plan}
-        navBadges={navBadges}
-        planLocked={planLocked || marketLocked}
-        userTimezone={userTimezone}
-        onManagePlan={
-          marketLocked ? undefined : () => setManageOpen(true)
-        }
-        onWidthChange={setSidebarWidth}
-        onClose={() => setSidebarOpen(false)}
-      />
-      <div
-        className="flex h-dvh min-w-0 flex-1 flex-col lg:pl-[var(--sidebar-offset)]"
-        suppressHydrationWarning
-        style={
-          {
-            "--sidebar-offset": sidebarReady ? resolvedOffset : bootOffset,
-          } as CSSProperties
-        }
-      >
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <DashboardTopbar
-            copy={copy}
-            locale={pathLocale}
-            pageTitle={pageTitle}
-            sidebarOpen={sidebarOpen}
-            onSidebarToggle={() => setSidebarOpen((prev) => !prev)}
-            stores={stores}
-            currentStoreId={currentStoreId}
-            isPlatformAdmin={isPlatformAdmin}
-            userDisplayName={userDisplayName}
-          />
-          <main className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5">
-            {showChildren ? children : null}
-          </main>
+    <StoreQueriesEnabledProvider value={storeQueriesEnabled}>
+      <div className="flex h-dvh min-w-[380px] overflow-hidden bg-canvas text-ink">
+        <PreferenceSync
+          locale={pathLocale}
+          timezone={userTimezone}
+          userLocale={userLocale}
+          enabled
+        />
+        <DashboardRouteWarmup enabled={storeQueriesEnabled} />
+        <DashboardSidebar
+          copy={copy}
+          locale={pathLocale}
+          navKeys={navKeys}
+          open={sidebarOpen}
+          width={sidebarWidth}
+          ready={sidebarReady}
+          plan={plan}
+          navBadges={navBadges}
+          planLocked={planLocked || marketLocked}
+          userTimezone={userTimezone}
+          onManagePlan={
+            marketLocked ? undefined : () => setManageOpen(true)
+          }
+          onWidthChange={setSidebarWidth}
+          onClose={() => setSidebarOpenSafe(false)}
+        />
+        <div
+          className="flex h-dvh min-w-0 flex-1 flex-col lg:pl-[var(--sidebar-offset)]"
+          suppressHydrationWarning
+          style={
+            {
+              "--sidebar-offset": sidebarReady ? resolvedOffset : bootOffset,
+            } as CSSProperties
+          }
+        >
+          <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto">
+            <DashboardTopbar
+              copy={copy}
+              locale={pathLocale}
+              pageTitle={pageTitle}
+              sidebarOpen={sidebarOpen}
+              onSidebarToggle={() => setSidebarOpenSafe((prev) => !prev)}
+              stores={stores}
+              currentStoreId={currentStoreId}
+              isPlatformAdmin={isPlatformAdmin}
+              userDisplayName={userDisplayName}
+            />
+            <main className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5">
+              {showChildren ? children : null}
+            </main>
+          </div>
         </div>
+
+        <PlanGateModal
+          plan={plan}
+          open={planModalOpen}
+          blocking={blockingModal}
+          locale={pathLocale}
+          selecting={selectingPlan}
+          successTitle={copy.plan.successTitle}
+          successText={copy.plan.successText}
+          successContinue={copy.plan.successContinue}
+          paymentTitle={copy.plan.paymentTitle}
+          paymentContinue={copy.plan.paymentContinue}
+          paymentClick={copy.plan.paymentClick}
+          paymentPayme={copy.plan.paymentPayme}
+          onSelect={onSelectPlan}
+          onClose={onClosePlanModal}
+        />
+
+        <MarketGateModal
+          open={marketModalOpen}
+          blocking={marketSetup.required}
+          copy={copy.marketGate}
+          initial={marketSetup}
+          botUsername={marketSetup.bot_username}
+          submitting={submittingSetup}
+          savingPayment={savingPayment}
+          publishing={publishingFirstProduct}
+          onContinueSetup={onContinueSetup}
+          onSavePayment={onSavePayment}
+          onPublishProduct={onPublishFirstProduct}
+          onClose={onCloseMarketModal}
+        />
       </div>
-
-      <PlanGateModal
-        plan={plan}
-        open={modalOpen}
-        blocking={blockingModal}
-        locale={pathLocale}
-        selecting={selectingPlan}
-        successTitle={copy.plan.successTitle}
-        successText={copy.plan.successText}
-        successContinue={copy.plan.successContinue}
-        onSelect={onSelectPlan}
-        onClose={() => {
-          setForcePlanModal(false);
-          setManageOpen(false);
-        }}
-      />
-
-      <MarketGateModal
-        open={marketLocked}
-        copy={copy.marketGate}
-        initial={marketSetup}
-        submitting={submittingSetup}
-        onSubmit={onCompleteSetup}
-      />
-    </div>
+    </StoreQueriesEnabledProvider>
   );
 }

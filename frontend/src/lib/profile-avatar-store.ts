@@ -21,7 +21,7 @@ function hydrate() {
   hydrated = true;
 
   const boot = window.__STOREBOX_PROFILE_AVATAR__;
-  if (typeof boot === "string" && boot.startsWith("data:image/")) {
+  if (typeof boot === "string" && isAvatarUrl(boot)) {
     avatarUrl = boot;
     return;
   }
@@ -32,10 +32,19 @@ function hydrate() {
 
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    avatarUrl = stored && stored.startsWith("data:image/") ? stored : null;
+    avatarUrl = stored && isAvatarUrl(stored) ? stored : null;
   } catch {
     avatarUrl = null;
   }
+}
+
+function isAvatarUrl(value: string): boolean {
+  return (
+    value.startsWith("data:image/") ||
+    value.startsWith("https://") ||
+    value.startsWith("http://") ||
+    value.startsWith("/")
+  );
 }
 
 export function getProfileAvatarUrl(): string | null {
@@ -45,12 +54,16 @@ export function getProfileAvatarUrl(): string | null {
 
 export function setProfileAvatarUrl(url: string | null): void {
   hydrate();
-  avatarUrl = url;
+  const next = url && isAvatarUrl(url) ? url : null;
+  avatarUrl = next;
   if (typeof window !== "undefined") {
-    window.__STOREBOX_PROFILE_AVATAR__ = url;
+    window.__STOREBOX_PROFILE_AVATAR__ = next;
     try {
-      if (url) {
-        window.localStorage.setItem(STORAGE_KEY, url);
+      if (next) {
+        // Persist only remote/media URLs — skip huge data: URLs.
+        if (!next.startsWith("data:")) {
+          window.localStorage.setItem(STORAGE_KEY, next);
+        }
         document.documentElement.setAttribute("data-has-avatar", "1");
       } else {
         window.localStorage.removeItem(STORAGE_KEY);

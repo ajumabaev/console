@@ -2,6 +2,7 @@
 
 import { useLayoutEffect } from "react";
 
+import { setProfileAvatarUrl } from "@/lib/profile-avatar-store";
 import { QUERY_KEYS, writeQueryCache } from "@/lib/query-cache";
 import type {
   MeShellResponse,
@@ -22,7 +23,10 @@ export function QueryCacheHydrate({
   publicConfig,
 }: QueryCacheHydrateProps) {
   useLayoutEffect(() => {
-    if (meShell) writeQueryCache(QUERY_KEYS.meShell, meShell);
+    if (meShell) {
+      writeQueryCache(QUERY_KEYS.meShell, meShell);
+      if (meShell.photo_url) setProfileAvatarUrl(meShell.photo_url);
+    }
     if (stores) writeQueryCache(QUERY_KEYS.stores, stores);
     if (publicConfig) writeQueryCache(QUERY_KEYS.publicConfig, publicConfig);
   }, [meShell, stores, publicConfig]);

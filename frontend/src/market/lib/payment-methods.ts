@@ -99,22 +99,23 @@ export type PayRedirectResult =
 
 /** Create inPAY invoice for an order and return the provider pay URL (or already_paid). */
 export async function createPaymentRedirect(
-  orderId: string,
+  orderId: string | number,
   method: PaymentMethodId,
 ): Promise<PayRedirectResult> {
+  const id = String(orderId);
   const data = await apiFetch<{
     pay_url?: string;
     already_paid?: boolean;
     order_id?: string;
     payment_id?: string;
-  }>(`/orders/${encodeURIComponent(orderId)}/pay`, {
+  }>(`/orders/${encodeURIComponent(id)}/pay`, {
     method: "POST",
     body: JSON.stringify({ method }),
   });
   if (data?.already_paid) {
     return {
       kind: "already_paid",
-      orderId: data.order_id || orderId,
+      orderId: data.order_id || id,
       paymentId: data.payment_id,
     };
   }

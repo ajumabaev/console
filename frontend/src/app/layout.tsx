@@ -82,6 +82,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html
       lang={DEFAULT_LOCALE}
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${display.variable} ${body.variable}`}
     >

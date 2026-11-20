@@ -30,14 +30,14 @@ export const CATEGORY_SORT_ORDER: CategorySortKey[] = [
 
 /** Mock age in days for order rows (by id). */
 export const ORDER_DAYS_AGO: Record<string, number> = {
-  "#SB-1048": 1,
-  "#SB-1047": 1,
-  "#SB-1046": 2,
-  "#SB-1045": 2,
-  "#SB-1044": 3,
-  "#SB-1043": 3,
-  "#SB-1042": 12,
-  "#SB-1041": 25,
+  "SB-1048": 1,
+  "SB-1047": 1,
+  "SB-1046": 2,
+  "SB-1045": 2,
+  "SB-1044": 3,
+  "SB-1043": 3,
+  "SB-1042": 12,
+  "SB-1041": 25,
 };
 
 /** Mock age in days for customer last order (by id). null = never. */

@@ -20,6 +20,10 @@ import type {
   CategoryDetail,
   CategoryPatchRequest,
   CurrentStorePatchRequest,
+  CustomerActivityListResponse,
+  CustomerDetail,
+  CustomerPatchRequest,
+  CustomerSessionsListResponse,
   CustomersListResponse,
   MePatchRequest,
   MePlan,
@@ -38,13 +42,21 @@ import type {
   OrdersListResponse,
   OverviewPeriod,
   OverviewResponse,
+  MediaAssetResponse,
   ProductCreateRequest,
   ProductDeleteResponse,
   ProductDetail,
+  ProductPatchRequest,
   ProductsListResponse,
   PublicConfigResponse,
   MarketSetup,
+  PaymentMethodPutRequest,
+  PaymentMethodPutResponse,
   SelectPlanRequest,
+  StoreNotifyPatchRequest,
+  StoreNotifyPatchResponse,
+  StoreNotifyVerifyRequest,
+  StoreNotifyVerifyResponse,
   StoreSelectRequest,
   StoreSelectResponse,
   StoreSetupRequest,
@@ -95,6 +107,33 @@ export function completeStoreSetup(
   body: StoreSetupRequest,
 ): Promise<MarketSetup> {
   return apiFetch<MarketSetup>("/api/stores/setup", {
+    method: "POST",
+    body,
+  });
+}
+
+export function putPaymentMethod(
+  body: PaymentMethodPutRequest,
+): Promise<PaymentMethodPutResponse> {
+  return apiFetch<PaymentMethodPutResponse>("/api/stores/payment-method", {
+    method: "PUT",
+    body,
+  });
+}
+
+export function patchStoreNotify(
+  body: StoreNotifyPatchRequest,
+): Promise<StoreNotifyPatchResponse> {
+  return apiFetch<StoreNotifyPatchResponse>("/api/stores/notify", {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function verifyStoreNotify(
+  body: StoreNotifyVerifyRequest,
+): Promise<StoreNotifyVerifyResponse> {
+  return apiFetch<StoreNotifyVerifyResponse>("/api/stores/notify/verify", {
     method: "POST",
     body,
   });
@@ -221,10 +260,30 @@ export function fetchProductsList(
   );
 }
 
+export function uploadMedia(file: File): Promise<MediaAssetResponse> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<MediaAssetResponse>("/api/media", { method: "POST", body });
+}
+
 export function createProduct(
   body: ProductCreateRequest,
 ): Promise<ProductDetail> {
   return apiFetch<ProductDetail>("/api/products", { method: "POST", body });
+}
+
+export function fetchProduct(id: number): Promise<ProductDetail> {
+  return apiFetch<ProductDetail>(`/api/products/${id}`);
+}
+
+export function patchProduct(
+  id: number,
+  body: ProductPatchRequest,
+): Promise<ProductDetail> {
+  return apiFetch<ProductDetail>(`/api/products/${id}`, {
+    method: "PATCH",
+    body,
+  });
 }
 
 export function deleteProduct(id: number): Promise<ProductDeleteResponse> {
@@ -270,13 +329,25 @@ export function deleteCategory(id: number): Promise<CategoryDeleteResponse> {
 }
 
 export function fetchOrdersList(
-  query?: Record<string, string | number | undefined>,
+  query?: Record<string, string | number | undefined> & {
+    customerId?: number;
+  },
 ): Promise<OrdersListResponse> {
-  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  const { customerId, ...rest } = query ?? {};
+  const qs = buildQuery({
+    page: 1,
+    page_size: 100,
+    ...rest,
+    ...(customerId != null ? { customer_id: customerId } : {}),
+  });
   return fetchOrEmptyList(
     () => apiFetch<OrdersListResponse>(`/api/orders${qs}`),
     emptyList(100),
   );
+}
+
+export function fetchOrder(id: number): Promise<OrderDetail> {
+  return apiFetch<OrderDetail>(`/api/orders/${id}`);
 }
 
 export function patchOrderStatus(
@@ -297,6 +368,62 @@ export function fetchCustomersList(
     () => apiFetch<CustomersListResponse>(`/api/customers${qs}`),
     emptyList(100),
   );
+}
+
+export function fetchCustomer(id: number): Promise<CustomerDetail> {
+  return apiFetch<CustomerDetail>(`/api/customers/${id}`);
+}
+
+export function fetchCustomerActivity(
+  id: number,
+  query?: {
+    kind?: string;
+    period?: string;
+    page?: number;
+    page_size?: number;
+  },
+): Promise<CustomerActivityListResponse> {
+  const qs = buildQuery({
+    page: query?.page ?? 1,
+    page_size: query?.page_size ?? 50,
+    kind: query?.kind === "all" ? undefined : query?.kind,
+    period: query?.period,
+  });
+  return fetchOrEmptyList(
+    () =>
+      apiFetch<CustomerActivityListResponse>(
+        `/api/customers/${id}/activity${qs}`,
+      ),
+    emptyList(50),
+  );
+}
+
+export function fetchCustomerSessions(
+  id: number,
+  query?: { page?: number; page_size?: number; period?: string },
+): Promise<CustomerSessionsListResponse> {
+  const qs = buildQuery({
+    page: query?.page ?? 1,
+    page_size: query?.page_size ?? 20,
+    period: query?.period,
+  });
+  return fetchOrEmptyList(
+    () =>
+      apiFetch<CustomerSessionsListResponse>(
+        `/api/customers/${id}/sessions${qs}`,
+      ),
+    emptyList(20),
+  );
+}
+
+export function patchCustomer(
+  id: number,
+  body: CustomerPatchRequest,
+): Promise<CustomerDetail> {
+  return apiFetch<CustomerDetail>(`/api/customers/${id}`, {
+    method: "PATCH",
+    body,
+  });
 }
 
 export function fetchOverview(

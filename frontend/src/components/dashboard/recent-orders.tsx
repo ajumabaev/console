@@ -1,47 +1,52 @@
 "use client";
 
-import { LocalizedLink } from "@/components/ui/localized-link";
+import { LocalizedLink, useLocalizedRouter } from "@/components/ui/localized-link";
+import {
+  formatMobileCardTitle,
+  MobileTableCard,
+  MobileTableCardList,
+  MobileTableDetailRow,
+} from "@/components/dashboard/mobile-table-cards";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
 import type { DashboardCopy, OrderStatusKey } from "@/content/dashboard/messages";
 import { cn } from "@/lib/cn";
-import { formatUzs } from "@/lib/format";
+import { formatOrderRef, formatUzs } from "@/lib/format";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
+import { normalizeOrderStatus } from "@/lib/order-status";
 import type { OrderListItem } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
 type RecentOrdersProps = {
   copy: DashboardCopy;
   locale: Locale;
-  /** `null` = still using design mock; array (even empty) = real API data. */
+  /** Real API rows; omit/null/empty → empty state (no demo rows). */
   orders?: OrderListItem[] | null;
 };
 
 const statusTone: Record<OrderStatusKey, string> = {
-  processing: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+  new: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+  confirmed: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+  assembling: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+  delivering: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
   completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
   cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
 };
 
-const DEFAULT_TONE: OrderStatusKey = "processing";
-
 export function RecentOrders({ copy, locale: _locale, orders }: RecentOrdersProps) {
   void _locale;
+  const router = useLocalizedRouter();
   const { recentOrders } = copy;
   const ordersHref = "/dashboard/orders";
   const warm = () => warmDashboardRoute(ordersHref);
-  const fromApi = orders != null;
 
-  const rows = fromApi
-    ? orders.slice(0, 5).map((row) => ({
-        id: row.number,
-        customer: row.customer_name,
-        amount: row.total,
-        status: (row.status in statusTone
-          ? row.status
-          : DEFAULT_TONE) as OrderStatusKey,
-      }))
-    : recentOrders.rows.slice(0, 5);
+  const rows = (orders ?? []).slice(0, 5).map((row) => ({
+    orderId: row.id,
+    number: row.number,
+    customer: row.customer_name,
+    amount: row.total,
+    status: normalizeOrderStatus(row.status),
+  }));
 
   return (
     <section className="rounded-2xl bg-surface p-4 sm:p-5">
@@ -60,7 +65,7 @@ export function RecentOrders({ copy, locale: _locale, orders }: RecentOrdersProp
         </LocalizedLink>
       </div>
 
-      {fromApi && rows.length === 0 ? (
+      {rows.length === 0 ? (
         <TableEmptyState
           icon={DASHBOARD_NAV_ICONS.orders}
           title={recentOrders.emptyTitle}
@@ -68,47 +73,134 @@ export function RecentOrders({ copy, locale: _locale, orders }: RecentOrdersProp
           className="bg-transparent px-4 py-10 sm:py-12"
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-border text-xs font-medium text-muted">
-                <th className="pb-4 pr-3 font-medium">{recentOrders.columns.id}</th>
-                <th className="pb-4 pr-3 font-medium">
-                  {recentOrders.columns.customer}
-                </th>
-                <th className="pb-4 pr-3 font-medium">
-                  {recentOrders.columns.amount}
-                </th>
-                <th className="pb-4 font-medium">{recentOrders.columns.status}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  <td className="py-5 pr-3 text-xs font-semibold tabular-nums text-ink sm:text-sm">
-                    {row.id}
-                  </td>
-                  <td className="py-5 pr-3 text-xs text-ink sm:text-sm">
-                    {row.customer}
-                  </td>
-                  <td className="py-5 pr-3 text-xs font-medium tabular-nums text-ink sm:text-sm">
-                    {formatUzs(row.amount)}
-                  </td>
-                  <td className="py-5">
-                    <span
-                      className={cn(
-                        "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-                        statusTone[row.status],
-                      )}
-                    >
-                      {recentOrders.statuses[row.status]}
-                    </span>
-                  </td>
+        <>
+          <MobileTableCardList tone="inset">
+            {rows.map((row) => {
+              const href = `/dashboard/orders/${row.orderId}`;
+              return (
+                <MobileTableCard
+                  key={`${row.orderId}-${row.number}`}
+                  title={formatMobileCardTitle(
+                    recentOrders.cardTitle,
+                    row.number,
+                  )}
+                  onClick={() => router.push(href)}
+                >
+                  <MobileTableDetailRow
+                    label={recentOrders.columns.id}
+                    value={
+                      <span className="font-semibold tabular-nums">
+                        {formatOrderRef(row.number)}
+                      </span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={recentOrders.columns.customer}
+                    value={row.customer}
+                  />
+                  <MobileTableDetailRow
+                    label={recentOrders.columns.amount}
+                    value={
+                      <span className="font-medium tabular-nums">
+                        {formatUzs(row.amount)}
+                      </span>
+                    }
+                  />
+                  <MobileTableDetailRow
+                    label={recentOrders.columns.status}
+                    value={
+                      <span
+                        className={cn(
+                          "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
+                          statusTone[row.status],
+                        )}
+                      >
+                        {recentOrders.statuses[row.status]}
+                      </span>
+                    }
+                  />
+                </MobileTableCard>
+              );
+            })}
+          </MobileTableCardList>
+          <div className="hidden overflow-x-auto lg:block">
+            <table className="w-full min-w-[28rem] border-collapse text-left text-sm">
+              <thead>
+                <tr className="border-b border-border text-xs font-medium text-muted">
+                  <th className="pb-4 pr-3 font-medium">{recentOrders.columns.id}</th>
+                  <th className="pb-4 pr-3 font-medium">
+                    {recentOrders.columns.customer}
+                  </th>
+                  <th className="pb-4 pr-3 font-medium">
+                    {recentOrders.columns.amount}
+                  </th>
+                  <th className="pb-4 font-medium">{recentOrders.columns.status}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map((row) => {
+                  const href = `/dashboard/orders/${row.orderId}`;
+                  const warmRow = () => warmDashboardRoute(href);
+                  return (
+                    <tr key={`${row.orderId}-${row.number}`} className="group">
+                      <td className="p-0">
+                        <LocalizedLink
+                          href={href}
+                          prefetch
+                          onPointerEnter={warmRow}
+                          onFocus={warmRow}
+                          className="block py-5 pr-3 text-xs font-semibold tabular-nums text-ink transition-colors group-hover:text-accent sm:text-sm"
+                        >
+                          {formatOrderRef(row.number)}
+                        </LocalizedLink>
+                      </td>
+                      <td className="p-0">
+                        <LocalizedLink
+                          href={href}
+                          prefetch
+                          tabIndex={-1}
+                          onPointerEnter={warmRow}
+                          className="block py-5 pr-3 text-xs text-ink sm:text-sm"
+                        >
+                          {row.customer}
+                        </LocalizedLink>
+                      </td>
+                      <td className="p-0">
+                        <LocalizedLink
+                          href={href}
+                          prefetch
+                          tabIndex={-1}
+                          onPointerEnter={warmRow}
+                          className="block py-5 pr-3 text-xs font-medium tabular-nums text-ink sm:text-sm"
+                        >
+                          {formatUzs(row.amount)}
+                        </LocalizedLink>
+                      </td>
+                      <td className="p-0">
+                        <LocalizedLink
+                          href={href}
+                          prefetch
+                          tabIndex={-1}
+                          onPointerEnter={warmRow}
+                          className="flex py-5"
+                        >
+                          <span
+                            className={cn(
+                              "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
+                              statusTone[row.status],
+                            )}
+                          >
+                            {recentOrders.statuses[row.status]}
+                          </span>
+                        </LocalizedLink>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
