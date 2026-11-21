@@ -10,6 +10,7 @@ import {
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/toast/toast-provider";
 import { getLandingContent } from "@/content/landing";
+import { CF_BOOT_SCRIPT_PROPS } from "@/lib/cf-boot";
 import { DEFAULT_LOCALE } from "@/lib/locale";
 import { dashboardScrollLockBootScript } from "@/lib/dashboard-boot-script";
 import { themeBootScript } from "@/lib/theme-boot-script";
@@ -89,32 +90,35 @@ export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang={DEFAULT_LOCALE} data-scroll-behavior="auto" suppressHydrationWarning>
       <head>
-        {/* Theme first — before any paint / remote scripts (avoids logo/chrome FOUC).
-            Do NOT put React-owned className on <html>: hydration would wipe boot-added `dark`.
-            data-cfasync=false: Cloudflare Rocket Loader must not defer this (rewrites type=). */}
+        {/* Blocking boots only: CF_BOOT_SCRIPT_PROPS opts out of Rocket Loader.
+            Never put data-cfasync on Next /_next/static chunks — RL should defer those.
+            Do NOT put React-owned className on <html>: hydration would wipe boot-added `dark`. */}
         <script
           id="storebox-theme-boot"
-          data-cfasync="false"
+          {...CF_BOOT_SCRIPT_PROPS}
           dangerouslySetInnerHTML={{ __html: themeBootScript }}
         />
         {/* Dashboard scroll lock — root head only (nested layouts cannot emit scripts). */}
         <script
           id="storebox-dashboard-scroll-lock"
-          data-cfasync="false"
+          {...CF_BOOT_SCRIPT_PROPS}
           dangerouslySetInnerHTML={{ __html: dashboardScrollLockBootScript }}
         />
         {/* Market Mini App — same early boot as NikoVella (no-op outside Telegram). */}
-        <script src="https://telegram.org/js/telegram-web-app.js" data-cfasync="false" />
         <script
-          data-cfasync="false"
+          src="https://telegram.org/js/telegram-web-app.js"
+          {...CF_BOOT_SCRIPT_PROPS}
+        />
+        <script
+          {...CF_BOOT_SCRIPT_PROPS}
           dangerouslySetInnerHTML={{ __html: MARKET_POINTER_BOOT }}
         />
         <script
-          data-cfasync="false"
+          {...CF_BOOT_SCRIPT_PROPS}
           dangerouslySetInnerHTML={{ __html: MARKET_LOCALE_BOOT }}
         />
         <script
-          data-cfasync="false"
+          {...CF_BOOT_SCRIPT_PROPS}
           dangerouslySetInnerHTML={{ __html: MARKET_TG_SHELL }}
         />
         <BootHeadScripts />
