@@ -33,6 +33,9 @@ backend/.venv/
 backend/venv/
 backend/media/
 backend/staticfiles/
+celerybeat-schedule
+celerybeat-schedule*
+backend/celerybeat-schedule
 
 # Editors
 .idea/

@@ -21,6 +21,15 @@
   color-scheme: light;
 }
 
+/* Pre-boot floor: if JS is deferred (e.g. CF Rocket Loader), system-dark
+ * still gets dark chrome/scrollbar until theme boot sets .dark / data-theme. */
+@media (prefers-color-scheme: dark) {
+  html:not([data-theme="light"]):not(.dark) {
+    color-scheme: dark;
+    background-color: #050505;
+  }
+}
+
 .dark {
   /* Near-black canvas like brand mark backdrop */
   --ink: #f4f4f5;

@@ -15,11 +15,13 @@ export function BootHeadScripts() {
     <>
       <script
         id="storebox-sidebar-boot"
+        data-cfasync="false"
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: sidebarBootScript }}
       />
       <script
         id="storebox-avatar-boot"
+        data-cfasync="false"
         suppressHydrationWarning
         dangerouslySetInnerHTML={{ __html: avatarBootScript }}
       />
@@ -33,6 +35,7 @@ export function BootBodyScripts() {
   return (
     <script
       id="storebox-avatar-apply"
+      data-cfasync="false"
       suppressHydrationWarning
       dangerouslySetInnerHTML={{ __html: avatarApplyScript }}
     />
