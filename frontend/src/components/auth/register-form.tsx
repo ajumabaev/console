@@ -140,7 +140,10 @@ export function RegisterForm({ copy, locale, onStepChange }: RegisterFormProps) 
           PHONE_TAKEN: copy.errors.phoneTaken,
           WEAK_PASSWORD: copy.errors.passwordShort,
           INVALID_PHONE: copy.errors.phoneInvalid,
-          OTP_COOLDOWN: copy.errors.generic,
+          OTP_COOLDOWN: copy.errors.rateLimited,
+          OTP_RATE_LIMIT: copy.errors.rateLimited,
+          SMS_SEND_FAILED: copy.errors.smsSendFailed,
+          SMS_NOT_CONFIGURED: copy.errors.smsSendFailed,
         }),
         "error",
       );
@@ -239,7 +242,10 @@ export function RegisterForm({ copy, locale, onStepChange }: RegisterFormProps) 
     } catch (error) {
       showToast(
         clientToastMessage(error, copy.errors.generic, {
-          OTP_COOLDOWN: copy.errors.generic,
+          OTP_COOLDOWN: copy.errors.rateLimited,
+          OTP_RATE_LIMIT: copy.errors.rateLimited,
+          SMS_SEND_FAILED: copy.errors.smsSendFailed,
+          SMS_NOT_CONFIGURED: copy.errors.smsSendFailed,
           REGISTRATION_EXPIRED: copy.errors.generic,
         }),
         "error",

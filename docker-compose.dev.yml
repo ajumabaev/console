@@ -37,6 +37,7 @@ services:
     # Forward SIGTERM so Next can flush manifests before Docker SIGKILL.
     init: true
     stop_grace_period: 20s
+    # No env_file — USMS/DB/Redis secrets must not enter the Next container.
     environment:
       ENVIRONMENT: development
       NODE_ENV: development

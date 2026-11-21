@@ -41,6 +41,7 @@ services:
     image: ${STOREBOX_BACKEND_IMAGE:-storebox-backend:local}
     build:
       context: ./backend
+    # env_file feeds backend/celery only (never frontend). USMS_* stay server-side.
     env_file:
       - .env
     environment: &backend_env
@@ -58,6 +59,12 @@ services:
       POSTGRES_PORT: "5432"
       REDIS_PASSWORD: ${REDIS_PASSWORD}
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
+      # USMS OTP SMS — explicit allowlist (same pattern as NikoVella ESKIZ_*).
+      USMS_BASE_URL: ${USMS_BASE_URL:-https://usms.uz/api/v1}
+      USMS_LOGIN: ${USMS_LOGIN:-}
+      USMS_SECRET: ${USMS_SECRET:-}
+      USMS_FROM: ${USMS_FROM:-4546}
+      USMS_TEMPLATE_ID: ${USMS_TEMPLATE_ID:-23}
     depends_on:
       db:
         condition: service_healthy
@@ -139,8 +146,10 @@ services:
     image: ${STOREBOX_FRONTEND_IMAGE:-storebox-frontend:local}
     build:
       context: ./frontend
+      # Build args: public only. Never ARG USMS_* / SECRET_KEY / DB / Redis.
       args:
         NEXT_PUBLIC_SITE_URL: ${PUBLIC_ORIGIN}
+    # No env_file — secrets from host .env must not enter the Next container.
     environment:
       ENVIRONMENT: ${ENVIRONMENT}
       NODE_ENV: production
@@ -148,6 +157,7 @@ services:
       API_PROXY_TARGET: http://backend:8000
       NEXT_PUBLIC_SITE_URL: ${PUBLIC_ORIGIN}
       STOREFRONT_BASE_DOMAIN: ${STOREFRONT_BASE_DOMAIN:-}
+      # BFF→Django only (not a USMS/SMS secret).
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       # Never enable mock auth in compose prod image.
       NEXT_PUBLIC_DESIGN_MODE: "0"

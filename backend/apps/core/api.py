@@ -53,6 +53,11 @@ from .jwt_auth import (
     set_auth_cookies,
     set_session_cookie,
 )
+from .password_otp import (
+    request_password_reset,
+    reset_password_with_token,
+    verify_password_reset_otp,
+)
 from .register_otp import (
     resend_registration_otp,
     start_registration,
@@ -124,6 +129,20 @@ class MePatchIn(Schema):
 
 class ChangePasswordIn(Schema):
     current_password: str
+    new_password: str
+
+
+class PasswordForgotIn(Schema):
+    phone: str
+
+
+class PasswordForgotVerifyIn(Schema):
+    phone: str
+    code: str
+
+
+class PasswordResetIn(Schema):
+    reset_token: str
     new_password: str
 
 
@@ -768,6 +787,7 @@ def auth_register(request: HttpRequest, body: RegisterIn):
             password=body.password,
             store_name=body.store_name,
             locale=body.locale,
+            client_ip=_client_ip_from_request(request),
         )
     )
 
@@ -787,7 +807,39 @@ def auth_register_verify(request: HttpRequest, body: RegisterVerifyIn):
 
 @router.post("/auth/register/resend")
 def auth_register_resend(request: HttpRequest, body: RegisterResendIn):
-    return _no_store_json(resend_registration_otp(phone=body.phone))
+    return _no_store_json(
+        resend_registration_otp(
+            phone=body.phone,
+            client_ip=_client_ip_from_request(request),
+        )
+    )
+
+
+@router.post("/auth/password/forgot")
+def auth_password_forgot(request: HttpRequest, body: PasswordForgotIn):
+    return _no_store_json(
+        request_password_reset(
+            phone=body.phone,
+            client_ip=_client_ip_from_request(request),
+        )
+    )
+
+
+@router.post("/auth/password/forgot/verify")
+def auth_password_forgot_verify(request: HttpRequest, body: PasswordForgotVerifyIn):
+    return _no_store_json(
+        verify_password_reset_otp(phone=body.phone, code=body.code)
+    )
+
+
+@router.post("/auth/password/reset")
+def auth_password_reset(request: HttpRequest, body: PasswordResetIn):
+    return _no_store_json(
+        reset_password_with_token(
+            reset_token=body.reset_token,
+            new_password=body.new_password,
+        )
+    )
 
 
 @router.post("/auth/login")

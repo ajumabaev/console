@@ -182,6 +182,16 @@ INPAY_MERCHANT_ID = envcfg.env("INPAY_MERCHANT_ID")
 INPAY_MERCHANT_TOKEN = envcfg.env("INPAY_MERCHANT_TOKEN")
 INPAY_WEBHOOK_SECRET = envcfg.env("INPAY_WEBHOOK_SECRET")
 
+# USMS SMS OTP — backend/celery only. Never pass these to the frontend service.
+USMS_BASE_URL = (envcfg.env("USMS_BASE_URL", "https://usms.uz/api/v1") or "https://usms.uz/api/v1").rstrip("/")
+USMS_LOGIN = (envcfg.env("USMS_LOGIN") or "").strip()
+USMS_SECRET = (envcfg.env("USMS_SECRET") or "").strip()
+USMS_FROM = (envcfg.env("USMS_FROM", "4546") or "4546").strip()
+try:
+    USMS_TEMPLATE_ID = int(envcfg.env("USMS_TEMPLATE_ID", "0") or "0")
+except ValueError:
+    USMS_TEMPLATE_ID = 0
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
 ]

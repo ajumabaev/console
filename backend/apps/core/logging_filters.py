@@ -62,6 +62,8 @@ REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(?<![\d.])\d{6}(?![\d.])"), "[REDACTED_OTP]"),
     # Redis key material that embeds E.164.
     (re.compile(r"(storebox:reg:(?:otp|pending|otp:attempts|otp:cd):)\+?\d{7,15}"), r"\1[REDACTED_PHONE]"),
+    (re.compile(r"(storebox:reset:(?:otp|otp:attempts|otp:cd):)\+?\d{7,15}"), r"\1[REDACTED_PHONE]"),
+    (re.compile(r"(storebox:otp:day:(?:register|reset):)\+?\d{7,15}"), r"\1[REDACTED_PHONE]"),
     # Query-string credential leaks in access logs.
     (
         re.compile(r"(?i)([?&](?:password|phone|phone_e164|token|otp|code)=)[^&\s]+"),

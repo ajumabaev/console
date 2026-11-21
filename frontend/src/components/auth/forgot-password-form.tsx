@@ -9,8 +9,11 @@ import { PasswordField } from "@/components/ui/password-field";
 import { PhoneField } from "@/components/ui/phone-field";
 import { showToast } from "@/components/toast/toast-provider";
 import type { AuthCopy } from "@/content/auth/messages";
+import { apiFetch } from "@/lib/api-client";
+import { isDesignMode } from "@/lib/auth-session";
+import { clientToastMessage } from "@/lib/client-toast";
 import { localizePath } from "@/lib/locale";
-import { isValidUzPhone } from "@/lib/phone";
+import { isValidUzPhone, toE164Uz } from "@/lib/phone";
 import type { Locale } from "@/types/landing";
 
 type Step = "phone" | "code" | "password";
@@ -21,6 +24,28 @@ type ForgotPasswordFormProps = {
   step: Step;
   onStepChange: (step: Step) => void;
 };
+
+type ForgotStartResponse = {
+  ok: boolean;
+  phone_masked?: string;
+  expires_in?: number;
+  dev_code?: string;
+  auto_accept?: boolean;
+};
+
+type ForgotVerifyResponse = {
+  ok: boolean;
+  reset_token: string;
+  expires_in?: number;
+};
+
+const otpSendErrorMap = (copy: AuthCopy) => ({
+  OTP_COOLDOWN: copy.errors.rateLimited,
+  OTP_RATE_LIMIT: copy.errors.rateLimited,
+  SMS_SEND_FAILED: copy.errors.smsSendFailed,
+  SMS_NOT_CONFIGURED: copy.errors.smsSendFailed,
+  INVALID_PHONE: copy.errors.phoneInvalid,
+});
 
 export function ForgotPasswordForm({
   copy,
@@ -37,7 +62,9 @@ export function ForgotPasswordForm({
   const [passwordError, setPasswordError] = useState<string>();
   const [confirmError, setConfirmError] = useState<string>();
   const [pending, setPending] = useState(false);
+  const [resetToken, setResetToken] = useState<string | null>(null);
   const codeTried = useRef("");
+  const autoCodeRef = useRef<string | null>(null);
 
   const loginHref = localizePath("/login", locale);
 
@@ -54,13 +81,32 @@ export function ForgotPasswordForm({
 
     setPending(true);
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 400));
+      if (isDesignMode()) {
+        setCode("");
+        codeTried.current = "";
+        setCodeError(undefined);
+        autoCodeRef.current = "000000";
+        onStepChange("code");
+        return;
+      }
+
+      const started = await apiFetch<ForgotStartResponse>("/api/auth/password/forgot", {
+        method: "POST",
+        body: { phone: toE164Uz(phone) },
+        skipAuthRefresh: true,
+      });
+
       setCode("");
       codeTried.current = "";
       setCodeError(undefined);
+      setResetToken(null);
+      autoCodeRef.current = started.dev_code?.length === 6 ? started.dev_code : null;
       onStepChange("code");
-    } catch {
-      showToast(copy.errors.generic, "error");
+    } catch (error) {
+      showToast(
+        clientToastMessage(error, copy.errors.generic, otpSendErrorMap(copy)),
+        "error",
+      );
     } finally {
       setPending(false);
     }
@@ -74,14 +120,39 @@ export function ForgotPasswordForm({
 
     setPending(true);
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 350));
+      if (isDesignMode()) {
+        setResetToken("design-reset-token");
+        setPassword("");
+        setConfirmPassword("");
+        setPasswordError(undefined);
+        setConfirmError(undefined);
+        onStepChange("password");
+        return;
+      }
+
+      const verified = await apiFetch<ForgotVerifyResponse>(
+        "/api/auth/password/forgot/verify",
+        {
+          method: "POST",
+          body: { phone: toE164Uz(phone), code: value },
+          skipAuthRefresh: true,
+        },
+      );
+      setResetToken(verified.reset_token);
       setPassword("");
       setConfirmPassword("");
       setPasswordError(undefined);
       setConfirmError(undefined);
       onStepChange("password");
-    } catch {
-      showToast(copy.errors.generic, "error");
+    } catch (error) {
+      const otpMessage = clientToastMessage(error, copy.errors.codeWrong, {
+        INVALID_OTP: copy.errors.codeWrong,
+        OTP_LOCKED: copy.errors.codeLocked,
+        OTP_EXPIRED: copy.errors.codeExpired,
+        INVALID_TOKEN: copy.errors.codeExpired,
+      });
+      setCodeError(otpMessage);
+      showToast(otpMessage, "error");
     } finally {
       setPending(false);
     }
@@ -89,6 +160,11 @@ export function ForgotPasswordForm({
 
   useEffect(() => {
     if (step !== "code" || pending) return;
+    const auto = autoCodeRef.current;
+    if (auto && auto.length === 6 && code !== auto) {
+      setCode(auto);
+      return;
+    }
     if (code.length !== 6 || codeTried.current === code) return;
     codeTried.current = code;
     void submitCode(code);
@@ -102,7 +178,7 @@ export function ForgotPasswordForm({
     if (!password.trim()) {
       setPasswordError(copy.errors.passwordRequired);
       hasError = true;
-    } else if (password.trim().length < 6) {
+    } else if (password.trim().length < 8) {
       setPasswordError(copy.errors.passwordShort);
       hasError = true;
     }
@@ -116,13 +192,35 @@ export function ForgotPasswordForm({
     }
 
     if (hasError) return;
+    if (!resetToken) {
+      showToast(copy.errors.codeExpired, "error");
+      onStepChange("phone");
+      return;
+    }
 
     setPending(true);
     try {
-      await new Promise((resolve) => window.setTimeout(resolve, 400));
-      showToast(copy.errors.generic, "error");
-    } catch {
-      showToast(copy.errors.generic, "error");
+      if (isDesignMode()) {
+        showToast(copy.successPasswordReset, "success");
+        window.location.assign(loginHref);
+        return;
+      }
+
+      await apiFetch<{ ok: boolean }>("/api/auth/password/reset", {
+        method: "POST",
+        body: { reset_token: resetToken, new_password: password },
+        skipAuthRefresh: true,
+      });
+      showToast(copy.successPasswordReset, "success");
+      window.location.assign(loginHref);
+    } catch (error) {
+      showToast(
+        clientToastMessage(error, copy.errors.generic, {
+          WEAK_PASSWORD: copy.errors.passwordShort,
+          INVALID_TOKEN: copy.errors.codeExpired,
+        }),
+        "error",
+      );
     } finally {
       setPending(false);
     }

@@ -43,6 +43,7 @@ export type AuthCopy = {
   resendCode: string;
   successLogin: string;
   successRegister: string;
+  successPasswordReset: string;
   toastSessionExpired: string;
   toastAuthRequired: string;
   errors: {
@@ -60,6 +61,8 @@ export type AuthCopy = {
     codeExpired: string;
     invalidCredentials: string;
     phoneTaken: string;
+    smsSendFailed: string;
+    rateLimited: string;
     generic: string;
   };
 };
@@ -98,6 +101,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     acceptAfter: ".",
     successLogin: "Welcome back!",
     successRegister: "Account created. Welcome!",
+    successPasswordReset: "Password updated. You can sign in now.",
     toastSessionExpired: "Session expired — sign in again",
     toastAuthRequired: "Please sign in to continue",
     registerCodeTitle: "Confirm your phone",
@@ -115,16 +119,18 @@ export const authCopy: Record<Locale, AuthCopy> = {
       phoneRequired: "Enter your phone number",
       phoneInvalid: "Enter a complete number: 9 digits after +998",
       passwordRequired: "Enter your password",
-      passwordShort: "Password must be at least 6 characters",
+      passwordShort: "Password must be at least 8 characters",
       confirmRequired: "Confirm your password",
       passwordMismatch: "Passwords do not match",
       codeRequired: "Enter the confirmation code",
       codeInvalid: "Enter the 6-digit code",
       codeWrong: "Wrong code. Please try again.",
       codeLocked: "Too many attempts. Request a new code.",
-      codeExpired: "Session expired. Start registration again.",
+      codeExpired: "Code expired. Request a new one.",
       invalidCredentials: "Wrong phone or password",
       phoneTaken: "This phone is already registered",
+      smsSendFailed: "Could not send the code. Try again later.",
+      rateLimited: "Too many requests. Please wait and try again.",
       generic: "Something went wrong. Please try again.",
     },
   },
@@ -161,6 +167,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     acceptAfter: ".",
     successLogin: "С возвращением!",
     successRegister: "Аккаунт создан. Добро пожаловать!",
+    successPasswordReset: "Пароль обновлён. Теперь можно войти.",
     toastSessionExpired: "Сессия истекла — войдите снова",
     toastAuthRequired: "Войдите, чтобы продолжить",
     registerCodeTitle: "Подтвердите телефон",
@@ -178,16 +185,18 @@ export const authCopy: Record<Locale, AuthCopy> = {
       phoneRequired: "Введите номер телефона",
       phoneInvalid: "Введите полный номер: 9 цифр после +998",
       passwordRequired: "Введите пароль",
-      passwordShort: "Пароль должен быть не короче 6 символов",
+      passwordShort: "Пароль должен быть не короче 8 символов",
       confirmRequired: "Подтвердите пароль",
       passwordMismatch: "Пароли не совпадают",
       codeRequired: "Введите код подтверждения",
       codeInvalid: "Введите 6-значный код",
       codeWrong: "Неверный код. Попробуйте ещё раз.",
       codeLocked: "Слишком много попыток. Запросите новый код.",
-      codeExpired: "Сессия истекла. Начните регистрацию заново.",
+      codeExpired: "Код истёк. Запросите новый.",
       invalidCredentials: "Неверный телефон или пароль",
       phoneTaken: "Этот номер уже зарегистрирован",
+      smsSendFailed: "Не удалось отправить код. Попробуйте позже.",
+      rateLimited: "Слишком много запросов. Подождите и попробуйте снова.",
       generic: "Что-то пошло не так. Попробуйте ещё раз.",
     },
   },
@@ -224,6 +233,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     acceptAfter: "ni qabul qilasiz.",
     successLogin: "Xush kelibsiz!",
     successRegister: "Hisob yaratildi. Xush kelibsiz!",
+    successPasswordReset: "Parol yangilandi. Endi kirishingiz mumkin.",
     toastSessionExpired: "Sessiya tugadi — qayta kiring",
     toastAuthRequired: "Davom etish uchun kiring",
     registerCodeTitle: "Telefonni tasdiqlang",
@@ -241,16 +251,18 @@ export const authCopy: Record<Locale, AuthCopy> = {
       phoneRequired: "Telefon raqamingizni kiriting",
       phoneInvalid: "To'liq raqam kiriting: +998 dan keyin 9 ta raqam",
       passwordRequired: "Parolni kiriting",
-      passwordShort: "Parol kamida 6 belgidan iborat bo'lishi kerak",
+      passwordShort: "Parol kamida 8 belgidan iborat bo'lishi kerak",
       confirmRequired: "Parolni tasdiqlang",
       passwordMismatch: "Parollar mos kelmaydi",
       codeRequired: "Tasdiqlash kodini kiriting",
       codeInvalid: "6 xonali kodni kiriting",
       codeWrong: "Kod noto'g'ri. Qayta urinib ko'ring.",
       codeLocked: "Urinishlar ko'p. Yangi kod so'rang.",
-      codeExpired: "Sessiya tugadi. Ro'yxatdan o'tishni qaytadan boshlang.",
+      codeExpired: "Kod muddati tugadi. Yangi kod so'rang.",
       invalidCredentials: "Telefon yoki parol noto'g'ri",
       phoneTaken: "Bu raqam allaqachon ro'yxatdan o'tgan",
+      smsSendFailed: "Kod yuborilmadi. Keyinroq urinib ko'ring.",
+      rateLimited: "So'rovlar ko'p. Biroz kuting va qayta urinib ko'ring.",
       generic: "Xatolik yuz berdi. Qayta urinib ko'ring.",
     },
   },
