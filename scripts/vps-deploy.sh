@@ -29,6 +29,18 @@ require_var() {
 require_var STOREBOX_BACKEND_IMAGE
 require_var STOREBOX_FRONTEND_IMAGE
 
+require_ghcr() {
+  local name="$1"
+  local value="${!name}"
+  if [[ "${value}" != ghcr.io/* ]]; then
+    echo "[vps-deploy] ${name} must be a ghcr.io image (got: ${value})" >&2
+    echo "[vps-deploy] Refusing local/build tags on production VPS." >&2
+    exit 1
+  fi
+}
+require_ghcr STOREBOX_BACKEND_IMAGE
+require_ghcr STOREBOX_FRONTEND_IMAGE
+
 echo "[vps-deploy] Backend  → ${STOREBOX_BACKEND_IMAGE}"
 echo "[vps-deploy] Frontend → ${STOREBOX_FRONTEND_IMAGE}"
 

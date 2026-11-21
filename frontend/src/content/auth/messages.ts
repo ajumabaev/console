@@ -55,6 +55,9 @@ export type AuthCopy = {
     passwordMismatch: string;
     codeRequired: string;
     codeInvalid: string;
+    codeWrong: string;
+    codeLocked: string;
+    codeExpired: string;
     invalidCredentials: string;
     phoneTaken: string;
     generic: string;
@@ -117,6 +120,9 @@ export const authCopy: Record<Locale, AuthCopy> = {
       passwordMismatch: "Passwords do not match",
       codeRequired: "Enter the confirmation code",
       codeInvalid: "Enter the 6-digit code",
+      codeWrong: "Wrong code. Please try again.",
+      codeLocked: "Too many attempts. Request a new code.",
+      codeExpired: "Session expired. Start registration again.",
       invalidCredentials: "Wrong phone or password",
       phoneTaken: "This phone is already registered",
       generic: "Something went wrong. Please try again.",
@@ -177,6 +183,9 @@ export const authCopy: Record<Locale, AuthCopy> = {
       passwordMismatch: "Пароли не совпадают",
       codeRequired: "Введите код подтверждения",
       codeInvalid: "Введите 6-значный код",
+      codeWrong: "Неверный код. Попробуйте ещё раз.",
+      codeLocked: "Слишком много попыток. Запросите новый код.",
+      codeExpired: "Сессия истекла. Начните регистрацию заново.",
       invalidCredentials: "Неверный телефон или пароль",
       phoneTaken: "Этот номер уже зарегистрирован",
       generic: "Что-то пошло не так. Попробуйте ещё раз.",
@@ -237,6 +246,9 @@ export const authCopy: Record<Locale, AuthCopy> = {
       passwordMismatch: "Parollar mos kelmaydi",
       codeRequired: "Tasdiqlash kodini kiriting",
       codeInvalid: "6 xonali kodni kiriting",
+      codeWrong: "Kod noto'g'ri. Qayta urinib ko'ring.",
+      codeLocked: "Urinishlar ko'p. Yangi kod so'rang.",
+      codeExpired: "Sessiya tugadi. Ro'yxatdan o'tishni qaytadan boshlang.",
       invalidCredentials: "Telefon yoki parol noto'g'ri",
       phoneTaken: "Bu raqam allaqachon ro'yxatdan o'tgan",
       generic: "Xatolik yuz berdi. Qayta urinib ko'ring.",

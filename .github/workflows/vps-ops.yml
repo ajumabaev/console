@@ -1,0 +1,68 @@
+name: VPS ops
+
+# Break-glass / maintenance on the self-hosted runner (no inbound SSH needed).
+on:
+  workflow_dispatch:
+    inputs:
+      allow_ssh_ip:
+        description: "Public IP/CIDR to allow for SSH (e.g. 1.2.3.4/32). Empty = skip UFW."
+        required: false
+        default: ""
+      prune_local_images:
+        description: "Remove unused storebox-*:local images"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  ops:
+    runs-on: [self-hosted, vps]
+    timeout-minutes: 15
+    steps:
+      - name: Update UFW home SSH allowlist
+        if: ${{ inputs.allow_ssh_ip != '' }}
+        env:
+          NEW_IP: ${{ inputs.allow_ssh_ip }}
+        run: |
+          set -euo pipefail
+          cidr="$NEW_IP"
+          if [[ "$cidr" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            cidr="${cidr}/32"
+          fi
+          echo "[ufw] allow SSH from ${cidr} (via host nsenter)"
+          # Runner user is non-root; enter host namespaces through Docker.
+          docker run --rm --privileged --pid=host --net=host alpine:3.20 \
+            nsenter -t 1 -m -u -n -i -- \
+            sh -c "command -v ufw >/dev/null && ufw allow from '${cidr}' to any port 22 proto tcp comment 'home-ssh' && ufw status | head -25"
+          echo UFW_OK
+
+      - name: Verify GHCR-only running stack
+        run: |
+          set -euo pipefail
+          cd /opt/apps/storebox
+          cat deploy/images.env
+          grep -q '^STOREBOX_BACKEND_IMAGE=ghcr.io/' deploy/images.env
+          grep -q '^STOREBOX_FRONTEND_IMAGE=ghcr.io/' deploy/images.env
+          docker inspect storebox-backend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
+          docker inspect storebox-frontend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
+          echo GHCR_OK
+
+      - name: Prune local storebox images
+        if: ${{ inputs.prune_local_images }}
+        run: |
+          set -euo pipefail
+          docker images --format '{{.Repository}}:{{.Tag}} {{.ID}}' | while read -r line; do
+            name="${line%% *}"
+            id="${line##* }"
+            case "$name" in
+              storebox-backend:local|storebox-frontend:local)
+                echo "[prune] $name ($id)"
+                docker rmi "$id" 2>/dev/null || docker image rm -f "$name" 2>/dev/null || true
+                ;;
+            esac
+          done
+          docker image prune -f >/dev/null || true
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep storebox || echo '(no storebox tags left besides running digests)'
+          echo PRUNE_OK

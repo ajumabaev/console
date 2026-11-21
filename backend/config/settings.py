@@ -210,5 +210,9 @@ LOGGING = {
         "httpx": {"level": "WARNING", "handlers": ["console"], "propagate": False},
         "httpcore": {"level": "WARNING", "handlers": ["console"], "propagate": False},
         "urllib3": {"level": "WARNING", "handlers": ["console"], "propagate": False},
+        # Gunicorn must use the same redacting console handler.
+        "gunicorn.error": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "gunicorn.access": {"handlers": ["console"], "level": "INFO", "propagate": False},
+        "django.server": {"handlers": ["console"], "level": "INFO", "propagate": False},
     },
 }

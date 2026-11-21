@@ -179,16 +179,14 @@ export function RegisterForm({ copy, locale, onStepChange }: RegisterFormProps) 
       // Full navigation so Set-Cookie JWTs are definitely on the next document request.
       window.location.assign(next);
     } catch (error) {
-      setCodeError(copy.errors.codeInvalid);
-      showToast(
-        clientToastMessage(error, copy.errors.codeInvalid, {
-          INVALID_OTP: copy.errors.codeInvalid,
-          OTP_LOCKED: copy.errors.generic,
-          REGISTRATION_EXPIRED: copy.errors.generic,
-          PHONE_TAKEN: copy.errors.phoneTaken,
-        }),
-        "error",
-      );
+      const otpMessage = clientToastMessage(error, copy.errors.codeWrong, {
+        INVALID_OTP: copy.errors.codeWrong,
+        OTP_LOCKED: copy.errors.codeLocked,
+        REGISTRATION_EXPIRED: copy.errors.codeExpired,
+        PHONE_TAKEN: copy.errors.phoneTaken,
+      });
+      setCodeError(otpMessage);
+      showToast(otpMessage, "error");
     } finally {
       setPending(false);
     }

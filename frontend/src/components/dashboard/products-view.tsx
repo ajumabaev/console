@@ -41,6 +41,7 @@ import type {
 import { deleteProduct, fetchProductsList } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { mapProductRow, type ProductRow } from "@/lib/dashboard-mappers";
+import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import type { ExportColumn, ExportRow } from "@/lib/export-download";
 import { formatEmptyCell, formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -414,6 +415,12 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                 <MobileTableCard
                   key={row.id}
                   title={formatMobileCardTitle(copy.cardTitle, row.id)}
+                  onMouseEnter={() =>
+                    warmDashboardRoute(`/dashboard/products/${row.id}`)
+                  }
+                  onFocus={() =>
+                    warmDashboardRoute(`/dashboard/products/${row.id}`)
+                  }
                   onClick={() => router.push(`/dashboard/products/${row.id}`)}
                 >
                   <MobileTableDetailRow
@@ -498,6 +505,9 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                       <tr
                         key={row.id}
                         className="cursor-pointer align-middle transition-colors hover:bg-inset/40"
+                        onMouseEnter={() =>
+                          warmDashboardRoute(`/dashboard/products/${row.id}`)
+                        }
                         onClick={() =>
                           router.push(`/dashboard/products/${row.id}`)
                         }

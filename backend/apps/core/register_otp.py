@@ -66,6 +66,12 @@ def mask_phone(phone_e164: str) -> str:
     return f"+998•••{local[-4:]}"
 
 
+def _phone_log_ref(phone_e164: str) -> str:
+    """Opaque short ref for logs — never log E.164 or last-4."""
+    digest = hashlib.sha256(phone_e164.encode("utf-8")).hexdigest()
+    return digest[:12]
+
+
 def _is_dev() -> bool:
     """Dev OTP shortcuts — never when ENVIRONMENT=production."""
     if getattr(settings, "ENVIRONMENT", "") == "production":
@@ -121,7 +127,7 @@ def start_registration(
     pipe.setex(cd_key, _cooldown_sec(), "1")
     pipe.execute()
 
-    logger.info("register_otp_issued phone=%s", mask_phone(phone_e164))
+    logger.info("register_otp_issued phone_ref=%s", _phone_log_ref(phone_e164))
 
     out: dict[str, Any] = {
         "ok": True,
@@ -154,7 +160,7 @@ def resend_registration_otp(*, phone: str) -> dict[str, Any]:
     pipe.expire(_pending_key(phone_e164), PENDING_TTL_SEC)
     pipe.execute()
 
-    logger.info("register_otp_resent phone=%s", mask_phone(phone_e164))
+    logger.info("register_otp_resent phone_ref=%s", _phone_log_ref(phone_e164))
 
     out: dict[str, Any] = {
         "ok": True,

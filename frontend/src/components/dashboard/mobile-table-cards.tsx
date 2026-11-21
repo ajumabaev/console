@@ -64,6 +64,8 @@ type MobileTableCardProps = {
   children: ReactNode;
   className?: string;
   onClick?: () => void;
+  onMouseEnter?: () => void;
+  onFocus?: () => void;
   /** Override list tone for one card. */
   tone?: MobileTableCardTone;
 };
@@ -77,6 +79,8 @@ export function MobileTableCard({
   children,
   className,
   onClick,
+  onMouseEnter,
+  onFocus,
   tone: toneProp,
 }: MobileTableCardProps) {
   const listTone = useContext(MobileTableCardToneContext);
@@ -102,6 +106,8 @@ export function MobileTableCard({
       <button
         type="button"
         onClick={onClick}
+        onMouseEnter={onMouseEnter}
+        onFocus={onFocus}
         className={cn(
           "w-full rounded-2xl p-4 text-left sm:p-5",
           surfaceClass,

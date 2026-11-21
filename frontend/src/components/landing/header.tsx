@@ -1,6 +1,7 @@
 "use client";
 
 import { Menu, X } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
@@ -11,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
 import { resolveHref } from "@/lib/href";
+import { localizePath } from "@/lib/locale";
 import type { LandingContent, Locale } from "@/types/landing";
 
 type HeaderProps = {
@@ -23,11 +25,31 @@ const SCROLL_FALLBACK_PX = 24;
 const DIRECTION_DELTA = 6;
 
 export function Header({ content, homeHref, locale }: HeaderProps) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [hidden, setHidden] = useState(false);
   const lastY = useRef(0);
   const navLockUntil = useRef(0);
+
+  // Warm auth routes so CTA soft-nav feels SPA-instant.
+  useEffect(() => {
+    const warm = () => {
+      try {
+        router.prefetch(localizePath("/login", locale));
+        router.prefetch(localizePath("/register", locale));
+      } catch {
+        /* ignore */
+      }
+    };
+    const ric = window.requestIdleCallback?.bind(window);
+    if (ric) {
+      const id = ric(warm, { timeout: 2500 });
+      return () => window.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(warm, 600);
+    return () => window.clearTimeout(t);
+  }, [locale, router]);
 
   useEffect(() => {
     const supportsScrollTimeline =

@@ -49,13 +49,19 @@ REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
     ),
     (re.compile(r"(?i)\b(text|html|message|body)\s*=\s*.+$", re.MULTILINE), r"\1=[REDACTED_BODY]"),
     (re.compile(r"(?i)\b(to|email)\s*=\s*[^\s,]+@[^\s,]+"), r"\1=[REDACTED_EMAIL]"),
-    (re.compile(r"(?i)\b(phone|mobile|msisdn)\s*=\s*\+?\d{7,15}"), r"\1=[REDACTED_PHONE]"),
+    # Any phone= value (digits, masked •••, spaces).
+    (re.compile(r"(?i)\b(phone|mobile|msisdn|phone_e164|phone_masked)\s*[=:]\s*[^\s,&\"']+"), r"\1=[REDACTED_PHONE]"),
+    # Standalone E.164 / UZ mobiles in free text.
+    (re.compile(r"\+998[\d\u2022•*]{7,12}"), "[REDACTED_PHONE]"),
+    (re.compile(r"\+\d{10,15}"), "[REDACTED_PHONE]"),
     (re.compile(r"(?i)\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b"), "[REDACTED_EMAIL]"),
     (
         re.compile(r"(?i)(\b(?:otp|code|kod|код|кодом?)\b[^0-9]{0,40})\d{4,8}\b"),
         r"\1[REDACTED_OTP]",
     ),
     (re.compile(r"(?<![\d.])\d{6}(?![\d.])"), "[REDACTED_OTP]"),
+    # Redis key material that embeds E.164.
+    (re.compile(r"(storebox:reg:(?:otp|pending|otp:attempts|otp:cd):)\+?\d{7,15}"), r"\1[REDACTED_PHONE]"),
     # Query-string credential leaks in access logs.
     (
         re.compile(r"(?i)([?&](?:password|phone|phone_e164|token|otp|code)=)[^&\s]+"),

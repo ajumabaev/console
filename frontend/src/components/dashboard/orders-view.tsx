@@ -32,6 +32,7 @@ import {
 } from "@/content/dashboard/orders";
 import { fetchOrdersList } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
+import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import {
   daysAgoFromIso,
   mapOrderRow,
@@ -265,6 +266,12 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                 <MobileTableCard
                   key={row.id}
                   title={formatMobileCardTitle(copy.cardTitle, row.id)}
+                  onMouseEnter={() =>
+                    warmDashboardRoute(`/dashboard/orders/${row.orderId}`)
+                  }
+                  onFocus={() =>
+                    warmDashboardRoute(`/dashboard/orders/${row.orderId}`)
+                  }
                   onClick={() =>
                     router.push(`/dashboard/orders/${row.orderId}`)
                   }
@@ -370,6 +377,11 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                       <tr
                         key={row.id}
                         className="cursor-pointer align-middle transition-colors hover:bg-inset/40"
+                        onMouseEnter={() =>
+                          warmDashboardRoute(
+                            `/dashboard/orders/${row.orderId}`,
+                          )
+                        }
                         onClick={() =>
                           router.push(`/dashboard/orders/${row.orderId}`)
                         }
