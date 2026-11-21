@@ -65,6 +65,11 @@ services:
       USMS_SECRET: ${USMS_SECRET:-}
       USMS_FROM: ${USMS_FROM:-4546}
       USMS_TEMPLATE_ID: ${USMS_TEMPLATE_ID:-23}
+      # inPAY — backend/celery only (never frontend).
+      INPAY_BASE_URL: ${INPAY_BASE_URL:-https://inpay.uz/api/v1}
+      INPAY_MERCHANT_ID: ${INPAY_MERCHANT_ID:-}
+      INPAY_MERCHANT_TOKEN: ${INPAY_MERCHANT_TOKEN:-}
+      INPAY_WEBHOOK_SECRET: ${INPAY_WEBHOOK_SECRET:-}
     depends_on:
       db:
         condition: service_healthy
