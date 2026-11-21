@@ -1,0 +1,166 @@
+name: Deploy
+
+# Manual deploy + callable from ci on main.
+on:
+  workflow_dispatch:
+  workflow_call:
+
+concurrency:
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      image_owner: ${{ steps.owner.outputs.owner }}
+      image_tag: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lowercase image owner
+        id: owner
+        run: |
+          owner="$(printf '%s' '${{ github.repository_owner }}' | tr '[:upper:]' '[:lower:]')"
+          echo "owner=${owner}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.owner }}/storebox-backend:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.owner }}/storebox-backend:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Resolve PUBLIC_ORIGIN for frontend build
+        id: site_url
+        env:
+          PUBLIC_ORIGIN_SECRET: ${{ secrets.PUBLIC_ORIGIN }}
+          PUBLIC_ORIGIN_VAR: ${{ vars.PUBLIC_ORIGIN }}
+        run: |
+          set -euo pipefail
+          origin="${PUBLIC_ORIGIN_SECRET:-}"
+          if [ -z "$origin" ]; then
+            origin="${PUBLIC_ORIGIN_VAR:-}"
+          fi
+          if [ -z "$origin" ]; then
+            origin="https://storebox.com.uz"
+            echo "::warning::PUBLIC_ORIGIN not set; using ${origin}"
+          fi
+          origin="$(printf '%s' "$origin" | tr -d '\r' | xargs)"
+          echo "url=${origin}" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.owner }}/storebox-frontend:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ steps.owner.outputs.owner }}/storebox-frontend:main
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          build-args: |
+            NEXT_PUBLIC_SITE_URL=${{ steps.site_url.outputs.url }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build-and-push
+    runs-on: [self-hosted, vps]
+    environment: production
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pull images and start stack on VPS
+        env:
+          IMAGE_OWNER: ${{ needs.build-and-push.outputs.image_owner }}
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VPS_APP_PATH: ${{ secrets.VPS_APP_PATH }}
+        run: |
+          set -euo pipefail
+          APP_DIR="${VPS_APP_PATH:-/opt/apps/storebox}"
+          cd "$APP_DIR" || { echo "App directory not found: $APP_DIR"; exit 1; }
+
+          # Refresh compose/scripts from the checked-out workspace when runner
+          # workspace differs from APP_DIR (self-hosted often checks out elsewhere).
+          WORKSPACE="${GITHUB_WORKSPACE:-}"
+          if [ -n "$WORKSPACE" ] && [ "$WORKSPACE" != "$APP_DIR" ]; then
+            echo "[deploy] sync compose + deploy scripts from workspace"
+            rsync -a --delete \
+              --exclude '.env' \
+              --exclude 'deploy/images.env' \
+              --exclude '.git' \
+              "$WORKSPACE"/docker-compose.yml \
+              "$WORKSPACE"/docker-compose.prod.yml \
+              "$WORKSPACE"/docker-compose.proxy.yml \
+              "$APP_DIR"/ 2>/dev/null || true
+            mkdir -p "$APP_DIR/deploy" "$APP_DIR/scripts" "$APP_DIR/deploy/caddy"
+            rsync -a "$WORKSPACE/deploy/caddy/" "$APP_DIR/deploy/caddy/"
+            rsync -a "$WORKSPACE/scripts/vps-deploy.sh" "$APP_DIR/scripts/vps-deploy.sh"
+            chmod +x "$APP_DIR/scripts/vps-deploy.sh"
+            # Prefer full tree sync for reliable deploys
+            rsync -a \
+              --exclude '.env' \
+              --exclude 'deploy/images.env' \
+              --exclude '.git' \
+              --exclude 'frontend/node_modules' \
+              --exclude 'frontend/.next' \
+              --exclude 'backend/.venv' \
+              "$WORKSPACE"/ "$APP_DIR"/
+          fi
+
+          export STOREBOX_BACKEND_IMAGE="ghcr.io/${IMAGE_OWNER}/storebox-backend:${IMAGE_TAG}"
+          export STOREBOX_FRONTEND_IMAGE="ghcr.io/${IMAGE_OWNER}/storebox-frontend:${IMAGE_TAG}"
+
+          echo "[deploy] GHCR login as ${GHCR_USER}"
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+
+          echo "[deploy] Pull backend  → ${STOREBOX_BACKEND_IMAGE}"
+          docker pull "$STOREBOX_BACKEND_IMAGE"
+          echo "[deploy] Pull frontend → ${STOREBOX_FRONTEND_IMAGE}"
+          docker pull "$STOREBOX_FRONTEND_IMAGE"
+          docker logout ghcr.io >/dev/null 2>&1 || true
+
+          mkdir -p deploy
+          printf '%s\n' \
+            "STOREBOX_BACKEND_IMAGE=${STOREBOX_BACKEND_IMAGE}" \
+            "STOREBOX_FRONTEND_IMAGE=${STOREBOX_FRONTEND_IMAGE}" \
+            "STATIC_ASSET_VERSION=${IMAGE_TAG}" \
+            > deploy/images.env
+
+          export GHCR_USER GHCR_TOKEN
+          export GHCR_USER="${GHCR_USER}" GHCR_TOKEN="${GHCR_TOKEN}"
+          # Re-login inside deploy script path if needed
+          echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          bash scripts/vps-deploy.sh
+          docker logout ghcr.io >/dev/null 2>&1 || true

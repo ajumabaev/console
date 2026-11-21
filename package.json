@@ -7,14 +7,18 @@
     "build": "npm --prefix frontend run build",
     "start": "npm --prefix frontend run start",
     "lint": "npm --prefix frontend run lint",
-    "up": "docker compose -f docker-compose.yml up --build -d",
+    "up": "docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm backend python manage.py migrate --noinput && docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d",
     "up:dev": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d",
+    "up:proxy": "docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml run --rm backend python manage.py migrate --noinput && docker compose -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml up --build -d",
     "down": "docker compose -f docker-compose.yml -f docker-compose.dev.yml down",
     "down:volumes": "docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v",
     "ps": "docker compose -f docker-compose.yml -f docker-compose.dev.yml ps",
     "logs": "docker compose -f docker-compose.yml -f docker-compose.dev.yml logs -f --tail=200",
     "migrate": "docker compose -f docker-compose.yml -f docker-compose.dev.yml exec -T backend python manage.py migrate",
+    "migrate:prod": "docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm backend python manage.py migrate --noinput",
     "makemigrations": "docker compose -f docker-compose.yml -f docker-compose.dev.yml exec -T backend python manage.py makemigrations",
-    "createsuperuser": "docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend python manage.py createsuperuser"
+    "createsuperuser": "docker compose -f docker-compose.yml -f docker-compose.dev.yml exec backend python manage.py createsuperuser",
+    "docker:config": "docker compose -f docker-compose.yml -f docker-compose.prod.yml config",
+    "backup:db": "docker compose -f docker-compose.yml exec -T db sh -c 'pg_dump -U \"$POSTGRES_USER\" \"$POSTGRES_DB\"' > backup-$(date +%Y%m%d-%H%M%S).sql"
   }
 }

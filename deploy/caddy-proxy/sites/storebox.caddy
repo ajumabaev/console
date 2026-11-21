@@ -1,0 +1,31 @@
+# StoreBox apex + wildcard storefronts → app caddy on web-proxy.
+# Origin uses internal TLS; set Cloudflare SSL/TLS mode to Full (not Flexible).
+# Clients see Cloudflare certs; CF↔origin uses this cert (Full accepts it).
+
+storebox.com.uz, *.storebox.com.uz {
+	tls internal
+	encode zstd gzip
+
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+	}
+
+	reverse_proxy storebox-caddy:80 {
+		header_up Host {host}
+		header_up X-Real-IP {http.request.header.CF-Connecting-IP}
+		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+		header_up X-Forwarded-Host {host}
+		health_uri /.caddy-health
+		health_interval 20s
+		health_timeout 5s
+		health_fails 3
+		fail_duration 10s
+		transport http {
+			dial_timeout 5s
+			response_header_timeout 120s
+		}
+	}
+}

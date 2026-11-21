@@ -1,0 +1,75 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install deps
+        run: pip install -r backend/requirements.txt pytest
+      - name: Django check
+        working-directory: backend
+        env:
+          ENVIRONMENT: development
+          SECRET_KEY: ci-test-secret-key-not-for-prod
+          FERNET_KEY: "abcdefghijklmnopqrstuvwxyz0123456789ABCD="
+          POSTGRES_DB: storebox
+          POSTGRES_USER: storebox
+          POSTGRES_PASSWORD: storebox
+          POSTGRES_HOST: 127.0.0.1
+          REDIS_PASSWORD: storebox
+          PUBLIC_ORIGIN: http://127.0.0.1:3000
+        run: |
+          python manage.py check
+          python -m pytest apps/core/tests -q --tb=short
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install + typecheck
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run lint
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit
+      - run: pip-audit -r backend/requirements.txt || true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --omit=dev
+        working-directory: frontend
+      - run: npm audit --omit=dev || true
+        working-directory: frontend
+
+  deploy:
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

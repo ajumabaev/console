@@ -1,0 +1,94 @@
+# StoreBox reverse proxy — only public entry inside the stack.
+# Behind central VPS Caddy use docker-compose.proxy.yml (ports reset, expose :80).
+#
+# Cloudflare / tunnel may sit in front: Cache-Control on /media* + /_next/static is respected.
+
+{
+	admin off
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers CF-Connecting-IP X-Forwarded-For X-Real-IP
+	}
+}
+
+{$CADDY_SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	handle /.caddy-health {
+		respond "ok" 200
+	}
+
+	header {
+		-Server
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
+	# Uploaded media — long edge cache for CDN.
+	handle /media* {
+		header Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+		header CDN-Cache-Control "public, max-age=86400, stale-while-revalidate=604800"
+		reverse_proxy backend:8000 {
+			header_up Host {host}
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	# Versioned Next static chunks — immutable for CDN.
+	handle /_next/static* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		reverse_proxy frontend:3000 {
+			header_up Host {host}
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+		}
+	}
+
+	# API + Telegram/payment webhooks + Django static → backend.
+	# (Webhook rate limits live in Django ApiRateLimitMiddleware.)
+	@backend path /api* /static*
+	handle @backend {
+		reverse_proxy backend:8000 {
+			header_up Host {host}
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+			health_uri /api/health
+			health_interval 20s
+			health_timeout 8s
+			health_fails 3
+			fail_duration 5s
+			max_fails 3
+			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	# Multi-tenant storefront hosts + landing / dashboard → Next.js
+	handle {
+		reverse_proxy frontend:3000 {
+			header_up Host {host}
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 60s
+			}
+		}
+	}
+}
