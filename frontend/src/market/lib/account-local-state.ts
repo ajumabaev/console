@@ -8,9 +8,13 @@ const LEGACY_KEYS = [
   "storebox-cart-cache",
   "storebox-pickup",
   "storebox-checkout-recipient",
+  "storebox-delivery-address",
+  "storebox-recently-viewed",
   legacyStorageKey("-cart-cache"),
   legacyStorageKey("-pickup"),
   legacyStorageKey("-checkout-recipient"),
+  legacyStorageKey("-delivery-address"),
+  legacyStorageKey("-recently-viewed"),
 ] as const;
 
 let activeAccountId: string | null = null;
@@ -79,6 +83,12 @@ export function registerPagedQueryMemoryClear(fn: (prefix?: string) => void) {
 function invalidatePersonalQueryCaches() {
   invalidateQueryCache("orders:");
   invalidateQueryCache("me:channel-subscription");
+  clearPagedMemory?.("orders:");
+}
+
+/** Drop cached order lists so a freshly placed order shows up immediately. */
+export function invalidateOrdersCaches() {
+  invalidateQueryCache("orders:");
   clearPagedMemory?.("orders:");
 }
 

@@ -4,11 +4,11 @@ export const SITE_URL = (
   process.env.NEXT_PUBLIC_SITE_URL ?? "http://127.0.0.1"
 ).replace(/\/$/, "");
 
-export const SITE_NAME = "StoreBox";
+export const SITE_NAME = "Shop";
 
-export const DEFAULT_TITLE = "StoreBox";
+export const DEFAULT_TITLE = "Shop";
 export const DEFAULT_DESCRIPTION =
-  "Telegram store platform — browse, order, and pay inside Telegram Mini Apps.";
+  "Telegram shop — browse, order, and pay inside the Mini App.";
 
 export function languageAlternates(path: string): Record<string, string> {
   const suffix = path === "/" ? "" : path;

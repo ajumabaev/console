@@ -111,7 +111,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     rowActions: "Actions",
     rows: [
       {
-        id: "SB-1048",
+        id: "12394930-0015",
         customer: "Bekzod U.",
         handle: "@bekzod_uz",
         amount: "1250000",
@@ -123,7 +123,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1047",
+        id: "12394930-0014",
         customer: "Madina K.",
         handle: "@madina_k",
         amount: "890000",
@@ -132,7 +132,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Sneakers", qty: 1, tone: "#0ea5e9" }],
       },
       {
-        id: "SB-1046",
+        id: "12394930-0013",
         customer: "Jasur T.",
         handle: "@jasur_t",
         amount: "450000",
@@ -144,7 +144,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1045",
+        id: "12394930-0012",
         customer: "Aziza M.",
         handle: "@aziza_m",
         amount: "320000",
@@ -153,7 +153,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Bag", qty: 1, tone: "#ef4444" }],
       },
       {
-        id: "SB-1044",
+        id: "12394930-0011",
         customer: "Dilshod R.",
         handle: "@dilshod_r",
         amount: "2100000",
@@ -165,7 +165,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1043",
+        id: "12394930-0010",
         customer: "Nilufar S.",
         handle: "@nilufar_s",
         amount: "670000",
@@ -174,7 +174,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Dress", qty: 1, tone: "#f97316" }],
       },
       {
-        id: "SB-1042",
+        id: "12394930-0009",
         customer: "Oybek N.",
         handle: "@oybek_n",
         amount: "540000",
@@ -186,7 +186,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1041",
+        id: "12394930-0008",
         customer: "Sevara A.",
         handle: "@sevara_a",
         amount: "980000",
@@ -231,7 +231,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     rowActions: "Действия",
     rows: [
       {
-        id: "SB-1048",
+        id: "12394930-0015",
         customer: "Бекзод У.",
         handle: "@bekzod_uz",
         amount: "1250000",
@@ -243,7 +243,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1047",
+        id: "12394930-0014",
         customer: "Мадина К.",
         handle: "@madina_k",
         amount: "890000",
@@ -252,7 +252,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Кроссовки", qty: 1, tone: "#0ea5e9" }],
       },
       {
-        id: "SB-1046",
+        id: "12394930-0013",
         customer: "Жасур Т.",
         handle: "@jasur_t",
         amount: "450000",
@@ -264,7 +264,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1045",
+        id: "12394930-0012",
         customer: "Азиза М.",
         handle: "@aziza_m",
         amount: "320000",
@@ -273,7 +273,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Сумка", qty: 1, tone: "#ef4444" }],
       },
       {
-        id: "SB-1044",
+        id: "12394930-0011",
         customer: "Дилшод Р.",
         handle: "@dilshod_r",
         amount: "2100000",
@@ -285,7 +285,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1043",
+        id: "12394930-0010",
         customer: "Нилуфар С.",
         handle: "@nilufar_s",
         amount: "670000",
@@ -294,7 +294,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Платье", qty: 1, tone: "#f97316" }],
       },
       {
-        id: "SB-1042",
+        id: "12394930-0009",
         customer: "Ойбек Н.",
         handle: "@oybek_n",
         amount: "540000",
@@ -306,7 +306,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1041",
+        id: "12394930-0008",
         customer: "Севара А.",
         handle: "@sevara_a",
         amount: "980000",
@@ -351,7 +351,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
     rowActions: "Amallar",
     rows: [
       {
-        id: "SB-1048",
+        id: "12394930-0015",
         customer: "Bekzod U.",
         handle: "@bekzod_uz",
         amount: "1250000",
@@ -363,7 +363,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1047",
+        id: "12394930-0014",
         customer: "Madina K.",
         handle: "@madina_k",
         amount: "890000",
@@ -372,7 +372,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Krossovka", qty: 1, tone: "#0ea5e9" }],
       },
       {
-        id: "SB-1046",
+        id: "12394930-0013",
         customer: "Jasur T.",
         handle: "@jasur_t",
         amount: "450000",
@@ -384,7 +384,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1045",
+        id: "12394930-0012",
         customer: "Aziza M.",
         handle: "@aziza_m",
         amount: "320000",
@@ -393,7 +393,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Sumka", qty: 1, tone: "#ef4444" }],
       },
       {
-        id: "SB-1044",
+        id: "12394930-0011",
         customer: "Dilshod R.",
         handle: "@dilshod_r",
         amount: "2100000",
@@ -405,7 +405,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1043",
+        id: "12394930-0010",
         customer: "Nilufar S.",
         handle: "@nilufar_s",
         amount: "670000",
@@ -414,7 +414,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         products: [{ name: "Ko‘ylak", qty: 1, tone: "#f97316" }],
       },
       {
-        id: "SB-1042",
+        id: "12394930-0009",
         customer: "Oybek N.",
         handle: "@oybek_n",
         amount: "540000",
@@ -426,7 +426,7 @@ export const ordersPageCopy: Record<Locale, OrdersPageCopy> = {
         ],
       },
       {
-        id: "SB-1041",
+        id: "12394930-0008",
         customer: "Sevara A.",
         handle: "@sevara_a",
         amount: "980000",

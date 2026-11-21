@@ -156,7 +156,7 @@ export function ProductGalleryCarousel({
   }, [count, goTo, shots]);
 
   if (count === 0) {
-    return <div className="aspect-[3/4] bg-stone" aria-hidden />;
+    return <div className="aspect-square bg-stone" aria-hidden />;
   }
 
   const slideW = width || 390;
@@ -166,7 +166,7 @@ export function ProductGalleryCarousel({
     <div className="relative">
       <div
         ref={viewportRef}
-        className="relative aspect-[3/4] w-full overflow-hidden bg-stone touch-pan-y"
+        className="relative aspect-square w-full overflow-hidden bg-stone touch-pan-y"
         role="region"
         aria-roledescription="carousel"
         aria-label={t.viewProductMedia}

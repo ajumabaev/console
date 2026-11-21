@@ -110,7 +110,10 @@ class ApiJsonErrorMiddleware:
 
         if request.path.startswith("/api/"):
             content_type = response.get("Content-Type", "")
-            if content_type.startswith("text/html"):
+            # Allow intentional HTML attachments (e.g. invoice receipts); still
+            # rewrite accidental Django HTML error pages on API routes.
+            disposition = (response.get("Content-Disposition") or "").lower()
+            if content_type.startswith("text/html") and "attachment" not in disposition:
                 status = response.status_code
                 if status == 404:
                     return _api_json("NOT_FOUND", "Not found", 404)

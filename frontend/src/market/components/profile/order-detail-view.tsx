@@ -39,8 +39,12 @@ import { useClientLocale } from "@/market/lib/use-client-locale";
 const STATUS_TONE: Record<string, string> = {
   pending_payment: "bg-gold-muted text-gold",
   paid: "bg-gold-muted text-ink",
+  new: "bg-stone text-ink",
+  confirmed: "bg-stone text-ink",
   fulfilling: "bg-stone text-ink",
+  assembling: "bg-stone text-ink",
   shipped: "bg-gold-muted text-gold",
+  delivering: "bg-gold-muted text-gold",
   completed: "bg-gold-muted text-gold",
   cancelled: "bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]",
   expired: "bg-ink/5 text-muted",
@@ -48,7 +52,7 @@ const STATUS_TONE: Record<string, string> = {
 };
 
 function isPaymentMethod(value: string | null): value is PaymentMethodId {
-  return value === "click" || value === "payme";
+  return value === "card" || value === "click" || value === "payme";
 }
 
 function shippingAddressFields(address: OrderAddress, t: (typeof dictionaries)["en"]) {
@@ -105,7 +109,7 @@ export function OrderDetailView({ order }: { order: Order }) {
     () => paymentMethods.filter((m) => m.available),
     [paymentMethods],
   );
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("click");
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("card");
   const [payBusy, setPayBusy] = useState(false);
   const [pickupOpen, setPickupOpen] = useState(false);
   const [liveOrder, setLiveOrder] = useState(order);
@@ -237,12 +241,7 @@ export function OrderDetailView({ order }: { order: Order }) {
   const showDeliveryMeta = shouldShowOrderDelivery(liveOrder);
 
   return (
-    <div
-      className={cn(
-        "flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone",
-        pickupReady && "pb-[var(--bottom-nav-h)]",
-      )}
-    >
+    <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
       <section className="overflow-hidden rounded-b-card bg-cream">
         <div className="px-4 py-5">
           <div className="mx-auto flex w-full max-w-[48rem] items-center justify-between gap-4">
@@ -303,7 +302,7 @@ export function OrderDetailView({ order }: { order: Order }) {
                       index === order.items.length - 1 && "pb-0",
                     )}
                   >
-                    <div className="relative aspect-[3/4] w-[4.25rem] shrink-0 overflow-hidden rounded-card bg-stone">
+                    <div className="relative aspect-square w-[4.25rem] shrink-0 overflow-hidden rounded-card bg-stone">
                       {src ? (
                         <Cover src={src} alt={item.name} sizes="68px" />
                       ) : (
@@ -353,15 +352,17 @@ export function OrderDetailView({ order }: { order: Order }) {
                   {t.checkoutPayment}
                 </h2>
                 <div className="mt-4 space-y-3">
-                  {availablePaymentMethods.map((method) => (
+                  {paymentMethods.map((method) => (
                     <PaymentMethodRow
                       key={method.id}
                       name="order-payment-method"
                       value={method.id}
                       label={t[method.labelKey] || method.id}
                       iconSrc={method.iconSrc}
+                      iconSrcs={method.iconSrcs}
                       checked={paymentMethod === method.id}
                       degraded={method.degraded}
+                      disabled={!method.available}
                       onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
                     />
                   ))}

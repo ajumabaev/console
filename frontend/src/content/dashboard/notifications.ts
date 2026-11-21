@@ -189,7 +189,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n1",
         kind: "order",
-        title: "New order №SB-1048 from Bekzod U., 1 250 000 UZS",
+        title: "New order №12394930-0015 from Bekzod U., 1 250 000 UZS",
         time: "5 minutes ago",
         unread: true,
         important: true,
@@ -209,7 +209,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n3",
         kind: "order",
-        title: "Order №SB-1047 marked as completed",
+        title: "Order №12394930-0014 marked as completed",
         time: "3 hours ago",
         unread: false,
         important: false,
@@ -252,7 +252,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n1",
         kind: "order",
-        title: "Новый заказ №SB-1048 от Бекзода У., 1 250 000 сум",
+        title: "Новый заказ №12394930-0015 от Бекзода У., 1 250 000 сум",
         time: "5 минут назад",
         unread: true,
         important: true,
@@ -272,7 +272,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n3",
         kind: "order",
-        title: "Заказ №SB-1047 отмечен выполненным",
+        title: "Заказ №12394930-0014 отмечен выполненным",
         time: "3 часа назад",
         unread: false,
         important: false,
@@ -315,7 +315,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n1",
         kind: "order",
-        title: "Yangi buyurtma №SB-1048: Bekzod U., 1 250 000 so‘m",
+        title: "Yangi buyurtma №12394930-0015: Bekzod U., 1 250 000 so‘m",
         time: "5 daqiqa oldin",
         unread: true,
         important: true,
@@ -335,7 +335,7 @@ export const notificationsPanelCopy: Record<Locale, NotificationsPanelCopy> = {
       {
         id: "n3",
         kind: "order",
-        title: "№SB-1047 buyurtmasi bajarildi deb belgilandi",
+        title: "№12394930-0014 buyurtmasi bajarildi deb belgilandi",
         time: "3 soat oldin",
         unread: false,
         important: false,

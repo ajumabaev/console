@@ -22,7 +22,7 @@ export function AppHeader() {
   return (
     <header
       className={cn(
-        "fixed-frame fixed inset-x-0 top-0 z-50 h-[var(--header-h)]",
+        "fixed-frame fixed left-0 right-0 top-0 z-50 h-[var(--header-h)]",
         "niko-header-flush bg-cream",
         "pt-[env(safe-area-inset-top,0px)]",
       )}

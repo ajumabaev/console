@@ -62,7 +62,14 @@ const PREF_FAIL_COOLDOWN_MS = 5 * 60 * 1000;
  * After `"ready"`, never return to splash (session refresh uses silent API calls).
  * Page/domain data loading uses skeleton UI inside routes, not splash.
  */
-export type BootState = "splash" | "denied" | "session_expired" | "maintenance" | "blocked" | "ready";
+export type BootState =
+  | "splash"
+  | "denied"
+  | "session_expired"
+  | "maintenance"
+  | "frozen"
+  | "blocked"
+  | "ready";
 
 /** Kick home + catalog warm after gate — never blocks splash. */
 function kickWarmAppData(locale: string, userId?: number | null) {
@@ -242,7 +249,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             () => null,
           );
           if (!active) return;
-          if (config?.maintenance) {
+          if (config?.store_status === "frozen") {
+            setBoot("frozen");
+            return;
+          }
+          if (config?.maintenance || config?.store_status === "maintenance") {
             setBoot("maintenance");
             return;
           }
@@ -274,7 +285,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         ]);
         if (!active) return;
 
-        if (config?.maintenance) {
+        if (config?.store_status === "frozen") {
+          setBoot("frozen");
+          return;
+        }
+        if (config?.maintenance || config?.store_status === "maintenance") {
           setBoot("maintenance");
           return;
         }
@@ -412,26 +427,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const softRefresh = (force = false) => {
       void ensureSession(force ? { force: true } : undefined).then((ok) => {
-        // Previously we returned silently — UI stayed "ready" with a dead session
-        // and no session_expired screen until some later 401 happened to fire.
-        if (!ok) {
-          markSessionExpired();
-          return;
-        }
         void fetchMe()
           .then((me) => {
-            if (!me?.id) {
-              markSessionExpired();
+            if (me?.id) {
+              setUser(me);
+              setDisplayUser(me);
+              adoptProfileLocale(me);
               return;
             }
-            setUser(me);
-            setDisplayUser(me);
-            adoptProfileLocale(me);
+            // Guest / Telegram-less browse (dev gate): stay ready without a shopper session.
+            if (isDevGateOpen() || isDesignMode() || !userRef.current?.id) {
+              if (userRef.current) {
+                setUser(null);
+                setDisplayUser(null);
+              }
+              return;
+            }
+            // Had a logged-in shopper and lost the session.
+            markSessionExpired();
           })
           .catch((error) => {
             const err = error as ClientApiError;
             if (err?.status === 401 || err?.code === "UNAUTHORIZED") {
-              markSessionExpired();
+              if (userRef.current?.id && !isDevGateOpen() && !isDesignMode()) {
+                markSessionExpired();
+              }
             }
           });
       });
@@ -785,6 +805,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
       <StatusPage
         kind="maintenance"
+        locale={locale}
+        botUsername={botUsername}
+        onRetry={retryMaintenance}
+      />
+    );
+  }
+
+  if (boot === "frozen") {
+    return (
+      <StatusPage
+        kind="frozen"
         locale={locale}
         botUsername={botUsername}
         onRetry={retryMaintenance}

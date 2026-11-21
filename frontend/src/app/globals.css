@@ -6,8 +6,9 @@
   --ink: #09090b;
   --canvas: #ffffff;
   --surface: #f4f4f5;
-  /* Nested fill inside gray surface: lighter than the box (toward canvas). */
-  --inset: color-mix(in_srgb, var(--canvas) 72%, var(--surface));
+  /* Nested fill on surface — solid zinc so light theme always shows contrast.
+   * (Raw CSS cannot use Tailwind's in_srgb underscore rewrite.) */
+  --inset: #e4e4e7;
   --border: #e4e4e7;
   --muted: #71717a;
   --accent: #2563eb;
@@ -40,8 +41,9 @@
 }
 
 html {
-  scroll-behavior: smooth;
-  /* Absolute floor — below this the page scrolls horizontally instead of crushing UI. */
+  scroll-behavior: auto;
+  /* Absolute floor — below this the page scrolls horizontally instead of crushing UI.
+   * Market Mini App overrides min-width via shop.css :has(.market-root). */
   min-width: 380px;
   overflow-x: auto;
 }
@@ -100,6 +102,43 @@ html.dashboard-scroll-lock body {
   .storebox-header-scroll-bg.is-scrolled {
     background-color: var(--canvas);
   }
+}
+
+/* Mobile menu open: solid header — scroll-timeline animation must not win. */
+.storebox-header-scroll-bg.is-menu-open {
+  animation: none;
+  background-color: var(--canvas) !important;
+}
+
+/* Landing hero atmosphere tokens (light = soft canvas, dark = void). */
+.landing-hero {
+  --ha-void-0: var(--canvas);
+  --ha-void-1: var(--canvas);
+  --ha-void-2: var(--surface);
+  --ha-glow-a: 0.14;
+  --ha-glow-b: 0.06;
+  --ha-beam-a: 0.28;
+  --ha-beam-b: 0.16;
+  --ha-beam-c: 0.06;
+  --ha-halo-a: 0.16;
+  --ha-halo-b: 0.08;
+  --ha-mist-a: 0.12;
+  --ha-mist-b: 0.05;
+}
+
+.dark .landing-hero {
+  --ha-void-0: #04060c;
+  --ha-void-1: #05070a;
+  --ha-void-2: #070b14;
+  --ha-glow-a: 0.22;
+  --ha-glow-b: 0.1;
+  --ha-beam-a: 0.55;
+  --ha-beam-b: 0.32;
+  --ha-beam-c: 0.12;
+  --ha-halo-a: 0.28;
+  --ha-halo-b: 0.14;
+  --ha-mist-a: 0.2;
+  --ha-mist-b: 0.08;
 }
 
 /*

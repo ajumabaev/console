@@ -2,23 +2,17 @@
 
 import { avatarApplyScript, avatarBootScript } from "@/lib/avatar-boot-script";
 import { sidebarBootScript } from "@/lib/sidebar-boot-script";
-import { themeBootScript } from "@/lib/theme-boot-script";
 
 /**
  * Blocking boot scripts: emit only during SSR.
- * Client render returns null so React 19 does not warn about <script> in components
- * (scripts still ran from the SSR HTML before hydration).
+ * Theme boot lives in root layout <head> (first) for zero FOUC.
+ * Client render returns null so React 19 does not warn about <script> in components.
  */
 export function BootHeadScripts() {
   if (typeof window !== "undefined") return null;
 
   return (
     <>
-      <script
-        id="storebox-theme-boot"
-        suppressHydrationWarning
-        dangerouslySetInnerHTML={{ __html: themeBootScript }}
-      />
       <script
         id="storebox-sidebar-boot"
         suppressHydrationWarning

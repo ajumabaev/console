@@ -100,6 +100,7 @@ export function configureTelegramCompactViewport(
     telegramReadyPosted = true;
   }
   if (typeof document !== "undefined") {
+    // Only <html> — mutating .market-root breaks SSR hydration.
     document.documentElement.classList.add("tg-webapp");
   }
   syncTelegramSafeArea(webApp);

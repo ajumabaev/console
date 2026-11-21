@@ -103,6 +103,8 @@ export type PublicConfig = {
   usd_uzs_rate?: string | number;
   usd_eur_rate?: string | number;
   maintenance: boolean;
+  /** Store lifecycle: active | frozen | maintenance — market status pages only. */
+  store_status?: "active" | "frozen" | "maintenance" | string;
   telegram_bot_username?: string;
   /** Public news channel for the home subscribe ActionSheet. */
   community_url?: string | null;
@@ -117,7 +119,7 @@ export type PublicConfig = {
   google_client_id?: string;
   apple_client_id?: string;
   payment_methods?: Array<{
-    id: "click" | "payme" | string;
+    id: "card" | "click" | "payme" | string;
     available: boolean;
     degraded?: boolean;
   }>;

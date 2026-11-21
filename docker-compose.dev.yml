@@ -5,13 +5,30 @@ services:
     environment:
       ENVIRONMENT: development
     command: >
-      sh -c "python manage.py migrate --noinput
+      python /app/scripts/inject_host_env.py sh -c
+      "python manage.py migrate --noinput
       && python manage.py runserver 0.0.0.0:8000"
+    # Dev still auto-migrates for convenience; prod/web entrypoint does not.
     volumes:
       - ./backend:/app
       - ./.env:/var/lib/storebox/host.env:ro
     ports:
       - "8000:8000"
+
+  celery_worker:
+    environment:
+      ENVIRONMENT: development
+    volumes:
+      - ./backend:/app
+      - backend_media:/app/media
+      - ./.env:/var/lib/storebox/host.env:ro
+
+  celery_beat:
+    environment:
+      ENVIRONMENT: development
+    volumes:
+      - ./backend:/app
+      - ./.env:/var/lib/storebox/host.env:ro
 
   frontend:
     image: storebox-frontend:dev
@@ -26,6 +43,7 @@ services:
       API_INTERNAL_URL: http://backend:8000
       API_PROXY_TARGET: http://backend:8000
       NEXT_PUBLIC_SITE_URL: ${PUBLIC_ORIGIN}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
       # Host `{slug}.{STOREFRONT_BASE_DOMAIN}` → `/s/{slug}` in proxy.ts
       STOREFRONT_BASE_DOMAIN: ${STOREFRONT_BASE_DOMAIN:-}
       # Demo-only: set NEXT_PUBLIC_DESIGN_MODE=1 in .env to skip real auth API.
@@ -55,6 +73,10 @@ services:
       - frontend_next:/app/.next
     ports:
       - "3000:3000"
+
+  caddy:
+    ports:
+      - "80:80"
 
 volumes:
   frontend_node_modules:

@@ -31,10 +31,10 @@ export const landingRu: LandingContent = {
       onlineLabel: "в сети",
       cartLabel: "Корзина (2)",
       products: [
-        { name: "Наушники", price: "450 000 сум", image: "#DBEAFE" },
-        { name: "Часы", price: "890 000 сум", image: "#FEF3C7" },
-        { name: "Худи", price: "320 000 сум", image: "#E0E7FF" },
-        { name: "Кроссовки", price: "1 200 000 сум", image: "#D1FAE5" },
+        { name: "Наушники", price: "450 000 сум", image: "/images/landing/headphones.jpg" },
+        { name: "Часы", price: "890 000 сум", image: "/images/landing/watch.jpg" },
+        { name: "Худи", price: "320 000 сум", image: "/images/landing/hoodie.jpg" },
+        { name: "Кроссовки", price: "1 200 000 сум", image: "/images/landing/sneakers.jpg" },
       ],
       toast: { text: "Новый заказ", amount: "2 097 000 сум" },
     },
@@ -104,7 +104,7 @@ export const landingRu: LandingContent = {
       ordersValue: "247",
       ordersDelta: "+12%",
       salesLabel: "Продажи",
-      salesValue: "24 900 000 сум",
+      salesValue: "980 тыс. сум",
       salesDelta: "+18%",
       customersLabel: "Клиенты",
       customersValue: "186",
@@ -130,7 +130,7 @@ export const landingRu: LandingContent = {
         name: "Старт",
         priceAmount: "0",
         currency: "UZS",
-        period: "7 дней",
+        period: "14 дней",
         features: [
           "Телеграм-бот под бренд",
           "До 50 товаров",
@@ -209,7 +209,7 @@ export const landingRu: LandingContent = {
     columnTitles: {
       product: "Продукт",
       help: "Помощь",
-      social: "Соцсети",
+      contact: "Связаться",
     },
     columns: {
       product: [
@@ -219,13 +219,25 @@ export const landingRu: LandingContent = {
       ],
       help: [
         { label: "Вопросы", href: "#questions" },
-        { label: "Руководство", href: "#" },
-        { label: "Контакты", href: "#" },
+        { label: "Начать работу", href: "/login" },
+        { label: "Поддержка", href: "https://t.me/asadbek_d1v" },
       ],
-      social: [
-        { network: "telegram", href: "#" },
-        { network: "instagram", href: "#" },
-        { network: "youtube", href: "#" },
+      contact: [
+        {
+          channel: "phone",
+          label: "+998 87 848 81 48",
+          href: "tel:+998878488148",
+        },
+        {
+          channel: "telegram",
+          label: "@asadbek_d1v",
+          href: "https://t.me/asadbek_d1v",
+        },
+        {
+          channel: "email",
+          label: "asadbek@jumaabev.com",
+          href: "mailto:asadbek@jumaabev.com",
+        },
       ],
     },
     legal: {

@@ -9,7 +9,7 @@ import { normalizeApiPath } from "@/market/lib/api-path";
 export const DESIGN_MOCK_PASSTHROUGH = Symbol("design-mock-passthrough");
 
 const MOCK_CONFIG: PublicConfig = {
-  store_name: "StoreBox",
+  store_name: "Demo Shop",
   locale: "ru",
   locales: ["ru", "en", "uz"],
   default_currency: "UZS",
@@ -17,8 +17,8 @@ const MOCK_CONFIG: PublicConfig = {
   usd_uzs_rate: "12500",
   usd_eur_rate: "0.92",
   maintenance: false,
-  telegram_bot_username: "storebox_bot",
-  community_url: "https://t.me/storebox",
+  telegram_bot_username: "demo_shop_bot",
+  community_url: "",
   yandex_maps_api_key: "",
   yandex_places_configured: false,
   copy: {},
@@ -27,14 +27,15 @@ const MOCK_CONFIG: PublicConfig = {
   email_login: false,
   phone_login: false,
   payment_methods: [
-    { id: "click", available: true, degraded: false },
-    { id: "payme", available: true, degraded: false },
+    { id: "card", available: false, degraded: false },
+    { id: "click", available: false, degraded: false },
+    { id: "payme", available: false, degraded: false },
   ],
 };
 
 const MOCK_ME: AuthUser = {
   id: 9001,
-  email: "dev@storebox.local",
+  email: "dev@shop.local",
   locale: "ru",
   timezone: "Asia/Tashkent",
   preferred_currency: "UZS",
@@ -44,7 +45,7 @@ const MOCK_ME: AuthUser = {
   has_password: false,
   email_verified: true,
   telegram_id: 10001,
-  telegram_username: "storebox_dev",
+  telegram_username: "demo_dev",
   telegram_first_name: "Dev",
   telegram_last_name: "Client",
 };
@@ -64,7 +65,7 @@ function daysAgo(days: number): string {
 const MOCK_ORDERS: Order[] = [
   {
     id: 1,
-    number: "SB-1042",
+    number: "12394930-0009",
     status: "fulfilling",
     currency: "UZS",
     subtotal: usdToUzs(188),
@@ -112,7 +113,7 @@ const MOCK_ORDERS: Order[] = [
   },
   {
     id: 2,
-    number: "SB-1031",
+    number: "12394930-0005",
     status: "completed",
     currency: "UZS",
     subtotal: usdToUzs(240),
@@ -212,16 +213,28 @@ function mockError(code: string, status: number, message = ""): never {
  * Auth / account / cart / checkout mocks for local browser UI (StarPay parity).
  * Catalog + delivery still hit the real backend.
  */
+/** Collapse `/public/store/{slug}/…` (and config) back to NikoVella-shaped mock keys. */
+function mockLogicalPath(pathname: string): string {
+  const storeScoped = pathname.match(/^\/public\/store\/[^/]+(\/.*)?$/);
+  if (storeScoped) {
+    const rest = storeScoped[1] || "";
+    if (!rest || rest === "/") return "/public/config";
+    return rest;
+  }
+  return pathname;
+}
+
 export function designMockFetch<T>(
   path: string,
   init: RequestInit = {},
 ): T | typeof DESIGN_MOCK_PASSTHROUGH {
   const normalized = normalizeApiPath(path);
   const method = (init.method || "GET").toUpperCase();
-  const [pathname, search = ""] = normalized.split("?");
+  const [rawPathname, search = ""] = normalized.split("?");
+  const pathname = mockLogicalPath(rawPathname);
   const params = new URLSearchParams(search);
 
-  if (pathname === "/public/config" && method === "GET") {
+  if ((pathname === "/public/config" || pathname === "/config") && method === "GET") {
     return { ...MOCK_CONFIG, locale: params.get("locale") || MOCK_CONFIG.locale } as T;
   }
 
@@ -233,8 +246,8 @@ export function designMockFetch<T>(
     return {
       subscribed: false,
       checkable: true,
-      channel_url: MOCK_CONFIG.community_url || "https://t.me/storebox",
-      channel_title: "StoreBox",
+      channel_url: MOCK_CONFIG.community_url || "",
+      channel_title: "Channel",
       channel_photo_url: "",
     } as T;
   }
@@ -338,7 +351,7 @@ export function designMockFetch<T>(
     mockPaymentSeq += 1;
     const order: Order = {
       id: orderId,
-      number: `SB-${orderId}`,
+      number: `12394930-${String(orderId).padStart(4, "0")}`,
       status: "fulfilling",
       currency: "UZS",
       subtotal: usdToUzs(cart.subtotal_usd),
@@ -396,8 +409,8 @@ export function designMockFetch<T>(
     const orderId = mockOrderSeq++;
     const order: Order = {
       id: orderId,
-      number: `SB-${orderId}`,
-      status: "pending_payment",
+      number: `12394930-${String(orderId).padStart(4, "0")}`,
+      status: "new",
       currency: "UZS",
       subtotal: usdToUzs(cart.subtotal_usd),
       shipping: usdToUzs(cart.shipping_usd),
@@ -490,6 +503,30 @@ export function designMockFetch<T>(
   if (pathname === "/cart" && method === "DELETE") {
     mockCartLines = [];
     return EMPTY_CART as T;
+  }
+
+  if (pathname === "/delivery/places/suggest" && method === "GET") {
+    const q = (params.get("q") || "").trim();
+    if (q.length < 2) return { items: [] } as T;
+    return {
+      items: [
+        {
+          title: q,
+          subtitle: "Tashkent, Uzbekistan",
+          uri: "",
+          value: `${q}, Tashkent`,
+        },
+      ],
+    } as T;
+  }
+
+  if (pathname === "/delivery/places/geocode" && method === "GET") {
+    const q = (params.get("q") || params.get("uri") || "Tashkent").trim();
+    return {
+      lat: 41.3111,
+      lng: 69.2797,
+      label: q.includes(",") ? q : `${q}, Tashkent`,
+    } as T;
   }
 
   return DESIGN_MOCK_PASSTHROUGH;

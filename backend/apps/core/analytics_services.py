@@ -64,6 +64,9 @@ def _series_daily(store_id: int, *, since, days: int) -> tuple[list[str], list[s
 
 
 def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
+    from .public_refs import normalize_legacy_order_numbers
+
+    normalize_legacy_order_numbers(store)
     period_key, since, prev_since, days = _period_window(period)
     prev_until = since
 

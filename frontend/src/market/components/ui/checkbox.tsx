@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cn } from "@/market/lib/cn";
 
-/** StoreBox checkbox mark — soft radius, surface fill when on. */
+/** Market checkbox mark — soft radius, cream surface, CTA fill when on. */
 export function CheckboxMark({
   checked,
   className,

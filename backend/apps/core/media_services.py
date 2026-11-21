@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import struct
 from typing import Any
 from uuid import UUID
 
@@ -12,6 +13,67 @@ from django.db import IntegrityError, transaction
 
 from .exceptions import ClientError
 from .models import MediaAsset, Product, Store, User
+
+# Product covers must be 1:1 (market grids + PDP are aspect-square).
+_SQUARE_TOLERANCE = 0.02
+
+
+def _read_upload_head(upload: UploadedFile, nbytes: int = 262_144) -> bytes:
+    if hasattr(upload, "seek"):
+        upload.seek(0)
+    chunk = upload.read(nbytes) if hasattr(upload, "read") else b""
+    if hasattr(upload, "seek"):
+        upload.seek(0)
+    return chunk or b""
+
+
+def read_image_dimensions(upload: UploadedFile) -> tuple[int | None, int | None]:
+    """Best-effort PNG/JPEG size from file header (no Pillow dependency)."""
+    data = _read_upload_head(upload)
+    if len(data) >= 24 and data[:8] == b"\x89PNG\r\n\x1a\n":
+        width, height = struct.unpack(">II", data[16:24])
+        return int(width), int(height)
+    if len(data) >= 4 and data[:2] == b"\xff\xd8":
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                i += 1
+                continue
+            marker = data[i + 1]
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                height, width = struct.unpack(">HH", data[i + 5 : i + 9])
+                return int(width), int(height)
+            if marker == 0xD9 or marker == 0xDA:
+                break
+            if i + 4 > len(data):
+                break
+            length = struct.unpack(">H", data[i + 2 : i + 4])[0]
+            i += 2 + length
+    return None, None
+
+
+def ensure_square_product_image(
+    *,
+    upload: UploadedFile | None = None,
+    asset: MediaAsset | None = None,
+) -> None:
+    """Reject non-square product photos (market UI is aspect-square everywhere)."""
+    width = height = None
+    if upload is not None:
+        width, height = read_image_dimensions(upload)
+    if (width is None or height is None) and asset is not None:
+        width = asset.width
+        height = asset.height
+    if width is None or height is None or width <= 0 or height <= 0:
+        # External URLs / unknown codecs — allow; FE still crops via object-cover.
+        return
+    longest = max(width, height)
+    if abs(width - height) / longest > _SQUARE_TOLERANCE:
+        raise ClientError(
+            "VALIDATION_ERROR",
+            "Product photo must be square (1:1 ratio)",
+            422,
+        )
 
 
 def serialize_media_asset(asset: MediaAsset) -> dict[str, Any]:
@@ -105,6 +167,24 @@ def attach_user_photo(*, user: User, media_id: str | None) -> MediaAsset | None:
     return asset
 
 
+def _assert_safe_upload(upload: UploadedFile) -> None:
+    from .models import _MAX_UPLOAD_BYTES, _SAFE_UPLOAD_EXTENSIONS
+
+    size = int(getattr(upload, "size", 0) or 0)
+    if size > _MAX_UPLOAD_BYTES:
+        raise ClientError("FILE_TOO_LARGE", "File exceeds 8MB limit", 413)
+    name = (getattr(upload, "name", "") or "").strip()
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext not in _SAFE_UPLOAD_EXTENSIONS:
+        raise ClientError("INVALID_FILE_TYPE", "Only images and videos are allowed", 422)
+    head = _read_upload_head(upload, 32)
+    is_image = head.startswith(b"\x89PNG") or head[:2] == b"\xff\xd8" or head[:4] == b"RIFF"
+    is_webp = b"WEBP" in head[:16]
+    # Allow known image magic; videos may lack a simple header — extension already gated.
+    if ext in {"jpg", "jpeg", "png", "webp", "gif"} and not (is_image or is_webp or head[:3] == b"GIF"):
+        raise ClientError("INVALID_FILE_TYPE", "File content does not match image type", 422)
+
+
 @transaction.atomic
 def create_media_from_upload(
     *,
@@ -112,12 +192,19 @@ def create_media_from_upload(
     store: Store | None = None,
     title: str = "",
     uploaded_by: User | None = None,
+    require_square: bool = False,
 ) -> MediaAsset:
     """Store upload as MediaAsset; sha256 dedupe is per-store only."""
+    _assert_safe_upload(upload)
+    if require_square:
+        ensure_square_product_image(upload=upload)
     digest = _sha256_upload(upload)
+    width, height = read_image_dimensions(upload)
     if digest and store is not None:
         duplicate = MediaAsset.objects.filter(store_id=store.id, sha256=digest).first()
         if duplicate is not None:
+            if require_square:
+                ensure_square_product_image(asset=duplicate, upload=upload)
             cleaned_title = (title or "").strip()
             if cleaned_title and duplicate.title != cleaned_title[:128]:
                 duplicate.title = cleaned_title[:128]
@@ -128,6 +215,8 @@ def create_media_from_upload(
         store=store,
         title=(title or getattr(upload, "name", "") or "")[:128],
         uploaded_by=uploaded_by,
+        width=width,
+        height=height,
     )
     asset.file = upload
     try:
@@ -179,9 +268,11 @@ def attach_product_cover(
             upload=upload,
             store=store,
             uploaded_by=uploaded_by,
+            require_square=True,
         )
     elif media_id:
         asset = _resolve_media_for_store(store=store, media_id=str(media_id))
+        ensure_square_product_image(asset=asset)
     elif external_url:
         asset = create_media_from_external_url(
             external_url=external_url,

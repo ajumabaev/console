@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import Script from "next/script";
 import type { ReactNode } from "react";
 
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
@@ -107,15 +106,6 @@ export default async function DashboardLayout({
 
   return (
     <>
-      {/* Before paint: prevent document scrollbar flash next to shell scroller. */}
-      <Script
-        id="storebox-dashboard-scroll-lock"
-        strategy="beforeInteractive"
-        dangerouslySetInnerHTML={{
-          __html:
-            'document.documentElement.classList.add("dashboard-scroll-lock");',
-        }}
-      />
       <QueryCacheHydrate meShell={me} stores={stores} />
       <DashboardShell
         copy={copy}

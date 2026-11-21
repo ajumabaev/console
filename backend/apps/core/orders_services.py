@@ -34,6 +34,7 @@ from .money import ZERO, money_str
 from .notification_services import notify_new_customer, notify_new_order
 from .pagination import list_envelope, paginate_queryset
 from .period import iso_dt, parse_period, pct_delta, utc_now
+from .public_refs import next_order_number, normalize_legacy_order_numbers
 
 
 def customer_status(*, orders_count: int, last_order_at) -> str:
@@ -273,6 +274,7 @@ def list_orders(
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
+    normalize_legacy_order_numbers(store)
     qs = _orders_base_qs(store.id)
     _period_key, since = parse_period(period, allow_all=True, default="all")
     if since is not None:
@@ -313,6 +315,7 @@ def list_orders(
 
 
 def get_order(store: Store, order_id: int) -> dict[str, Any]:
+    normalize_legacy_order_numbers(store)
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     if order is None:
         raise ClientError("ORDER_NOT_FOUND", "Order not found", 404)
@@ -367,20 +370,8 @@ def update_order_status(
     return serialize_order_detail(order)
 
 
-def _next_order_number(store_id: int) -> str:
-    """Next SB-<n> using max numeric suffix (ids may not match seed numbers)."""
-    max_n = 0
-    for number in (
-        Order.objects.filter(store_id=store_id, number__startswith="SB-")
-        .values_list("number", flat=True)
-        .iterator(chunk_size=500)
-    ):
-        suffix = number[3:]
-        if suffix.isdigit():
-            max_n = max(max_n, int(suffix))
-    if max_n > 0:
-        return f"SB-{max_n + 1}"
-    return f"SB-{store_id}-{utc_now().strftime('%H%M%S')}"
+# Back-compat alias for storefront imports.
+_next_order_number = next_order_number
 
 
 @transaction.atomic
@@ -444,7 +435,7 @@ def create_order(
     order = Order.objects.create(
         store=store,
         customer=customer,
-        number=_next_order_number(store.id),
+        number=next_order_number(store),
         status=status if status in {choice for choice, _label in Order.Status.choices} else Order.Status.NEW,
         currency=store.currency or "UZS",
         total=total,
@@ -853,6 +844,7 @@ def _sales_chart(store_id: int, *, since, days: int) -> dict[str, list[str]]:
 
 
 def get_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
+    normalize_legacy_order_numbers(store)
     period_key, since = parse_period(period, allow_all=False, default="7d")
     days = {"7d": 7, "30d": 30, "90d": 90}[period_key]
     prev_since = since - timedelta(days=days) if since else None

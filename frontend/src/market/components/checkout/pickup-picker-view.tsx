@@ -22,6 +22,7 @@ import {
   markPickupMapDead,
 } from "@/market/lib/pickup-places-mode";
 import { readPickupSelection, savePickupSelection } from "@/market/lib/pickup-selection";
+import { setTelegramBackIntercept } from "@/market/lib/telegram-back-intercept";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { prefetchYmaps } from "@/market/lib/yandex-maps";
 
@@ -41,6 +42,17 @@ export function PickupPickerView() {
   const [mapFocus, setMapFocus] = useState<PickupMapFocus | null>(null);
   const [pendingConfirmCode, setPendingConfirmCode] = useState<string | null>(null);
   const [mapDead, setMapDead] = useState(() => !mapKey);
+
+  useEffect(() => {
+    setTelegramBackIntercept(() => {
+      if (pendingBranch) {
+        setPendingBranch(null);
+        return true;
+      }
+      return false;
+    });
+    return () => setTelegramBackIntercept(null);
+  }, [pendingBranch]);
 
   useEffect(() => {
     setSelectedCode(readPickupSelection()?.branch_code || "");
@@ -183,7 +195,7 @@ export function PickupPickerView() {
         className={cn(
           "fixed-frame fixed z-50",
           "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
-          "left-3 right-3",
+          "!left-3 !right-3",
         )}
         aria-label={t.pickupSearchPlaceholder}
       >

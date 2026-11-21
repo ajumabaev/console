@@ -20,7 +20,9 @@ class MediaKind(models.TextChoices):
 
 _IMAGE_EXTENSIONS = frozenset({"jpg", "jpeg", "png", "webp", "gif", "bmp", "avif"})
 _VIDEO_EXTENSIONS = frozenset({"mp4", "webm", "mov", "m4v"})
-_SAFE_UPLOAD_EXTENSIONS = _IMAGE_EXTENSIONS | _VIDEO_EXTENSIONS | frozenset({"pdf", "bin"})
+# Product/media library: images + short video only (no pdf/bin).
+_SAFE_UPLOAD_EXTENSIONS = _IMAGE_EXTENSIONS | _VIDEO_EXTENSIONS
+_MAX_UPLOAD_BYTES = 8 * 1024 * 1024
 
 
 def detect_media_kind(name: str, mime: str = "") -> str:
@@ -260,6 +262,9 @@ class Store(models.Model):
     slug = models.SlugField(max_length=140, unique=True, db_index=True)
     description = models.CharField(max_length=200, blank=True, default="")
     notify_telegram = models.CharField(max_length=64, blank=True, default="")
+    # Courier delivery (Tashkent only). Free by default; otherwise flat fee in store currency.
+    delivery_free = models.BooleanField(default=True)
+    delivery_price = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     setup_completed = models.BooleanField(default=False, db_index=True)
     payout_card_encrypted = models.TextField(blank=True, default="")
     payout_card_last4 = models.CharField(max_length=4, blank=True, default="")
@@ -544,12 +549,16 @@ class CustomerSession(models.Model):
 
 class Order(models.Model):
     class Status(models.TextChoices):
+        PENDING_PAYMENT = "pending_payment", "Pending payment"
+        PAID = "paid", "Paid"
         NEW = "new", "New"
         CONFIRMED = "confirmed", "Confirmed"
         ASSEMBLING = "assembling", "Assembling"
         DELIVERING = "delivering", "Delivering"
         COMPLETED = "completed", "Completed"
         CANCELLED = "cancelled", "Cancelled"
+        EXPIRED = "expired", "Expired"
+        FAILED = "failed", "Failed"
 
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="orders")
     customer = models.ForeignKey(StoreCustomer, on_delete=models.PROTECT, related_name="orders")
@@ -782,11 +791,20 @@ class Invoice(models.Model):
     total_amount = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     payee_name = models.CharField(max_length=200, blank=True, default="")
     payee_details = models.TextField(blank=True, default="")
+    payment_method = models.CharField(max_length=16, blank=True, default="")
+    provider_ref = models.CharField(max_length=128, blank=True, default="", db_index=True)
+    paid_at = models.DateTimeField(null=True, blank=True, db_index=True)
     is_latest = models.BooleanField(default=False, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["-date", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store", "reference"],
+                name="core_invoice_store_reference_uniq",
+            ),
+        ]
         indexes = [
             models.Index(fields=["store", "is_latest"], name="core_invoice_store_latest_idx"),
         ]
@@ -827,3 +845,55 @@ class Notification(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+
+class StorefrontPayment(models.Model):
+    """Checkout payment session — order is created only after settlement."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        SUCCEEDED = "succeeded", "Succeeded"
+        CANCELLED = "cancelled", "Cancelled"
+        FAILED = "failed", "Failed"
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="storefront_payments")
+    order = models.ForeignKey(
+        Order,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="storefront_payments",
+    )
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+        db_index=True,
+    )
+    amount = models.DecimalField(max_digits=18, decimal_places=2)
+    currency = models.CharField(max_length=3, default="UZS")
+    method = models.CharField(max_length=16, blank=True, default="")
+    provider_ref = models.CharField(max_length=128, blank=True, default="", db_index=True)
+    pay_url = models.TextField(blank=True, default="")
+    idempotency_key = models.CharField(max_length=128, blank=True, default="", db_index=True)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["store", "idempotency_key"],
+                condition=~models.Q(idempotency_key=""),
+                name="core_sfp_store_idem_uniq",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["store", "status", "created_at"], name="core_sfp_store_status_idx"),
+            models.Index(fields=["provider_ref"], name="core_sfp_provider_ref_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return str(self.id)

@@ -83,8 +83,10 @@ def is_refresh_revoked(jti: str) -> bool:
 
         return bool(get_redis().exists(f"{_DENY_PREFIX}{jti}"))
     except Exception:
+        # Fail-closed: treat as revoked when Redis is down (safer than accepting
+        # logged-out / rotated refresh tokens during an outage).
         logger.warning("jwt_denylist_check_failed", exc_info=True)
-        return False
+        return True
 
 
 def revoke_refresh_jti(jti: str, *, ttl_seconds: int | None = None) -> None:

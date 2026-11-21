@@ -30,7 +30,7 @@ import { Button } from "@/components/ui/button";
 import { useLocalizedRouter } from "@/components/ui/localized-link";
 import type { ProductCreateCopy } from "@/content/dashboard/product-create";
 import { apiErrorMessage } from "@/lib/api-error-message";
-import { createProduct, fetchCategoriesList } from "@/lib/api-queries";
+import { createProduct, fetchCategoriesList, uploadMedia } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -45,6 +45,7 @@ type ProductCreateViewProps = {
 type ProductImage = {
   id: string;
   url: string;
+  file?: File;
 };
 
 const fieldClass =
@@ -139,13 +140,13 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
   const [price, setPrice] = useState("");
   const [limitedStock, setLimitedStock] = useState(false);
   const [stock, setStock] = useState("0");
-  const [showStock, setShowStock] = useState(true);
   const [categoryId, setCategoryId] = useState<string>("");
   const [status, setStatus] = useState<ProductStatus>("active");
   const [recommendations, setRecommendations] = useState(false);
   const [saving, setSaving] = useState<"draft" | "publish" | null>(null);
   const [nameError, setNameError] = useState<string>();
   const [priceError, setPriceError] = useState<string>();
+  const [imagesError, setImagesError] = useState<string>();
 
   const categories = categoriesData?.items ?? [];
   const previewPrice = price ? formatUzs(price) : formatUzs("0");
@@ -165,26 +166,41 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
 
   const onPickImages = (files: FileList | null) => {
     if (!files?.length) return;
-    const next: ProductImage[] = [];
-    Array.from(files)
-      .slice(0, 8)
-      .forEach((file, index) => {
-        if (!file.type.startsWith("image/")) return;
+    void (async () => {
+      const candidates = Array.from(files)
+        .slice(0, 8)
+        .filter((file) => file.type.startsWith("image/"));
+      const next: ProductImage[] = [];
+      let rejectedSquare = false;
+      const { assertSquareImageFile } = await import("@/lib/image-square");
+      for (const [index, file] of candidates.entries()) {
+        const square = await assertSquareImageFile(file);
+        if (!square) {
+          rejectedSquare = true;
+          continue;
+        }
         next.push({
           id:
             typeof crypto !== "undefined" && "randomUUID" in crypto
               ? crypto.randomUUID()
               : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
           url: URL.createObjectURL(file),
+          file,
         });
-      });
-    if (next.length) setImages((prev) => [...prev, ...next].slice(0, 12));
+      }
+      if (next.length) {
+        setImages((prev) => [...prev, ...next].slice(0, 12));
+        setImagesError(undefined);
+      } else if (rejectedSquare) {
+        setImagesError(copy.validation.imageSquare);
+      }
+    })();
   };
 
   const removeImage = (id: string) => {
     setImages((prev) => {
       const target = prev.find((item) => item.id === id);
-      if (target) URL.revokeObjectURL(target.url);
+      if (target?.url.startsWith("blob:")) URL.revokeObjectURL(target.url);
       return prev.filter((item) => item.id !== id);
     });
   };
@@ -199,6 +215,10 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
       setPriceError(copy.validation.priceRequired);
       ok = false;
     } else setPriceError(undefined);
+    if (images.length < 1) {
+      setImagesError(copy.validation.imageRequired);
+      ok = false;
+    } else setImagesError(undefined);
     return ok;
   };
 
@@ -206,14 +226,23 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
     if (saving || !validate()) return;
     setSaving(mode);
     try {
+      const coverFile = images[0]?.file;
+      if (!coverFile) {
+        setImagesError(copy.validation.imageRequired);
+        setSaving(null);
+        return;
+      }
+      const media = await uploadMedia(coverFile);
       await createProduct({
         name: name.trim(),
         sku: sku.trim(),
         category_id: categoryId ? Number(categoryId) : null,
         price: price.trim(),
-        stock: limitedStock ? Number(stock || "0") : 0,
+        // Unlimited → high cap (≥1). Limited → validated qty ≥ 1.
+        stock: limitedStock ? Number(stock || "0") : 999_999,
         status: mode === "draft" ? "archived" : status,
         tone: null,
+        cover_media_id: media.id,
       });
       markQueryCacheStale(QUERY_KEYS.products);
       showToast(
@@ -314,6 +343,9 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
           </div>
         </div>
       </div>
+      {imagesError ? (
+        <p className="mt-2 text-xs text-danger">{imagesError}</p>
+      ) : null}
     </Section>
   );
 
@@ -484,7 +516,7 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
 
               <div
                 className={cn(
-                  "space-y-3 transition-opacity",
+                  "transition-opacity",
                   !limitedStock && "pointer-events-none opacity-40",
                 )}
               >
@@ -501,17 +533,6 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
                     className={fieldClass}
                   />
                 </label>
-                <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
-                  <span className="text-sm font-medium text-ink">
-                    {copy.pricing.showStock}
-                  </span>
-                  <Switch
-                    checked={showStock}
-                    disabled={!limitedStock}
-                    onChange={() => setShowStock((v) => !v)}
-                    label={copy.pricing.showStock}
-                  />
-                </div>
               </div>
             </div>
           </Section>

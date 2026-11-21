@@ -4,21 +4,8 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 
 import { cn } from "@/market/lib/cn";
+import { toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { isMediaReady, markMediaReady } from "@/market/lib/media-ready";
-
-function optimizerSrc(src: string): string | null {
-  if (!src) return null;
-  if (src.startsWith("/")) return src;
-  try {
-    const url = new URL(src);
-    if (url.pathname.startsWith("/media")) {
-      return `${url.pathname}${url.search}`;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
 
 /**
  * Product / catalog bitmap (StarPay media-ready parity).
@@ -42,13 +29,15 @@ export function Cover({
   /** Apply editorial filter (PDP hero only — skip on grid for scroll GPU). */
   filtered?: boolean;
 }) {
-  const optimized = src ? optimizerSrc(src) : null;
+  const optimized = src ? toOptimizerSrc(src) : null;
   const paintSrc = optimized || src || "";
   const [cached, setCached] = useState(() => Boolean(paintSrc && isMediaReady(paintSrc)));
   const [painted, setPainted] = useState(false);
+  const [optimizerFailed, setOptimizerFailed] = useState(false);
 
   useEffect(() => {
     setPainted(false);
+    setOptimizerFailed(false);
     setCached(Boolean(paintSrc && isMediaReady(paintSrc)));
   }, [paintSrc]);
 
@@ -66,7 +55,7 @@ export function Cover({
   const visible = painted || cached;
   const photoClass = filtered ? "editorial-photo" : undefined;
 
-  if (optimized) {
+  if (optimized && !optimizerFailed) {
     return (
       <>
         {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
@@ -78,7 +67,7 @@ export function Cover({
           sizes={sizes}
           quality={quality}
           onLoad={reveal}
-          onLoadingComplete={reveal}
+          onError={() => setOptimizerFailed(true)}
           className={cn(
             "object-cover",
             photoClass,

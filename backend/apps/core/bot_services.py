@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 from datetime import timedelta
 from typing import Any
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from .crypto import decrypt_text, encrypt_text
 from .exceptions import ClientError
@@ -31,6 +32,8 @@ from .webhook_services import (
     sync_telegram_profile,
     sync_telegram_profile_only,
 )
+
+logger = logging.getLogger(__name__)
 
 _LOCALIZED_DEFAULTS: dict[str, dict[str, str]] = {
     "en": {
@@ -360,25 +363,38 @@ def start_bot(store: Store) -> dict[str, Any]:
             )
         raise
 
-    profile_ok = sync_telegram_profile_only(store=store, bot=bot, token=plain)
-    with transaction.atomic():
-        bot = StoreBot.objects.select_for_update().get(pk=bot_pk)
-        if not (bot.token_fingerprint or "").strip():
-            bot.token_fingerprint = compute_token_fingerprint(plain)
-            bot.save(update_fields=["token_fingerprint", "updated_at"])
-        persist_bot_telegram_health(
-            bot,
-            webhook_ok=True,
-            profile_ok=profile_ok,
-            error_code=None if profile_ok else "TELEGRAM_PROFILE_PARTIAL",
-            error_detail=None
-            if profile_ok
-            else "Failed to sync bot name, description, or commands",
-            username=username,
-            is_running=True,
-        )
+    try:
+        with transaction.atomic():
+            bot = StoreBot.objects.select_for_update().get(pk=bot_pk)
+            if not (bot.token_fingerprint or "").strip():
+                bot.token_fingerprint = compute_token_fingerprint(plain)
+                bot.save(update_fields=["token_fingerprint", "updated_at"])
+            persist_bot_telegram_health(
+                bot,
+                webhook_ok=True,
+                profile_ok=bot.profile_ok,
+                error_code=None,
+                error_detail=None,
+                username=username,
+                is_running=True,
+            )
+    except IntegrityError as exc:
+        raise ClientError(
+            "BOT_TOKEN_ALREADY_IN_USE",
+            "This bot token is already running in another store",
+            409,
+        ) from exc
 
-    return serialize_bot(bot)
+    # Profile/commands are slower — finish in Celery so the API returns quickly.
+    try:
+        from .tasks import sync_bot_telegram_profile_task
+
+        sync_bot_telegram_profile_task.delay(store.id)
+    except Exception:
+        logger.warning("enqueue_bot_profile_sync_failed store_id=%s", store.id, exc_info=True)
+        sync_telegram_profile_only(store=store, bot=bot, token=plain)
+
+    return serialize_bot(StoreBot.objects.get(pk=bot_pk))
 
 
 def stop_bot(store: Store) -> dict[str, Any]:

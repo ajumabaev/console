@@ -29,7 +29,12 @@ type PlanGateModalProps = {
   paymentContinue?: string;
   paymentClick?: string;
   paymentPayme?: string;
-  onSelect: (planCode: PlanCode) => void | Promise<void>;
+  onSelect: (
+    planCode: PlanCode,
+    opts?: { method?: PaymentMethodId },
+  ) => void | Promise<{ pay_url?: string | null; invoice_id?: number | null } | void>;
+  /** Poll until invoice is paid (Business + InPay). */
+  onWaitPaid?: (invoiceId: number) => Promise<void>;
   onClose: () => void;
 };
 
@@ -81,6 +86,7 @@ export function PlanGateModal({
   paymentClick = "Click",
   paymentPayme = "Payme",
   onSelect,
+  onWaitPaid,
   onClose,
 }: PlanGateModalProps) {
   const titleId = useId();
@@ -136,11 +142,20 @@ export function PlanGateModal({
     paymentPayme: paymentPayme,
   } as const;
 
-  const selectPlan = (code: PlanCode) => {
+  const selectPlan = (code: PlanCode, method?: PaymentMethodId) => {
     if (busy || isContactOnly(code)) return;
     setPendingCode(code);
-    void Promise.resolve(onSelect(code))
-      .then(() => {
+    void Promise.resolve(onSelect(code, method ? { method } : undefined))
+      .then(async (result) => {
+        const payUrl = result && typeof result === "object" ? result.pay_url : null;
+        const invoiceId =
+          result && typeof result === "object" ? result.invoice_id : null;
+        if (payUrl) {
+          window.open(payUrl, "_blank", "noopener,noreferrer");
+        }
+        if (invoiceId && onWaitPaid) {
+          await onWaitPaid(invoiceId);
+        }
         setPhase("success");
       })
       .catch(() => {
@@ -168,8 +183,7 @@ export function PlanGateModal({
 
   const onPaymentContinue = () => {
     if (!payCode || busy) return;
-    void paymentMethod;
-    selectPlan(payCode);
+    selectPlan(payCode, paymentMethod);
   };
 
   return (

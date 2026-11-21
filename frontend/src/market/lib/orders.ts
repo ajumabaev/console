@@ -10,7 +10,7 @@ export type OrderStatus =
   | "cancelled"
   | "expired"
   | "failed"
-  /** StoreBox pipeline statuses from market order API. */
+  /** Market order pipeline statuses. */
   | "new"
   | "confirmed"
   | "assembling"
@@ -75,7 +75,7 @@ export type OrderLine = {
 
 export type Order = {
   id: number;
-  /** StoreBox order number, e.g. SB-12. */
+  /** Public order number, e.g. 12394930-0015. */
   number: string;
   status: OrderStatus;
   currency: string;
@@ -130,8 +130,9 @@ const STATUS_KEY: Record<OrderStatus, string> = {
   cancelled: "orderStatusCancelled",
   expired: "orderStatusExpired",
   failed: "orderStatusFailed",
-  new: "orderStatusPaid",
-  confirmed: "orderStatusPaid",
+  // No-pay checkout creates `new` — show “Processing”, not “Paid”.
+  new: "orderStatusProcessing",
+  confirmed: "orderStatusProcessing",
   assembling: "orderStatusFulfilling",
   delivering: "orderStatusShipped",
 };

@@ -28,7 +28,7 @@ export type BotSettingsCopy = {
     connected: string;
     notConnected: string;
     open: string;
-    items: Array<{ id: "payments" | "notifications"; label: string }>;
+    items: Array<{ id: "payments" | "notifications" | "delivery"; label: string }>;
   };
   paymentsModal: {
     title: string;
@@ -65,12 +65,29 @@ export type BotSettingsCopy = {
     saveFailed: string;
     saved: string;
   };
+  deliveryModal: {
+    title: string;
+    freeDelivery: string;
+    tashkentOnly: string;
+    price: string;
+    currency: string;
+    priceRequired: string;
+    save: string;
+    cancel: string;
+    fillData: string;
+    saveFailed: string;
+    saved: string;
+  };
   copied: string;
   saved: string;
   save: string;
   changeToken: string;
   cancelToken: string;
+  /** Opens @BotFather to create/get a token. */
+  getToken: string;
   tokenPlaceholder: string;
+  tokenInvalid: string;
+  tokenInUse: string;
   saveFailed: string;
   profilePartial: string;
 };
@@ -108,6 +125,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       items: [
         { id: "payments", label: "Payments" },
         { id: "notifications", label: "Notifications" },
+        { id: "delivery", label: "Delivery" },
       ],
     },
     paymentsModal: {
@@ -145,12 +163,28 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       saveFailed: "Could not save notifications",
       saved: "Notifications saved",
     },
+    deliveryModal: {
+      title: "Delivery",
+      freeDelivery: "Free delivery",
+      tashkentOnly: "Courier delivery is available strictly within Tashkent.",
+      price: "Price",
+      currency: "UZS",
+      priceRequired: "Enter a delivery price",
+      save: "Save",
+      cancel: "Cancel",
+      fillData: "Fill in the required fields",
+      saveFailed: "Could not save delivery settings",
+      saved: "Delivery settings saved",
+    },
     copied: "Copied",
     saved: "Saved",
     save: "Save",
     changeToken: "Change",
     cancelToken: "Cancel",
+    getToken: "Get",
     tokenPlaceholder: "New bot token",
+    tokenInvalid: "Could not verify this bot token",
+    tokenInUse: "This bot token is already running in another store",
     saveFailed: "Failed to save",
     profilePartial: "Saved, but Telegram profile sync is incomplete",
   },
@@ -186,6 +220,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       items: [
         { id: "payments", label: "Платежи" },
         { id: "notifications", label: "Уведомления" },
+        { id: "delivery", label: "Доставка" },
       ],
     },
     paymentsModal: {
@@ -223,12 +258,29 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       saveFailed: "Не удалось сохранить уведомления",
       saved: "Уведомления сохранены",
     },
+    deliveryModal: {
+      title: "Доставка",
+      freeDelivery: "Бесплатная доставка",
+      tashkentOnly: "Курьерская доставка только строго по Ташкенту.",
+      price: "Цена",
+      currency: "Сум",
+      priceRequired: "Укажите стоимость доставки",
+      save: "Сохранить",
+      cancel: "Отмена",
+      fillData: "Заполните данные",
+      saveFailed: "Не удалось сохранить настройки доставки",
+      saved: "Настройки доставки сохранены",
+    },
     copied: "Скопировано",
     saved: "Сохранено",
     save: "Сохранить",
     changeToken: "Изменить",
     cancelToken: "Отмена",
+    getToken: "Получить",
     tokenPlaceholder: "Новый токен бота",
+    tokenInvalid: "Не удалось проверить токен бота",
+    tokenInUse:
+      "Нельзя сейчас запускать: этот токен бота уже используется в другом магазине",
     saveFailed: "Не удалось сохранить",
     profilePartial: "Сохранено, но профиль Телеграм синхронизирован не полностью",
   },
@@ -264,6 +316,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       items: [
         { id: "payments", label: "To‘lovlar" },
         { id: "notifications", label: "Bildirishnomalar" },
+        { id: "delivery", label: "Yetkazib berish" },
       ],
     },
     paymentsModal: {
@@ -301,12 +354,29 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       saveFailed: "Bildirishnomalarni saqlab bo‘lmadi",
       saved: "Bildirishnomalar saqlandi",
     },
+    deliveryModal: {
+      title: "Yetkazib berish",
+      freeDelivery: "Bepul yetkazib berish",
+      tashkentOnly: "Kuryer yetkazib berish faqat Toshkent bo‘yicha.",
+      price: "Narx",
+      currency: "So‘m",
+      priceRequired: "Yetkazib berish narxini kiriting",
+      save: "Saqlash",
+      cancel: "Bekor qilish",
+      fillData: "Ma’lumotlarni to‘ldiring",
+      saveFailed: "Yetkazib berish sozlamalarini saqlab bo‘lmadi",
+      saved: "Yetkazib berish sozlamalari saqlandi",
+    },
     copied: "Nusxa olindi",
     saved: "Saqlandi",
     save: "Saqlash",
     changeToken: "O‘zgartirish",
     cancelToken: "Bekor qilish",
+    getToken: "Olish",
     tokenPlaceholder: "Yangi bot tokeni",
+    tokenInvalid: "Bot tokenini tekshirib bo‘lmadi",
+    tokenInUse:
+      "Hozir ishga tushirib bo‘lmaydi: bu bot tokeni boshqa do‘konda ishlatilmoqda",
     saveFailed: "Saqlab bo‘lmadi",
     profilePartial: "Saqlandi, lekin Telegram profili to‘liq sinxronlanmadi",
   },

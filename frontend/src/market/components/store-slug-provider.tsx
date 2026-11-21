@@ -34,9 +34,8 @@ export function StoreSlugProvider({
   useLayoutEffect(() => {
     setActiveStoreSlug(normalized);
     persistStoreSlugCookie(normalized);
-    return () => {
-      setActiveStoreSlug(null);
-    };
+    // Do not clear on unmount — soft-nav / notFound can unmount the shop tree
+    // briefly and then LocalizedLink would emit `/{locale}/orders` (StoreBox 404).
   }, [normalized]);
 
   return (

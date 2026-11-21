@@ -1,13 +1,12 @@
 "use client";
 
-import { BagSimple, MagnifyingGlass, Package } from "@phosphor-icons/react";
+import { BagSimple, House, MagnifyingGlass, Package } from "@phosphor-icons/react";
 import { usePathname } from "next/navigation";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { useAuth } from "@/market/components/auth/auth-provider";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { QuantityStepper } from "@/market/components/cart/quantity-stepper";
-import { StoreBoxLogo } from "@/market/components/icons/storebox-logo";
 import { LocalizedLink } from "@/market/components/ui/localized-link";
 import { Spinner } from "@/market/components/ui/spinner";
 import { cn } from "@/market/lib/cn";
@@ -18,10 +17,57 @@ import { stripLocale } from "@/market/lib/i18n/locale";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { warmRouteData } from "@/market/lib/warm-app-data";
 
-/** Extra height for cart checkout block above tabs (total + button row + padding). */
-const CART_NAV_EXTRA = "4.5rem";
-/** Extra height when tabs are replaced by stacked detail + full-width CTA. */
-const STACK_NAV_EXTRA = "4rem";
+/** Publish live clearance so main spacer matches the floating pill (CTA / stack / tabs). */
+function useMeasureBottomNavClearance(
+  ref: React.RefObject<HTMLElement | null>,
+  enabled: boolean,
+  /** Re-bind when CTA mode changes (tabs ↔ stack ↔ dual). */
+  modeKey: string,
+) {
+  useEffect(() => {
+    // Must write on `.market-root` — it redefines `--bottom-nav-h` in CSS, so
+    // `documentElement` assignments never reach the spacer / page padding.
+    const tokenHost = () =>
+      (document.querySelector(".market-root") as HTMLElement | null) ||
+      document.documentElement;
+
+    if (!enabled) {
+      tokenHost().style.removeProperty("--bottom-nav-h");
+      return;
+    }
+
+    let ro: ResizeObserver | null = null;
+    let raf = 0;
+    let onResize: (() => void) | null = null;
+    const host = tokenHost();
+
+    const bind = () => {
+      const el = ref.current;
+      if (!el) {
+        raf = window.requestAnimationFrame(bind);
+        return;
+      }
+      const sync = () => {
+        const top = el.getBoundingClientRect().top;
+        const clearance = Math.max(0, Math.ceil(window.innerHeight - top));
+        host.style.setProperty("--bottom-nav-h", `${clearance}px`);
+      };
+      onResize = sync;
+      sync();
+      ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(sync) : null;
+      ro?.observe(el);
+      window.addEventListener("resize", sync);
+    };
+
+    bind();
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+      ro?.disconnect();
+      if (onResize) window.removeEventListener("resize", onResize);
+      host.style.removeProperty("--bottom-nav-h");
+    };
+  }, [enabled, modeKey, ref]);
+}
 
 function NavItem({
   label,
@@ -61,13 +107,23 @@ function NavItem({
   );
 }
 
-function NavCtaFrame({ label, children }: { label: string; children: ReactNode }) {
+function NavCtaFrame({
+  label,
+  navRef,
+  children,
+}: {
+  label: string;
+  navRef?: React.RefObject<HTMLElement | null>;
+  children: ReactNode;
+}) {
   return (
     <nav
+      ref={navRef}
       className={cn(
         "fixed-frame fixed z-50 shrink-0",
         "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
-        "left-3 right-3",
+        /* Beat .fixed-frame left/right:0 so the pill keeps side gaps. */
+        "!left-3 !right-3",
       )}
       aria-label={label}
     >
@@ -101,7 +157,7 @@ function DefaultTabs({
     <ul className="grid h-[var(--bottom-nav-height)] w-full grid-cols-4 gap-1 p-0.5" aria-label={brand}>
       <li className="min-w-0">
         <NavItem label={labels.home} href="/" active={isHome} onWarm={warm("/")}>
-          <StoreBoxLogo className="h-[22px] w-[22px] text-ink" />
+          <House weight={isHome ? "fill" : "regular"} size={22} />
         </NavItem>
       </li>
       <li className="min-w-0">
@@ -157,36 +213,32 @@ export function MobileBottomNav() {
   const pageCta = useBottomCtaState();
   const keyboardOpen = useVirtualKeyboardOpen();
   const userId = user?.id ?? null;
+  const navRef = useRef<HTMLElement | null>(null);
 
-  const tabLabels = { home: t.brand, search: t.search, cart: t.cart, orders: t.orders };
+  const tabLabels = { home: t.home, search: t.search, cart: t.cart, orders: t.orders };
 
-  useEffect(() => {
-    const root = document.documentElement;
-    if (pageCta?.keepTabs) {
-      root.style.setProperty("--bottom-nav-extra", CART_NAV_EXTRA);
-      return () => {
-        root.style.setProperty("--bottom-nav-extra", "0px");
-      };
-    }
-    if (pageCta?.stack) {
-      root.style.setProperty("--bottom-nav-extra", STACK_NAV_EXTRA);
-      return () => {
-        root.style.setProperty("--bottom-nav-extra", "0px");
-      };
-    }
-    root.style.setProperty("--bottom-nav-extra", "0px");
-    return undefined;
-  }, [pageCta?.keepTabs, pageCta?.stack]);
+  const ctaModeKey = pageCta
+    ? [
+        pageCta.keepTabs ? "tabs" : "",
+        pageCta.stack ? "stack" : "",
+        pageCta.secondary?.label ? "dual" : "",
+        pageCta.quantity ? "qty" : "",
+        pageCta.label,
+      ].join("|")
+    : "default";
+
+  useMeasureBottomNavClearance(navRef, !keyboardOpen, ctaModeKey);
 
   if (keyboardOpen) return null;
 
   if (pageCta?.keepTabs) {
     return (
       <nav
+        ref={navRef}
         className={cn(
           "fixed-frame fixed z-50 shrink-0",
           "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
-          "left-3 right-3",
+          "!left-3 !right-3",
           "overflow-hidden rounded-[1.75rem] border border-ink/10 bg-surface shadow-[var(--nav-float-shadow)]",
         )}
         aria-label={pageCta.label}
@@ -241,10 +293,11 @@ export function MobileBottomNav() {
   if (pageCta?.stack) {
     return (
       <nav
+        ref={navRef}
         className={cn(
           "fixed-frame fixed z-50 shrink-0",
           "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
-          "left-3 right-3",
+          "!left-3 !right-3",
           "overflow-hidden rounded-[1.75rem] border border-ink/10 bg-surface shadow-[var(--nav-float-shadow)]",
         )}
         aria-label={pageCta.label}
@@ -302,7 +355,7 @@ export function MobileBottomNav() {
 
     if (pageCta.quantity) {
       return (
-        <NavCtaFrame label={pageCta.label}>
+        <NavCtaFrame label={pageCta.label} navRef={navRef}>
           <div className="flex gap-2">
             <QuantityStepper
               size="md"
@@ -336,7 +389,7 @@ export function MobileBottomNav() {
     ) : null;
 
     return (
-      <NavCtaFrame label={pageCta.label}>
+      <NavCtaFrame label={pageCta.label} navRef={navRef}>
         <div className="flex gap-2">
           {pageCta.secondaryFirst && secondaryButton ? secondaryButton : primaryButton}
           {pageCta.secondaryFirst && secondaryButton ? primaryButton : secondaryButton}
@@ -347,10 +400,11 @@ export function MobileBottomNav() {
 
   return (
     <nav
+      ref={navRef}
       className={cn(
         "fixed-frame fixed z-50 shrink-0",
         "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
-        "left-3 right-3",
+        "!left-3 !right-3",
         "rounded-full border border-ink/10 bg-surface shadow-[var(--nav-float-shadow)]",
       )}
       aria-label={t.brand}

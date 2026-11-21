@@ -18,6 +18,7 @@ function ContactRow({
   value: string;
   external?: boolean;
 }) {
+  if (!value?.trim() || !href?.trim()) return null;
   return (
     <div className="flex items-baseline justify-between gap-6 border-b border-ink/10 py-6 md:py-7">
       <span className="font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-muted">{label}</span>

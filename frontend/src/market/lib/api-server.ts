@@ -1,12 +1,19 @@
 import { cache } from "react";
 
+import { internalServiceHeaders } from "@/lib/internal-token";
 import { normalizeApiPath } from "@/market/lib/api-path";
 import type { Locale } from "@/market/lib/i18n/locale";
 import type { PublicConfig } from "@/market/lib/catalog";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
 
+/**
+ * Absolute backend base ending in `/api`.
+ * `API_INTERNAL_URL` may be origin-only (`http://backend:8000`) or already include `/api`.
+ * Paths from {@link normalizeApiPath} are `/public/…` / `/catalog/…` (no `/api` prefix).
+ */
 function apiBase(): string {
-  return (process.env.API_INTERNAL_URL || "http://127.0.0.1:8000/api").replace(/\/$/, "");
+  const raw = (process.env.API_INTERNAL_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+  return /\/api$/i.test(raw) ? raw : `${raw}/api`;
 }
 
 export function apiUrl(path: string): string {
@@ -23,6 +30,7 @@ export function localeHeaders(locale: Locale): HeadersInit {
   if (storeSlug) {
     headers["X-Store-Slug"] = storeSlug;
   }
+  Object.assign(headers, internalServiceHeaders());
   return headers;
 }
 

@@ -11,15 +11,16 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ lang: string }>;
+  params: Promise<{ slug: string; lang: string }>;
 }): Promise<Metadata> {
-  const { lang } = await params;
+  const { slug, lang } = await params;
   if (!isLocale(lang)) return {};
+  const storeSlug = slug.trim().toLowerCase();
   return {
     title: dictionaries[lang].myOrders,
     robots: { index: false, follow: false },
     alternates: {
-      canonical: `/${lang}/orders`,
+      canonical: `/s/${storeSlug}/${lang}/orders`,
       languages: languageAlternates("/orders"),
     },
   };

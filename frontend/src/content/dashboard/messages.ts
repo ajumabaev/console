@@ -46,6 +46,8 @@ export type DashboardCopy = {
     closeSidebar: string;
     resizeSidebar: string;
     storeSwitcher: string;
+    /** Floating support FAB (icon-only). */
+    contactSupport: string;
   };
   pageTitles: Record<DashboardNavKey, string>;
   pageDescriptions: Record<DashboardNavKey, string>;
@@ -56,6 +58,7 @@ export type DashboardCopy = {
   errors: {
     /** Default toast when API detail is missing or systemic. */
     generic: string;
+    notFound: string;
   };
   metrics: {
     orders: { label: string; value: string; delta: string };
@@ -127,6 +130,8 @@ export type DashboardCopy = {
     description: string;
     descriptionOptional: string;
     botToken: string;
+    /** Opens @BotFather to create/get a token. */
+    getToken: string;
     continue: string;
     showToken: string;
     hideToken: string;
@@ -153,6 +158,7 @@ export type DashboardCopy = {
     saveFailed: string;
     botTokenInvalid: string;
     botTokenInUse: string;
+    botStartFailed: string;
     firstProductTitle: string;
     photo: string;
     photoAdd: string;
@@ -206,6 +212,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       closeSidebar: "Hide sidebar",
       resizeSidebar: "Resize sidebar",
       storeSwitcher: "Current store",
+      contactSupport: "Contact",
     },
     pageTitles: {
       home: "Home",
@@ -233,6 +240,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     },
     errors: {
       generic: "Something went wrong",
+      notFound: "Not found",
     },
     metrics: {
       orders: { label: "Orders", value: "247", delta: "+12%" },
@@ -271,10 +279,10 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "No orders yet",
       emptyDescription: "New orders from your store and bot will show up here.",
       rows: [
-        { id: "SB-1042", customer: "Dilshod R.", amount: "890000", status: "assembling" },
-        { id: "SB-1041", customer: "Madina K.", amount: "1250000", status: "completed" },
-        { id: "SB-1040", customer: "Jasur T.", amount: "450000", status: "completed" },
-        { id: "SB-1039", customer: "Aziza M.", amount: "320000", status: "cancelled" },
+        { id: "12394930-0009", customer: "Dilshod R.", amount: "890000", status: "assembling" },
+        { id: "12394930-0008", customer: "Madina K.", amount: "1250000", status: "completed" },
+        { id: "12394930-0007", customer: "Jasur T.", amount: "450000", status: "completed" },
+        { id: "12394930-0006", customer: "Aziza M.", amount: "320000", status: "cancelled" },
       ],
     },
     telegramBot: {
@@ -315,6 +323,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       description: "Description",
       descriptionOptional: "(optional)",
       botToken: "Bot token",
+      getToken: "Get",
       continue: "Continue",
       showToken: "Show token",
       hideToken: "Hide token",
@@ -342,6 +351,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       botTokenInvalid: "Could not verify this bot token",
       botTokenInUse:
         "This bot token is already running in another store",
+      botStartFailed: "Token saved, but the bot could not be started",
       firstProductTitle: "Add your first product",
       photo: "Photo",
       photoAdd: "Add photo",
@@ -393,6 +403,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       closeSidebar: "Скрыть меню",
       resizeSidebar: "Изменить ширину меню",
       storeSwitcher: "Текущий магазин",
+      contactSupport: "Связаться",
     },
     pageTitles: {
       home: "Главная",
@@ -420,6 +431,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     },
     errors: {
       generic: "Что-то пошло не так",
+      notFound: "Не найдено",
     },
     metrics: {
       orders: { label: "Заказы", value: "247", delta: "+12%" },
@@ -458,10 +470,10 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "Заказов пока нет",
       emptyDescription: "Здесь появятся новые заказы из магазина и бота.",
       rows: [
-        { id: "SB-1042", customer: "Дилшод Р.", amount: "890000", status: "assembling" },
-        { id: "SB-1041", customer: "Мадина К.", amount: "1250000", status: "completed" },
-        { id: "SB-1040", customer: "Жасур Т.", amount: "450000", status: "completed" },
-        { id: "SB-1039", customer: "Азиза М.", amount: "320000", status: "cancelled" },
+        { id: "12394930-0009", customer: "Дилшод Р.", amount: "890000", status: "assembling" },
+        { id: "12394930-0008", customer: "Мадина К.", amount: "1250000", status: "completed" },
+        { id: "12394930-0007", customer: "Жасур Т.", amount: "450000", status: "completed" },
+        { id: "12394930-0006", customer: "Азиза М.", amount: "320000", status: "cancelled" },
       ],
     },
     telegramBot: {
@@ -502,6 +514,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       description: "Описание",
       descriptionOptional: "(необязательно)",
       botToken: "Токен бота",
+      getToken: "Получить",
       continue: "Продолжить",
       showToken: "Показать токен",
       hideToken: "Скрыть токен",
@@ -529,6 +542,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       botTokenInvalid: "Не удалось проверить токен бота",
       botTokenInUse:
         "Нельзя сейчас запускать: этот токен бота уже используется в другом магазине",
+      botStartFailed: "Токен сохранён, но бота не удалось запустить",
       firstProductTitle: "Добавьте первый товар",
       photo: "Фото",
       photoAdd: "Добавить фото",
@@ -580,6 +594,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       closeSidebar: "Menyuni yashirish",
       resizeSidebar: "Menyu kengligini o‘zgartirish",
       storeSwitcher: "Joriy do‘kon",
+      contactSupport: "Bog‘lanish",
     },
     pageTitles: {
       home: "Bosh sahifa",
@@ -607,6 +622,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     },
     errors: {
       generic: "Nimadir noto‘g‘ri ketdi",
+      notFound: "Topilmadi",
     },
     metrics: {
       orders: { label: "Buyurtmalar", value: "247", delta: "+12%" },
@@ -645,10 +661,10 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "Hali buyurtmalar yo‘q",
       emptyDescription: "Do‘kon va botdan yangi buyurtmalar shu yerda ko‘rinadi.",
       rows: [
-        { id: "SB-1042", customer: "Dilshod R.", amount: "890000", status: "assembling" },
-        { id: "SB-1041", customer: "Madina K.", amount: "1250000", status: "completed" },
-        { id: "SB-1040", customer: "Jasur T.", amount: "450000", status: "completed" },
-        { id: "SB-1039", customer: "Aziza M.", amount: "320000", status: "cancelled" },
+        { id: "12394930-0009", customer: "Dilshod R.", amount: "890000", status: "assembling" },
+        { id: "12394930-0008", customer: "Madina K.", amount: "1250000", status: "completed" },
+        { id: "12394930-0007", customer: "Jasur T.", amount: "450000", status: "completed" },
+        { id: "12394930-0006", customer: "Aziza M.", amount: "320000", status: "cancelled" },
       ],
     },
     telegramBot: {
@@ -689,6 +705,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       description: "Tavsif",
       descriptionOptional: "(ixtiyoriy)",
       botToken: "Bot tokeni",
+      getToken: "Olish",
       continue: "Davom etish",
       showToken: "Tokenni ko‘rsatish",
       hideToken: "Tokenni yashirish",
@@ -716,6 +733,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       botTokenInvalid: "Bot tokenini tekshirib bo‘lmadi",
       botTokenInUse:
         "Hozir ishga tushirib bo‘lmaydi: bu bot tokeni boshqa do‘konda ishlatilmoqda",
+      botStartFailed: "Token saqlandi, lekin botni ishga tushirib bo‘lmadi",
       firstProductTitle: "Birinchi mahsulotni qo‘shing",
       photo: "Foto",
       photoAdd: "Foto qo‘shish",

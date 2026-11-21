@@ -3,7 +3,7 @@
 /**
  * Toast UI — motion copied from StarPay (framer-motion spring stack).
  * Newest on top; previous slides down/scales; exit flies up; swipe to dismiss.
- * Visual chrome uses StoreBox market tokens.
+ * Visual chrome uses market tokens.
  */
 
 import { CheckCircle, Info, Warning, XCircle } from "@phosphor-icons/react";

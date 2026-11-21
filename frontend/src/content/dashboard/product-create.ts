@@ -31,7 +31,6 @@ export type ProductCreateCopy = {
     currency: string;
     limitedStock: string;
     stock: string;
-    showStock: string;
   };
   visibility: {
     title: string;
@@ -50,6 +49,8 @@ export type ProductCreateCopy = {
     nameRequired: string;
     priceRequired: string;
     categoryRequired: string;
+    imageRequired: string;
+    imageSquare: string;
   };
   toasts: {
     published: string;
@@ -89,7 +90,6 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       currency: "UZS",
       limitedStock: "Limited quantity",
       stock: "Stock quantity",
-      showStock: "Show quantity to customers",
     },
     visibility: {
       title: "Category & visibility",
@@ -112,6 +112,8 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       nameRequired: "Enter a name",
       priceRequired: "Enter a price",
       categoryRequired: "Select a category",
+      imageRequired: "Add at least 1 photo",
+      imageSquare: "Product photo must be square (1:1)",
     },
     toasts: {
       published: "Product published",
@@ -149,7 +151,6 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       currency: "Сум",
       limitedStock: "Ограниченное количество",
       stock: "Наличие на складе",
-      showStock: "Отображать количество товара",
     },
     visibility: {
       title: "Категория и видимость",
@@ -172,6 +173,8 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       nameRequired: "Укажите название",
       priceRequired: "Укажите цену",
       categoryRequired: "Выберите категорию",
+      imageRequired: "Добавьте минимум 1 фото",
+      imageSquare: "Фото товара должно быть квадратным (1:1)",
     },
     toasts: {
       published: "Товар опубликован",
@@ -209,7 +212,6 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       currency: "So‘m",
       limitedStock: "Cheklangan miqdor",
       stock: "Ombordagi miqdor",
-      showStock: "Mahsulot miqdorini ko‘rsatish",
     },
     visibility: {
       title: "Kategoriya va ko‘rinish",
@@ -232,6 +234,8 @@ export const productCreateCopy: Record<Locale, ProductCreateCopy> = {
       nameRequired: "Nomini kiriting",
       priceRequired: "Narxni kiriting",
       categoryRequired: "Kategoriyani tanlang",
+      imageRequired: "Kamida 1 ta rasm qo‘shing",
+      imageSquare: "Mahsulot rasmi kvadrat (1:1) bo‘lishi kerak",
     },
     toasts: {
       published: "Mahsulot nashr qilindi",

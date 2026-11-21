@@ -27,9 +27,12 @@ import type {
 } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
+type Step = "form" | "code";
+
 type RegisterFormProps = {
   copy: AuthCopy;
   locale: Locale;
+  onStepChange?: (step: Step) => void;
 };
 
 type FieldErrors = {
@@ -39,9 +42,7 @@ type FieldErrors = {
   confirmPassword?: string;
 };
 
-type Step = "form" | "code";
-
-export function RegisterForm({ copy, locale }: RegisterFormProps) {
+export function RegisterForm({ copy, locale, onStepChange }: RegisterFormProps) {
   const [step, setStep] = useState<Step>("form");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -50,12 +51,16 @@ export function RegisterForm({ copy, locale }: RegisterFormProps) {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string>();
-  const [phoneMasked, setPhoneMasked] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
   const codeTried = useRef("");
   /** Dev/no-SMS: fill+submit after OTP UI is painted. */
   const autoCodeRef = useRef<string | null>(null);
+
+  const goStep = (next: Step) => {
+    setStep(next);
+    onStepChange?.(next);
+  };
 
   const loginHref = localizePath("/login", locale);
   const termsHref = localizePath("/terms", locale);
@@ -103,12 +108,11 @@ export function RegisterForm({ copy, locale }: RegisterFormProps) {
     clearAuthSessionCookie();
     try {
       if (isDesignMode()) {
-        setPhoneMasked(toE164Uz(phone));
         setCode("");
         codeTried.current = "";
         setCodeError(undefined);
         autoCodeRef.current = "000000";
-        setStep("code");
+        goStep("code");
         return;
       }
 
@@ -124,13 +128,12 @@ export function RegisterForm({ copy, locale }: RegisterFormProps) {
         skipAuthRefresh: true,
       });
 
-      setPhoneMasked(started.phone_masked);
       setCode("");
       codeTried.current = "";
       setCodeError(undefined);
       // No SMS yet: any returned dev_code is auto-filled after OTP UI paints.
       autoCodeRef.current = started.dev_code?.length === 6 ? started.dev_code : null;
-      setStep("code");
+      goStep("code");
     } catch (error) {
       showToast(
         clientToastMessage(error, copy.errors.generic, {
@@ -254,19 +257,6 @@ export function RegisterForm({ copy, locale }: RegisterFormProps) {
   if (step === "code") {
     return (
       <div className="space-y-4">
-        <div className="space-y-1 text-center">
-          <p className="text-sm font-semibold text-ink">{copy.registerCodeTitle}</p>
-          <p className="text-sm leading-relaxed text-muted">
-            {copy.registerCodeSubtitle}
-            {phoneMasked ? (
-              <>
-                {" "}
-                <span className="font-medium tabular-nums text-ink">{phoneMasked}</span>
-              </>
-            ) : null}
-          </p>
-        </div>
-
         <form
           className="space-y-4"
           method="post"
@@ -310,19 +300,6 @@ export function RegisterForm({ copy, locale }: RegisterFormProps) {
           >
             {copy.resendCode}
           </Button>
-          <button
-            type="button"
-            className="text-sm font-medium text-muted transition-colors hover:text-ink"
-            disabled={pending}
-            onClick={() => {
-              setStep("form");
-              setCode("");
-              codeTried.current = "";
-              setCodeError(undefined);
-            }}
-          >
-            ← {copy.registerTitle}
-          </button>
         </div>
       </div>
     );

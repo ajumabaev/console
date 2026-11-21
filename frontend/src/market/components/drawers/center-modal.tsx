@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 
 import { DRAWER_LEAVE_MS } from "@/market/components/drawers/side-drawer";
 import { dictionaries } from "@/market/lib/i18n";
+import { getMarketPortalHost } from "@/market/lib/portal-host";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { cn } from "@/market/lib/cn";
 
@@ -63,7 +64,8 @@ export function CenterModal({
     };
   }, [present, onClose]);
 
-  if (!mounted || !present) return null;
+  const host = getMarketPortalHost();
+  if (!mounted || !present || !host) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-center justify-center p-5 sm:p-8" role="presentation">
@@ -111,6 +113,6 @@ export function CenterModal({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8 sm:py-8">{children}</div>
       </div>
     </div>,
-    document.body,
+    host,
   );
 }

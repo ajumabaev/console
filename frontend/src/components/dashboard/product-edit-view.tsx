@@ -39,6 +39,7 @@ import {
   fetchCategoriesList,
   fetchProduct,
   patchProduct,
+  uploadMedia,
 } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
@@ -55,6 +56,8 @@ type ProductEditViewProps = {
 type ProductImage = {
   id: string;
   url: string;
+  file?: File;
+  mediaId?: string;
 };
 
 const fieldClass =
@@ -67,7 +70,6 @@ type ProductBaseline = {
   price: string;
   limitedStock: boolean;
   stock: string;
-  showStock: boolean;
   categoryId: string;
   status: ProductStatus;
   shortDescription: string;
@@ -174,7 +176,6 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
   const [price, setPrice] = useState("");
   const [limitedStock, setLimitedStock] = useState(false);
   const [stock, setStock] = useState("0");
-  const [showStock, setShowStock] = useState(true);
   const [categoryId, setCategoryId] = useState<string>("");
   const [status, setStatus] = useState<ProductStatus>("active");
   const [recommendations, setRecommendations] = useState(false);
@@ -184,17 +185,24 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
   const [baseline, setBaseline] = useState<ProductBaseline | null>(null);
   const [nameError, setNameError] = useState<string>();
   const [priceError, setPriceError] = useState<string>();
+  const [imagesError, setImagesError] = useState<string>();
 
   useEffect(() => {
     if (!data) return;
     const nextName = data.name || "";
     const nextSku = data.sku || "";
     const nextPrice = data.price || "";
-    const nextStock = String(data.stock ?? 0);
-    const nextLimited = (data.stock ?? 0) > 0;
+    const rawStock = data.stock ?? 0;
+    // High sentinel from create/edit "unlimited" toggle — treat as not limited.
+    const nextLimited = rawStock > 0 && rawStock < 999_999;
+    const nextStock = String(nextLimited ? rawStock : 0);
     const nextCategory =
       data.category_id != null ? String(data.category_id) : "";
     const nextStatus = data.status || "active";
+    const coverUrl = (data.cover_url || "").trim();
+    const nextImages: ProductImage[] = coverUrl
+      ? [{ id: `cover-${data.id}`, url: coverUrl, mediaId: "existing" }]
+      : [];
     setName(nextName);
     setSku(nextSku);
     setPrice(nextPrice);
@@ -204,24 +212,23 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     setStatus(nextStatus);
     setShortDescription("");
     setFullDescription("");
-    setImages([]);
+    setImages(nextImages);
     setRecommendations(false);
-    setShowStock(true);
     setNameError(undefined);
     setPriceError(undefined);
+    setImagesError(undefined);
     setConfirmDelete(false);
     setBaseline({
       name: nextName,
       price: nextPrice,
       limitedStock: nextLimited,
       stock: nextStock,
-      showStock: true,
       categoryId: nextCategory,
       status: nextStatus,
       shortDescription: "",
       fullDescription: "",
       recommendations: false,
-      imageIds: "",
+      imageIds: nextImages.map((item) => item.id).join("|"),
     });
   }, [data]);
 
@@ -237,7 +244,6 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
       limitedStock !== baseline.limitedStock ||
       (limitedStock ? stock : "0") !==
         (baseline.limitedStock ? baseline.stock : "0") ||
-      showStock !== baseline.showStock ||
       categoryId !== baseline.categoryId ||
       status !== baseline.status ||
       shortDescription !== baseline.shortDescription ||
@@ -251,7 +257,6 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     price,
     limitedStock,
     stock,
-    showStock,
     categoryId,
     status,
     shortDescription,
@@ -275,26 +280,41 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
 
   const onPickImages = (files: FileList | null) => {
     if (!files?.length) return;
-    const next: ProductImage[] = [];
-    Array.from(files)
-      .slice(0, 8)
-      .forEach((file, index) => {
-        if (!file.type.startsWith("image/")) return;
+    void (async () => {
+      const candidates = Array.from(files)
+        .slice(0, 8)
+        .filter((file) => file.type.startsWith("image/"));
+      const next: ProductImage[] = [];
+      let rejectedSquare = false;
+      const { assertSquareImageFile } = await import("@/lib/image-square");
+      for (const [index, file] of candidates.entries()) {
+        const square = await assertSquareImageFile(file);
+        if (!square) {
+          rejectedSquare = true;
+          continue;
+        }
         next.push({
           id:
             typeof crypto !== "undefined" && "randomUUID" in crypto
               ? crypto.randomUUID()
               : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
           url: URL.createObjectURL(file),
+          file,
         });
-      });
-    if (next.length) setImages((prev) => [...prev, ...next].slice(0, 12));
+      }
+      if (next.length) {
+        setImages((prev) => [...prev, ...next].slice(0, 12));
+        setImagesError(undefined);
+      } else if (rejectedSquare) {
+        setImagesError(copy.validation.imageSquare);
+      }
+    })();
   };
 
   const removeImage = (id: string) => {
     setImages((prev) => {
       const target = prev.find((item) => item.id === id);
-      if (target) URL.revokeObjectURL(target.url);
+      if (target?.url.startsWith("blob:")) URL.revokeObjectURL(target.url);
       return prev.filter((item) => item.id !== id);
     });
   };
@@ -309,6 +329,10 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
       setPriceError(copy.validation.priceRequired);
       ok = false;
     } else setPriceError(undefined);
+    if (images.length < 1) {
+      setImagesError(copy.validation.imageRequired);
+      ok = false;
+    } else setImagesError(undefined);
     return ok;
   };
 
@@ -320,13 +344,24 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     if (busy || !dirty || !validate()) return;
     setSaving(true);
     try {
+      const cover = images[0];
+      let coverMediaId: string | undefined;
+      if (cover?.file) {
+        const media = await uploadMedia(cover.file);
+        coverMediaId = media.id;
+      } else if (!cover) {
+        setImagesError(copy.validation.imageRequired);
+        setSaving(false);
+        return;
+      }
       await patchProduct(productId, {
         name: name.trim(),
         category_id: categoryId ? Number(categoryId) : null,
         price: price.trim(),
-        stock: limitedStock ? Number(stock || "0") : 0,
+        stock: limitedStock ? Number(stock || "0") : 999_999,
         status,
         tone: null,
+        ...(coverMediaId ? { cover_media_id: coverMediaId } : {}),
       });
       markQueryCacheStale(QUERY_KEYS.products);
       markQueryCacheStale(QUERY_KEYS.product(productId));
@@ -469,6 +504,9 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
           </div>
         </div>
       </div>
+      {imagesError ? (
+        <p className="mt-2 text-xs text-danger">{imagesError}</p>
+      ) : null}
     </Section>
   );
 
@@ -637,7 +675,7 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
 
               <div
                 className={cn(
-                  "space-y-3 transition-opacity",
+                  "transition-opacity",
                   !limitedStock && "pointer-events-none opacity-40",
                 )}
               >
@@ -654,17 +692,6 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
                     className={fieldClass}
                   />
                 </label>
-                <div className="flex items-center justify-between gap-3 rounded-2xl bg-inset px-3.5 py-3">
-                  <span className="text-sm font-medium text-ink">
-                    {copy.pricing.showStock}
-                  </span>
-                  <Switch
-                    checked={showStock}
-                    disabled={!limitedStock}
-                    onChange={() => setShowStock((v) => !v)}
-                    label={copy.pricing.showStock}
-                  />
-                </div>
               </div>
             </div>
           </Section>

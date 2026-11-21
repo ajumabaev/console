@@ -22,7 +22,6 @@ export function CartItemCard({
   onToggle,
   onQuantity,
   onDelete,
-  pending = false,
   showDivider = true,
 }: {
   item: CartItem;
@@ -31,6 +30,7 @@ export function CartItemCard({
   onToggle: () => void;
   onQuantity: (quantity: number) => void;
   onDelete: () => void;
+  /** @deprecated Ignored — optimistic UI must not flash disabled on sync. */
   pending?: boolean;
   showDivider?: boolean;
 }) {
@@ -73,7 +73,7 @@ export function CartItemCard({
     >
       <div className="flex gap-3.5">
         <div className="relative w-[5.25rem] shrink-0">
-          <div className="relative aspect-[3/4] overflow-hidden rounded-card bg-stone">
+          <div className="relative aspect-square overflow-hidden rounded-card bg-stone">
             {src ? (
               <Cover src={src} alt={item.name} sizes="84px" />
             ) : (
@@ -121,8 +121,7 @@ export function CartItemCard({
               <button
                 type="button"
                 aria-label={t.cartDelete}
-                disabled={pending}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-control border-0 bg-transparent text-[var(--danger)] transition-colors hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] disabled:opacity-40"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-control border-0 bg-transparent text-[var(--danger)] transition-colors hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]"
                 onClick={onDelete}
               >
                 <Trash weight="bold" size={18} />
@@ -140,7 +139,6 @@ export function CartItemCard({
                 value={item.quantity}
                 min={0}
                 max={item.available}
-                disabled={pending}
                 trashAtOne={false}
                 onChange={onQuantity}
               />

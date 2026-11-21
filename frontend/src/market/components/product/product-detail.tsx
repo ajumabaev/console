@@ -73,6 +73,7 @@ export function ProductDetailView({
   const [adding, setAdding] = useState(false);
   const [invalidSlug, setInvalidSlug] = useState<string | null>(null);
   const descriptionRef = useRef<HTMLDivElement>(null);
+  const addLockRef = useRef(false);
 
   useEffect(() => {
     trackProductView(product.slug, typeof window !== "undefined" ? window.location.pathname : "");
@@ -88,6 +89,10 @@ export function ProductDetailView({
     () => (selected ? findCartItem(cart, product.slug, selected.sku, selected.id) : undefined),
     [cart, product.slug, selected],
   );
+
+  useEffect(() => {
+    if (!cartLine) addLockRef.current = false;
+  }, [cartLine]);
   const price = selected?.price_usd || product.price_from_usd;
   const unavailable = Boolean(selected && selected.available <= 0);
   /** Wait for cart cache + first fetch so we never flash "Add" when the line is already in bag. */
@@ -145,6 +150,8 @@ export function ProductDetailView({
   };
 
   const onAdd = useCallback(async () => {
+    // Guard touch+click double fire (mobile) — otherwise qty becomes 2.
+    if (addLockRef.current || adding) return;
     const missing = requiredSlugs.find((axis) => !selectedOpts[axis.slug]);
     if (missing) {
       setInvalidSlug(missing.slug);
@@ -156,6 +163,7 @@ export function ProductDetailView({
       setHint(t.outOfStock);
       return;
     }
+    addLockRef.current = true;
     setAdding(true);
     setHint("");
     try {
@@ -170,11 +178,12 @@ export function ProductDetailView({
       trackAddToCart(product.slug, 1);
       toast("addedToBag");
     } catch {
-      setHint(t.cartAddError);
+      addLockRef.current = false;
+      toast("cartAddError", "error");
     } finally {
       setAdding(false);
     }
-  }, [addItem, currency, product.name, product.slug, requiredSlugs, selectedOpts, t.cartAddError, t.outOfStock, t.selectSizeFirst, toast, variants]);
+  }, [adding, addItem, currency, product.name, product.slug, requiredSlugs, selectedOpts, t.outOfStock, t.selectSizeFirst, toast, variants]);
 
   const onQuantityChange = useCallback(
     async (quantity: number) => {
@@ -188,10 +197,10 @@ export function ProductDetailView({
           trackAddToCart(product.slug, quantity);
         }
       } catch {
-        setHint(t.cartAddError);
+        toast("cartAddError", "error");
       }
     },
-    [cartLine, product.slug, setQuantity, t.cartAddError],
+    [cartLine, product.slug, setQuantity, toast],
   );
 
   const goCart = useCallback(() => {
@@ -340,10 +349,6 @@ export function ProductDetailView({
               {hint ? (
                 <p className="mt-6 font-sans text-[12px] font-normal tracking-wide text-muted">{hint}</p>
               ) : null}
-
-              <p className="mt-10 font-sans text-[12px] font-normal leading-relaxed tracking-wide text-muted">
-                {t.complimentaryDelivery}
-              </p>
 
               {description ? (
                 <div className="mt-10">

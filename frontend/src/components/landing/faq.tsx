@@ -4,6 +4,7 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { FinalCtaBanner } from "@/components/landing/final-cta";
+import { Reveal, RevealGroup, RevealItem } from "@/components/landing/reveal";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { cn } from "@/lib/cn";
@@ -30,13 +31,18 @@ export function Faq({ content, finalCta, locale }: FaqProps) {
       className="storebox-section flex flex-col justify-center bg-canvas py-12 sm:py-20"
     >
       <Container className="w-full">
-        <SectionHeading>{content.headline}</SectionHeading>
+        <Reveal>
+          <SectionHeading>{content.headline}</SectionHeading>
+        </Reveal>
 
-        <div className="mx-auto mt-10 max-w-3xl divide-y divide-border sm:mt-16">
+        <RevealGroup
+          stagger={0.045}
+          className="mx-auto mt-10 max-w-3xl divide-y divide-border sm:mt-16"
+        >
           {content.items.map((item) => {
             const isOpen = openId === item.id;
             return (
-              <div key={item.id}>
+              <RevealItem key={item.id}>
                 <button
                   type="button"
                   className="flex min-h-12 w-full items-center justify-between gap-4 py-5 text-left sm:py-6"
@@ -66,14 +72,14 @@ export function Faq({ content, finalCta, locale }: FaqProps) {
                     </p>
                   </div>
                 </div>
-              </div>
+              </RevealItem>
             );
           })}
-        </div>
+        </RevealGroup>
 
-        <div className="mt-10 sm:mt-16">
+        <Reveal variant="scale" className="mt-10 sm:mt-16">
           <FinalCtaBanner content={finalCta} locale={locale} />
-        </div>
+        </Reveal>
       </Container>
     </section>
   );

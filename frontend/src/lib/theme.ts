@@ -22,10 +22,14 @@ export function resolveTheme(preference: ThemePreference): ThemeMode {
   return preference === "system" ? getSystemTheme() : preference;
 }
 
+/** Apply resolved theme to <html> — class + color-scheme (native scrollbars). */
 export function applyThemeClass(theme: ThemeMode): void {
   if (typeof document === "undefined") return;
-  document.documentElement.classList.toggle("dark", theme === "dark");
-  document.documentElement.style.colorScheme = theme;
+  const root = document.documentElement;
+  root.classList.toggle("dark", theme === "dark");
+  // Inline style beats :root { color-scheme } so scrollbars match immediately.
+  root.style.colorScheme = theme;
+  root.dataset.theme = theme;
 }
 
 export function persistThemePreference(preference: ThemePreference): void {

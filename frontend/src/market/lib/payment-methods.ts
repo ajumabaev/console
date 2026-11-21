@@ -3,12 +3,13 @@ import type { PublicConfig } from "@/market/lib/catalog";
 import { isDesignMode } from "@/market/lib/design-mode";
 import { isLocale, localizePath } from "@/market/lib/i18n/locale";
 
-export type PaymentMethodId = "click" | "payme";
+export type PaymentMethodId = "card" | "click" | "payme";
 
 export type PaymentMethod = {
   id: PaymentMethodId;
   labelKey: string;
   iconSrc?: string;
+  iconSrcs?: string[];
 };
 
 export type PaymentMethodAvailability = {
@@ -18,9 +19,16 @@ export type PaymentMethodAvailability = {
   degraded: boolean;
   labelKey: string;
   iconSrc?: string;
+  iconSrcs?: string[];
 };
 
+/** Card first when pay UI is shown; Click/Payme mirror NikoVella (often unavailable). */
 export const PAYMENT_METHODS: PaymentMethod[] = [
+  {
+    id: "card",
+    labelKey: "paymentMethodCard",
+    iconSrcs: ["/images/payments/visa.svg", "/images/payments/mastercard.svg"],
+  },
   { id: "click", labelKey: "paymentMethodClick", iconSrc: "/images/payments/click.svg" },
   { id: "payme", labelKey: "paymentMethodPayme", iconSrc: "/images/payments/payme.svg" },
 ];
@@ -33,48 +41,48 @@ const METHOD_META = Object.fromEntries(PAYMENT_METHODS.map((m) => [m.id, m])) as
 export function resolvePaymentMethods(
   config: PublicConfig | null | undefined,
 ): PaymentMethodAvailability[] {
-  // Design mode: layout reads real /public/config (inPAY often unconfigured →
-  // available:false). Client mocks handle pay — always show Click + Payme in UI.
-  if (isDesignMode()) {
+  const fromConfig = config?.payment_methods;
+  const byId = new Map(
+    (Array.isArray(fromConfig) ? fromConfig : []).map((m) => [
+      String(m.id),
+      {
+        available: Boolean(m.available),
+        degraded: Boolean(m.degraded),
+      },
+    ]),
+  );
+
+  // Design mode: keep Click/Payme mockable only when config marks them on.
+  // Default (no seller config) = nothing available → checkout “Continue” places order.
+  if (isDesignMode() && byId.size === 0) {
     return PAYMENT_METHODS.map((meta) => ({
       id: meta.id,
       labelKey: meta.labelKey,
       iconSrc: meta.iconSrc,
-      available: true,
+      iconSrcs: meta.iconSrcs,
+      available: false,
       degraded: false,
     }));
   }
 
-  const fromConfig = config?.payment_methods;
-  if (Array.isArray(fromConfig) && fromConfig.length > 0) {
-    const byId = new Map(
-      fromConfig.map((m) => [
-        m.id,
-        {
-          available: Boolean(m.available),
-          degraded: Boolean(m.degraded),
-        },
-      ]),
-    );
-    return PAYMENT_METHODS.map((meta) => {
-      const row = byId.get(meta.id);
-      return {
-        id: meta.id,
-        labelKey: meta.labelKey,
-        iconSrc: meta.iconSrc,
-        available: row?.available ?? false,
-        degraded: row?.degraded ?? false,
-      };
-    });
-  }
-  // Fallback before config loads: both methods shown.
-  return PAYMENT_METHODS.map((meta) => ({
-    id: meta.id,
-    labelKey: meta.labelKey,
-    iconSrc: meta.iconSrc,
-    available: true,
-    degraded: false,
-  }));
+  return PAYMENT_METHODS.map((meta) => {
+    const row = byId.get(meta.id);
+    return {
+      id: meta.id,
+      labelKey: meta.labelKey,
+      iconSrc: meta.iconSrc,
+      iconSrcs: meta.iconSrcs,
+      available: row?.available ?? false,
+      degraded: row?.degraded ?? false,
+    };
+  });
+}
+
+/** True when the seller enabled at least one checkout payment method. */
+export function hasEnabledPaymentMethods(
+  methods: PaymentMethodAvailability[] | null | undefined,
+): boolean {
+  return (methods || []).some((m) => m.available);
 }
 
 /** Open Click/Payme checkout in Telegram browser when possible. */
@@ -127,7 +135,6 @@ export async function createPaymentRedirect(
 
 /** Fallback orders page when invoice creation is skipped. */
 export function paymentRedirectUrl(orderId: string, method: PaymentMethodId, locale: string): string {
-  // localizePath adds `/s/{slug}/{locale}` when storefront slug is active.
   const loc = isLocale(locale) ? locale : "en";
   const localized = localizePath(`/orders/${encodeURIComponent(orderId)}`, loc);
   const joiner = localized.includes("?") ? "&" : "?";

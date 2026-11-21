@@ -234,13 +234,17 @@ def seed_store_demo(store: Store) -> bool:
             )
         )
 
+    from .public_refs import format_public_ref, public_ref_prefix
+
+    ref_prefix = public_ref_prefix(store)
+    # Create oldest first so id order matches seq (…-0001 … …-0006).
     order_specs = (
-        ("SB-1048", customers[0], Order.Status.ASSEMBLING, [("SB-1002", 1), ("SB-1004", 1)], 2),
-        ("SB-1047", customers[1], Order.Status.COMPLETED, [("SB-1001", 1)], 6),
-        ("SB-1046", customers[2], Order.Status.COMPLETED, [("SB-1002", 2), ("SB-1006", 1)], 20),
-        ("SB-1045", customers[3], Order.Status.CANCELLED, [("SB-1005", 1)], 28),
-        ("SB-1044", customers[4], Order.Status.COMPLETED, [("SB-1003", 1), ("SB-1006", 2)], 40),
-        ("SB-1043", customers[0], Order.Status.COMPLETED, [("SB-1001", 1), ("SB-1002", 1)], 50),
+        (format_public_ref(ref_prefix, 1), customers[0], Order.Status.COMPLETED, [("SB-1001", 1), ("SB-1002", 1)], 50),
+        (format_public_ref(ref_prefix, 2), customers[4], Order.Status.COMPLETED, [("SB-1003", 1), ("SB-1006", 2)], 40),
+        (format_public_ref(ref_prefix, 3), customers[3], Order.Status.CANCELLED, [("SB-1005", 1)], 28),
+        (format_public_ref(ref_prefix, 4), customers[2], Order.Status.COMPLETED, [("SB-1002", 2), ("SB-1006", 1)], 20),
+        (format_public_ref(ref_prefix, 5), customers[1], Order.Status.COMPLETED, [("SB-1001", 1)], 6),
+        (format_public_ref(ref_prefix, 6), customers[0], Order.Status.ASSEMBLING, [("SB-1002", 1), ("SB-1004", 1)], 2),
     )
 
     for number, customer, status, lines, hours_ago in order_specs:
@@ -364,7 +368,7 @@ def ensure_demo_billing_and_notifications(
             store=store,
             date=(now - timedelta(days=30)).date(),
             type=Invoice.Type.SUBSCRIPTION,
-            reference=f"INV-{store.id}-DEMO-START",
+            reference=format_public_ref(ref_prefix, 1),
             status=Invoice.Status.PAID,
             amount=Decimal("0.00"),
             currency=store.currency or "UZS",
@@ -381,7 +385,7 @@ def ensure_demo_billing_and_notifications(
             store=store,
             date=now.date(),
             type=Invoice.Type.SUBSCRIPTION,
-            reference=f"INV-{store.id}-DEMO-BIZ",
+            reference=format_public_ref(ref_prefix, 2),
             status=Invoice.Status.PAID,
             amount=Decimal("99000.00"),
             currency=store.currency or "UZS",
@@ -411,7 +415,7 @@ def ensure_demo_billing_and_notifications(
             first_customer = (customers[0] if customers else None) or StoreCustomer.objects.filter(
                 store_id=store.id
             ).order_by("id").first()
-            order_number = first_order.number if first_order else "SB-1048"
+            order_number = first_order.number if first_order else format_public_ref(ref_prefix, 6)
             rows = [
                 Notification(
                     store=store,

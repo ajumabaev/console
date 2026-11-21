@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useState, type InputHTMLAttributes } from "react";
+import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
@@ -10,6 +10,8 @@ const inputClass =
 
 type PasswordFieldProps = {
   label: string;
+  /** Trailing control beside the label (e.g. Get → @BotFather). */
+  labelAction?: ReactNode;
   error?: string;
   errorId?: string;
   showLabel: string;
@@ -20,6 +22,7 @@ type PasswordFieldProps = {
 
 export function PasswordField({
   label,
+  labelAction,
   error,
   errorId,
   showLabel,
@@ -35,9 +38,12 @@ export function PasswordField({
 
   return (
     <div className="block space-y-1.5">
-      <label htmlFor={id} className="text-sm font-medium text-ink">
-        {label}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-sm font-medium text-ink">
+          {label}
+        </label>
+        {labelAction ? <div className="shrink-0">{labelAction}</div> : null}
+      </div>
       <div className="relative">
         <input
           id={id}

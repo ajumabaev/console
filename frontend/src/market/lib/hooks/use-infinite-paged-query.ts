@@ -85,7 +85,14 @@ export function useInfinitePagedQuery<T>({
   fetchPage,
   getItemId,
 }: Options<T>) {
-  if (key && initialData && !readCache<T>(key)) {
+  // Seed only real data (SSR / warm). An empty placeholder must not mark the
+  // cache fresh — that skips refetchOnMount and leaves the grid stuck empty.
+  if (
+    key &&
+    initialData &&
+    !readCache<T>(key) &&
+    ((initialData.items?.length ?? 0) > 0 || Number(initialData.total) > 0)
+  ) {
     writeCache(key, initialData);
   }
   const cached = key ? readCache<T>(key) : undefined;

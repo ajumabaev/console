@@ -2,13 +2,10 @@ import { DESIGN_MOCK_PASSTHROUGH, designMockFetch } from "@/market/lib/design-mo
 import { isDesignMode } from "@/market/lib/design-mode";
 import { serverFetchAuth } from "@/market/lib/api-server-auth";
 import type { Locale } from "@/market/lib/i18n/locale";
+import { isValidOrderId } from "@/market/lib/order-id";
 import type { Order } from "@/market/lib/orders";
 
-const ORDER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export function isValidOrderId(value: string): boolean {
-  return ORDER_ID_RE.test(value.trim());
-}
+export { isValidOrderId } from "@/market/lib/order-id";
 
 export async function loadOrder(locale: Locale, orderId: string): Promise<Order | null> {
   const id = orderId.trim();

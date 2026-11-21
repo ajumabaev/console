@@ -1,9 +1,10 @@
 "use client";
 
-import { normalizeApiPath } from "@/market/lib/api-path";
+import { browserApiPath } from "@/market/lib/api-path";
 import { mediaUrl, type ProductCard, type ProductDetail } from "@/market/lib/catalog";
 import { getCurrentLocale } from "@/market/lib/locale-preference";
 import { RELATED_PAGE_SIZE } from "@/market/lib/load-product";
+import { toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { markMediaReady } from "@/market/lib/media-ready";
 import { fetchQueryCache } from "@/market/lib/query-cache";
 
@@ -96,18 +97,7 @@ function runWhenIdle(task: () => void) {
 }
 
 function mediaPath(src: string): string | null {
-  const raw = src.trim();
-  if (!raw) return null;
-  if (raw.startsWith("/media")) return raw.split("?")[0] || raw;
-  try {
-    const url = new URL(raw, typeof window !== "undefined" ? window.location.origin : "http://local");
-    if (url.pathname.startsWith("/media")) {
-      return `${url.pathname}${url.search}`;
-    }
-  } catch {
-    return null;
-  }
-  return null;
+  return toOptimizerSrc(src);
 }
 
 function nextImageHref(path: string, width: number): string {
@@ -293,7 +283,7 @@ export function prefetchProductIntent(
   enqueueApiWarm(async () => {
     try {
       const product = await fetchQueryCache(productDetailCacheKey(locale, key), async () => {
-        const res = await fetch(normalizeApiPath(`/api/catalog/products/${encodeURIComponent(key)}`), {
+        const res = await fetch(browserApiPath(`/api/catalog/products/${encodeURIComponent(key)}`), {
           headers,
           credentials: "same-origin",
           cache: "force-cache",
@@ -314,7 +304,7 @@ export function prefetchProductIntent(
   runWhenIdle(() => {
     void fetchQueryCache(productRelatedCacheKey(locale, key), async () => {
       const res = await fetch(
-        normalizeApiPath(
+        browserApiPath(
           `/api/catalog/products/${encodeURIComponent(key)}/related?limit=${RELATED_PAGE_SIZE}`,
         ),
         { headers, credentials: "same-origin", cache: "force-cache" },

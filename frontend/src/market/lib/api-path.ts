@@ -2,7 +2,7 @@
  * Next.js `trailingSlash: false` permanently redirects `/api/foo/` → `/api/foo` (308).
  * Keep every API path without a trailing slash (StarPay style).
  *
- * Under StoreBox multi-tenant storefront, shop APIs are remapped to
+ * Under the multi-tenant storefront, shop APIs are remapped to
  * `/api/public/store/{slug}/…` via {@link storeApiPath}.
  */
 
@@ -37,6 +37,8 @@ const STORE_SCOPED_ROOTS = [
 
 function isStoreScopedRelative(apiRelative: string): boolean {
   if (apiRelative === "/public/config") return true;
+  // Market Telegram login is per-store (NikoVella used global /auth/telegram).
+  if (apiRelative === "/auth/telegram") return true;
   for (const root of STORE_SCOPED_ROOTS) {
     if (apiRelative === root || apiRelative.startsWith(`${root}/`)) return true;
   }
@@ -44,7 +46,7 @@ function isStoreScopedRelative(apiRelative: string): boolean {
 }
 
 /**
- * Map legacy shop API paths onto StoreBox public store endpoints.
+ * Map legacy shop API paths onto public store endpoints.
  *
  * - `/api/catalog/nav` → `/api/public/store/{slug}/catalog/nav`
  * - `/catalog/nav` (apiFetch form) → `/public/store/{slug}/catalog/nav`
@@ -78,6 +80,8 @@ export function storeApiPath(path: string, slug?: string | null): string {
   let mappedRelative = apiRelative;
   if (apiRelative === "/public/config") {
     mappedRelative = `/public/store/${storeSlug}/config`;
+  } else if (apiRelative === "/auth/telegram") {
+    mappedRelative = `/public/store/${storeSlug}/auth/telegram`;
   } else if (isStoreScopedRelative(apiRelative)) {
     mappedRelative = `/public/store/${storeSlug}${apiRelative}`;
   } else {
@@ -92,4 +96,17 @@ export function storeApiPath(path: string, slug?: string | null): string {
 
 export function normalizeApiPath(path: string): string {
   return storeApiPath(stripTrailingSlash(path));
+}
+
+/**
+ * Absolute browser/same-origin API path always starting with `/api`.
+ * Use for bare `fetch` / `sendBeacon` (not {@link apiFetch}, which already prefixes `/api`).
+ */
+export function browserApiPath(path: string, slug?: string | null): string {
+  const mapped = storeApiPath(stripTrailingSlash(path), slug);
+  if (mapped === "/api" || mapped.startsWith("/api/") || mapped.startsWith("/api?")) {
+    return mapped;
+  }
+  if (mapped.startsWith("/")) return `/api${mapped}`;
+  return `/api/${mapped}`;
 }

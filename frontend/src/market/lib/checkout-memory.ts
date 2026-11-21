@@ -1,4 +1,4 @@
-/** Remember last checkout recipient across sessions — per account. */
+/** Remember last checkout recipient across sessions — per account (anon fallback). */
 
 import { getActiveAccountId, scopedStorageKey } from "@/market/lib/account-local-state";
 import { legacyStorageKey } from "@/market/lib/storage-migrate";
@@ -13,35 +13,17 @@ export type CheckoutRecipientMemory = {
   phone: string;
 };
 
-function storageKey(): string | null {
-  const accountId = getActiveAccountId();
-  if (!accountId) return null;
+function storageKey(accountId: string | null = getActiveAccountId()): string {
   return scopedStorageKey(CHECKOUT_RECIPIENT_BASE, accountId);
 }
 
-function legacyScopedKey(): string | null {
-  const accountId = getActiveAccountId();
-  if (!accountId) return null;
+function legacyScopedKey(accountId: string | null = getActiveAccountId()): string {
   return scopedStorageKey(legacyStorageKey("-checkout-recipient"), accountId);
 }
 
-export function readCheckoutRecipient(): CheckoutRecipientMemory | null {
-  if (typeof window === "undefined") return null;
-  const key = storageKey();
-  if (!key) return null;
+function parseRecipient(raw: string | null): CheckoutRecipientMemory | null {
+  if (!raw) return null;
   try {
-    let raw = localStorage.getItem(key);
-    if (!raw) {
-      const legacy = legacyScopedKey();
-      if (legacy) {
-        raw = localStorage.getItem(legacy);
-        if (raw) {
-          localStorage.setItem(key, raw);
-          localStorage.removeItem(legacy);
-        }
-      }
-    }
-    if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CheckoutRecipientMemory>;
     const first_name = String(parsed.first_name || "").trim();
     const last_name = String(parsed.last_name || "").trim();
@@ -53,16 +35,64 @@ export function readCheckoutRecipient(): CheckoutRecipientMemory | null {
   }
 }
 
+function readRaw(accountId: string | null): string | null {
+  if (typeof window === "undefined") return null;
+  const key = storageKey(accountId);
+  try {
+    let raw = localStorage.getItem(key);
+    if (!raw) {
+      const legacy = legacyScopedKey(accountId);
+      raw = localStorage.getItem(legacy);
+      if (raw) {
+        localStorage.setItem(key, raw);
+        localStorage.removeItem(legacy);
+      }
+    }
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Last saved recipient for the active account.
+ * Falls back to anon scope when Telegram account scope is not bound yet,
+ * then promotes into the account key once available (NikoVella parity).
+ */
+export function readCheckoutRecipient(): CheckoutRecipientMemory | null {
+  if (typeof window === "undefined") return null;
+  const accountId = getActiveAccountId();
+  const owned = parseRecipient(readRaw(accountId));
+  if (owned) return owned;
+
+  // Promote anon → account after login so the next order shows last input.
+  if (accountId) {
+    const anon = parseRecipient(readRaw(null));
+    if (anon) {
+      saveCheckoutRecipient(anon);
+      try {
+        localStorage.removeItem(storageKey(null));
+      } catch {
+        /* ignore */
+      }
+      return anon;
+    }
+  }
+
+  return parseRecipient(readRaw(null));
+}
+
 export function saveCheckoutRecipient(row: CheckoutRecipientMemory): void {
   if (typeof window === "undefined") return;
-  const key = storageKey();
-  if (!key) return;
   const first_name = String(row.first_name || "").trim();
   const last_name = String(row.last_name || "").trim();
   const phone = String(row.phone || "").trim();
   if (!first_name && !phone) return;
   try {
-    localStorage.setItem(key, JSON.stringify({ first_name, last_name, phone }));
+    localStorage.setItem(
+      storageKey(getActiveAccountId()),
+      JSON.stringify({ first_name, last_name, phone }),
+    );
   } catch {
     /* ignore quota */
   }

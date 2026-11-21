@@ -1,6 +1,6 @@
 "use client";
 
-import { storeApiPath } from "@/market/lib/api-path";
+import { browserApiPath } from "@/market/lib/api-path";
 
 type AnalyticsEvent = {
   type: string;
@@ -69,7 +69,8 @@ function sessionId(): string {
 }
 
 function eventsUrl(): string {
-  return storeApiPath("/activity/events");
+  // Must be `/api/…` — relative `/public/…` resolves under `/ru/…` and 404s.
+  return browserApiPath("/activity/events");
 }
 
 function readQueue(): AnalyticsEvent[] {

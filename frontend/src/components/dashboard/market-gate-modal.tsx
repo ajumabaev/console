@@ -615,20 +615,35 @@ export function MarketGateModal({
                 })
                 .catch((error: unknown) => {
                   if (!(error instanceof ApiError)) return;
-                  if (
-                    error.code === "TELEGRAM_GET_ME_FAILED" ||
-                    error.code === "BOT_START_FAILED"
-                  ) {
+                  // Never surface English API/Telegram detail (e.g. "Not found").
+                  if (error.code === "TELEGRAM_GET_ME_FAILED") {
                     setErrors((prev) => ({
                       ...prev,
-                      bot_token:
-                        error.detail?.trim() || copy.botTokenInvalid,
+                      bot_token: copy.botTokenInvalid,
                     }));
+                    return;
+                  }
+                  if (error.code === "BOT_START_FAILED") {
+                    setErrors((prev) => ({
+                      ...prev,
+                      bot_token: copy.botStartFailed,
+                    }));
+                    return;
                   }
                   if (error.code === "BOT_TOKEN_ALREADY_IN_USE") {
                     setErrors((prev) => ({
                       ...prev,
                       bot_token: copy.botTokenInUse,
+                    }));
+                    return;
+                  }
+                  if (
+                    error.code === "NOT_FOUND" ||
+                    error.status === 404
+                  ) {
+                    setErrors((prev) => ({
+                      ...prev,
+                      bot_token: copy.botTokenInvalid,
                     }));
                   }
                 });
@@ -681,6 +696,16 @@ export function MarketGateModal({
               <PasswordField
                 id="market-gate-bot-token"
                 label={copy.botToken}
+                labelAction={
+                  <a
+                    href="https://t.me/BotFather"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-semibold text-accent transition-opacity hover:opacity-80"
+                  >
+                    {copy.getToken}
+                  </a>
+                }
                 value={botToken}
                 onChange={(e) => {
                   setBotToken(e.target.value);

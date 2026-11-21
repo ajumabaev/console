@@ -219,7 +219,10 @@ export function OtpInput({
                     className={cn(
                       "storebox-otp-caret pointer-events-none absolute top-2.5 bottom-2.5 w-[1.5px]",
                       invalid ? "bg-danger" : "bg-ink",
-                      caretAfter ? "right-2" : char ? "left-2" : "left-1/2 -translate-x-1/2",
+                      // Filled cell → caret after the digit (right); empty → centered.
+                      caretAfter || char
+                        ? "right-2"
+                        : "left-1/2 -translate-x-1/2",
                     )}
                   />
                 ) : null}

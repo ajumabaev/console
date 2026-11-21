@@ -11,6 +11,13 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { ToastProvider } from "@/components/toast/toast-provider";
 import { getLandingContent } from "@/content/landing";
 import { DEFAULT_LOCALE } from "@/lib/locale";
+import { dashboardScrollLockBootScript } from "@/lib/dashboard-boot-script";
+import { themeBootScript } from "@/lib/theme-boot-script";
+import {
+  MARKET_LOCALE_BOOT,
+  MARKET_POINTER_BOOT,
+  MARKET_TG_SHELL,
+} from "@/market/lib/boot-scripts";
 
 import "./globals.css";
 import "@/market/styles/shop.css";
@@ -80,16 +87,30 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang={DEFAULT_LOCALE}
-      data-scroll-behavior="smooth"
-      suppressHydrationWarning
-      className={`${display.variable} ${body.variable}`}
-    >
+    <html lang={DEFAULT_LOCALE} data-scroll-behavior="auto" suppressHydrationWarning>
       <head>
+        {/* Theme first — before any paint / remote scripts (avoids logo/chrome FOUC).
+            Do NOT put React-owned className on <html>: hydration would wipe boot-added `dark`. */}
+        <script
+          id="storebox-theme-boot"
+          dangerouslySetInnerHTML={{ __html: themeBootScript }}
+        />
+        {/* Dashboard scroll lock — root head only (nested layouts cannot emit scripts). */}
+        <script
+          id="storebox-dashboard-scroll-lock"
+          dangerouslySetInnerHTML={{ __html: dashboardScrollLockBootScript }}
+        />
+        {/* Market Mini App — same early boot as NikoVella (no-op outside Telegram). */}
+        <script src="https://telegram.org/js/telegram-web-app.js" />
+        <script dangerouslySetInnerHTML={{ __html: MARKET_POINTER_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: MARKET_LOCALE_BOOT }} />
+        <script dangerouslySetInnerHTML={{ __html: MARKET_TG_SHELL }} />
         <BootHeadScripts />
       </head>
-      <body className="min-h-dvh overflow-x-hidden bg-canvas text-ink">
+      <body
+        className={`${display.variable} ${body.variable} min-h-dvh bg-canvas text-ink`}
+        suppressHydrationWarning
+      >
         <ThemeProvider>
           <ToastProvider>
             <NetworkGuard>{children}</NetworkGuard>

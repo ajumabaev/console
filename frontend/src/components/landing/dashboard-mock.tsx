@@ -10,8 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import Image from "next/image";
-
+import { LogoMark } from "@/components/brand/logo";
 import { cn } from "@/lib/cn";
 import type { LandingContent } from "@/types/landing";
 
@@ -55,11 +54,13 @@ export function DashboardMock({ mock }: DashboardMockProps) {
   ];
 
   return (
-    <div className="w-full min-w-0 overflow-hidden rounded-2xl bg-surface ring-1 ring-border aspect-[4/3] min-h-[220px] sm:aspect-[16/9] sm:min-h-[300px] lg:min-h-0">
+    <div className="aspect-[4/3] min-h-[220px] w-full min-w-0 overflow-hidden rounded-2xl bg-surface ring-1 ring-border sm:aspect-[16/9] sm:min-h-[300px] lg:min-h-0">
       <div className="flex h-full min-h-0">
-        <aside className="hidden w-[168px] shrink-0 bg-canvas p-3.5 lg:block">
-          <div className="mb-4 flex items-center gap-2 px-1">
-            <Image src="/logo.svg" alt="" width={20} height={20} className="shrink-0" />
+        <aside className="hidden w-[168px] shrink-0 border-r border-border/60 bg-inset p-3.5 lg:block">
+          <div className="mb-4 flex items-center gap-2 px-2.5 py-2">
+            <span className="inline-flex text-ink">
+              <LogoMark size={20} />
+            </span>
             <span className="font-display text-sm font-bold tracking-tight text-ink">
               StoreBox
             </span>
@@ -98,7 +99,7 @@ export function DashboardMock({ mock }: DashboardMockProps) {
           </ul>
         </aside>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-canvas p-3 sm:gap-3.5 sm:p-4">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-surface p-3 sm:gap-3.5 sm:p-4">
           <div className="flex shrink-0 items-center justify-between gap-3">
             <h3 className="font-display text-base font-bold tracking-tight text-ink sm:text-lg">
               {mock.pageTitle}
@@ -122,7 +123,7 @@ export function DashboardMock({ mock }: DashboardMockProps) {
             {kpis.map((kpi) => (
               <div
                 key={kpi.label}
-                className="flex min-w-0 flex-1 flex-col rounded-2xl bg-surface p-3 sm:p-3.5"
+                className="flex min-w-0 flex-1 flex-col rounded-2xl bg-inset p-3 sm:p-3.5"
               >
                 <p className="truncate text-[10px] font-medium text-muted sm:text-[11px]">
                   {kpi.label}
@@ -138,7 +139,7 @@ export function DashboardMock({ mock }: DashboardMockProps) {
           </div>
 
           <div className="flex min-h-0 flex-1 gap-2 sm:gap-3">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl bg-surface p-3 sm:p-3.5">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl bg-inset p-3 sm:p-3.5">
               <p className="mb-2 shrink-0 text-xs font-semibold text-ink">
                 {mock.chartTitle}
               </p>
@@ -171,14 +172,20 @@ export function DashboardMock({ mock }: DashboardMockProps) {
               </div>
             </div>
 
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl bg-surface p-3 sm:p-3.5">
+            <div className="@container/pie flex min-h-0 min-w-0 flex-1 flex-col rounded-2xl bg-inset p-3 sm:p-3.5">
               <p className="mb-2 shrink-0 text-xs font-semibold text-ink">
                 {mock.statusTitle}
               </p>
-              <div className="flex min-h-0 flex-1 items-center gap-3">
+              {/* Short card (mobile): pie left. Tall enough: pie on top. */}
+              <div
+                className={cn(
+                  "flex min-h-0 flex-1 flex-row items-center gap-3",
+                  "@[min-height:11rem]/pie:flex-col @[min-height:11rem]/pie:items-center @[min-height:11rem]/pie:justify-center",
+                )}
+              >
                 <svg
                   viewBox="0 0 72 72"
-                  className="h-16 w-16 shrink-0 sm:h-[4.5rem] sm:w-[4.5rem]"
+                  className="h-14 w-14 shrink-0 sm:h-[4.5rem] sm:w-[4.5rem] @[min-height:11rem]/pie:mx-auto @[min-height:11rem]/pie:h-16 @[min-height:11rem]/pie:w-16"
                   role="img"
                   aria-label={mock.statusTitle}
                 >
@@ -216,7 +223,7 @@ export function DashboardMock({ mock }: DashboardMockProps) {
                   />
                 </svg>
 
-                <ul className="min-w-0 flex-1 space-y-2">
+                <ul className="min-w-0 flex-1 space-y-1.5 @[min-height:11rem]/pie:w-full @[min-height:11rem]/pie:space-y-2">
                   {mock.status.map((row) => (
                     <li
                       key={row.label}

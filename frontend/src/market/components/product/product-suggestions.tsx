@@ -33,14 +33,16 @@ export function ProductSuggestions({
     rememberViewedSlug(currentSlug);
   }, [currentSlug]);
 
+  // Re-read storage when opening the rail so the list includes products viewed this session.
   const viewedKey = useMemo(() => {
+    if (rail !== "viewed") return null;
     const slugs = readViewedSlugs().filter((slug) => slug !== currentSlug).slice(0, RELATED_PAGE_SIZE);
     if (!slugs.length) return null;
     return `viewed:${locale}:${slugs.join(",")}`;
-  }, [currentSlug, locale]);
+  }, [currentSlug, locale, rail]);
 
   const { data: viewedData, loading: loadingViewed } = useCachedQuery(
-    rail === "viewed" ? viewedKey : null,
+    viewedKey,
     async () => {
       const slugs = readViewedSlugs().filter((slug) => slug !== currentSlug).slice(0, RELATED_PAGE_SIZE);
       if (!slugs.length) return [] as ProductCardData[];
@@ -51,7 +53,7 @@ export function ProductSuggestions({
       const data = await apiFetch<{ items: ProductCardData[] }>(`/catalog/products/by-slugs?${params}`);
       return data.items ?? [];
     },
-    { staleMs: 60_000, enabled: rail === "viewed" },
+    { staleMs: 60_000, enabled: rail === "viewed" && !!viewedKey },
   );
 
   const chips: { id: Rail; name: string }[] = [
@@ -65,7 +67,7 @@ export function ProductSuggestions({
   const emptyText = rail === "viewed" ? t.recentlyViewedEmpty : t.catalogEmpty;
 
   return (
-    <section className="flex flex-1 flex-col rounded-t-card bg-cream pb-[calc(var(--bottom-nav-h)+2rem)]">
+    <section className="flex flex-1 flex-col rounded-t-card bg-cream pb-8">
       <nav role="tablist" aria-label={t.recommendedForYou}>
         <div className="flex w-full items-stretch border-b border-ink/10">
           {chips.map((chip) => {

@@ -63,7 +63,9 @@ export function stripLocale(pathname: string): string {
   return rest === "" ? "/" : rest;
 }
 
-function resolveStoreSlug(pathHint?: string): string | null {
+function resolveStoreSlug(pathHint?: string, slugHint?: string | null): string | null {
+  const hinted = (slugHint || "").trim().toLowerCase();
+  if (hinted) return hinted;
   return (
     getActiveStoreSlug() ||
     (pathHint ? storeSlugFromPathname(pathHint) : null) ||
@@ -71,7 +73,11 @@ function resolveStoreSlug(pathHint?: string): string | null {
   );
 }
 
-export function localizePath(path: string, locale: Locale): string {
+export function localizePath(
+  path: string,
+  locale: Locale,
+  storeSlug?: string | null,
+): string {
   if (!path.startsWith("/")) return path;
   if (path.startsWith("/api/") || path === "/api") return path;
 
@@ -81,7 +87,7 @@ export function localizePath(path: string, locale: Locale): string {
   }
 
   const bare = existingSlug || getLocaleFromPathname(path) ? stripLocale(path) : path;
-  const slug = existingSlug || resolveStoreSlug(path);
+  const slug = existingSlug || resolveStoreSlug(path, storeSlug);
 
   if (slug) {
     return storefrontHref(slug, locale, bare);

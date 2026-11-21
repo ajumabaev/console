@@ -1,5 +1,5 @@
 import { getCurrentLocale } from "@/market/lib/locale-preference";
-import { normalizeApiPath } from "@/market/lib/api-path";
+import { browserApiPath, normalizeApiPath } from "@/market/lib/api-path";
 import { DESIGN_MOCK_PASSTHROUGH, designMockFetch } from "@/market/lib/design-mock-api";
 import { isDesignMode } from "@/market/lib/design-mode";
 import { markSessionExpired } from "@/market/lib/session-expired-store";
@@ -8,11 +8,30 @@ import { getTelegramInitData } from "@/market/lib/telegram-webapp";
 
 export { normalizeApiPath } from "@/market/lib/api-path";
 
+/** Dashboard JWT refresh cookie — market guests usually have none. */
+const REFRESH_COOKIE_HINT = "storebox_refresh";
+
+function hasRefreshCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    return document.cookie.split(";").some((part) => part.trim().startsWith(`${REFRESH_COOKIE_HINT}=`));
+  } catch {
+    return false;
+  }
+}
+
 const API_PREFIX = "/api";
 
+/**
+ * Base that already ends with `/api`. Relative paths from {@link normalizeApiPath}
+ * are then `/public/…`, `/auth/…`, etc. (never include another `/api` segment).
+ *
+ * Docker sets `API_INTERNAL_URL=http://backend:8000` (origin only) — append `/api`.
+ */
 function getApiBase(): string {
   if (typeof window === "undefined") {
-    return process.env.API_INTERNAL_URL || `http://127.0.0.1:8000${API_PREFIX}`;
+    const raw = (process.env.API_INTERNAL_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
+    return /\/api$/i.test(raw) ? raw : `${raw}/api`;
   }
   return API_PREFIX;
 }
@@ -58,6 +77,8 @@ function clientTimezone(): string | null {
 
 async function tryRefreshSession(): Promise<boolean> {
   if (isDesignMode()) return true;
+  // Market shoppers authenticate via Telegram initData, not dashboard JWT.
+  if (!hasRefreshCookie()) return false;
   if (!refreshPromise) {
     refreshPromise = (async () => {
       try {
@@ -90,17 +111,20 @@ async function tryTelegramReauth(waitMs = 2000): Promise<boolean> {
   if (!reauthPromise) {
     reauthPromise = (async () => {
       try {
-        const res = await fetch(`${getApiBase()}/auth/telegram`, {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          "X-Telegram-Init-Data": initData,
+          "Accept-Language": getCurrentLocale(),
+          "X-Locale": getCurrentLocale(),
+        };
+        const storeSlug = getActiveStoreSlug();
+        if (storeSlug) headers["X-Store-Slug"] = storeSlug;
+        const res = await fetch(browserApiPath("/auth/telegram"), {
           method: "POST",
           credentials: "include",
           cache: "no-store",
           signal: AbortSignal.timeout(12_000),
-          headers: {
-            "Content-Type": "application/json",
-            "X-Telegram-Init-Data": initData,
-            "Accept-Language": getCurrentLocale(),
-            "X-Locale": getCurrentLocale(),
-          },
+          headers,
           body: JSON.stringify({
             timezone: clientTimezone(),
             locale: getCurrentLocale(),
@@ -119,12 +143,13 @@ async function tryTelegramReauth(waitMs = 2000): Promise<boolean> {
 
 async function recoverSession(preferTelegram: boolean): Promise<boolean> {
   if (isDesignMode()) return true;
+  // Prefer Telegram for market; only hit dashboard refresh when a cookie exists.
   if (preferTelegram) {
     if (await tryTelegramReauth(2500)) return true;
     return tryRefreshSession();
   }
-  if (await tryRefreshSession()) return true;
-  return tryTelegramReauth(2500);
+  if (await tryTelegramReauth(800)) return true;
+  return tryRefreshSession();
 }
 
 /** Restore cookies: refresh access token, then Telegram re-login if needed. */
@@ -179,7 +204,15 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
     headers.set("X-Store-Slug", storeSlug);
   }
 
-  if ((normalized.includes("/auth/telegram") || normalized === "/me") && typeof window !== "undefined") {
+  // Cart / checkout / orders must send Telegram identity (account-bound shopper).
+  const needsTelegram =
+    normalized.includes("/auth/telegram") ||
+    normalized === "/me" ||
+    /\/me(?:\/|$|\?)/.test(normalized) ||
+    /\/cart(?:\/|$|\?)/.test(normalized) ||
+    /\/checkout(?:\/|$|\?)/.test(normalized) ||
+    /\/orders(?:\/|$|\?)/.test(normalized);
+  if (needsTelegram && typeof window !== "undefined") {
     const initData = getTelegramInitData();
     if (initData) headers.set("X-Telegram-Init-Data", initData);
   } else {
@@ -209,7 +242,11 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
     }
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new ClientApiError(data.code || "REQUEST_FAILED", data.client_message || "", res.status);
+      throw new ClientApiError(
+        data.code || "REQUEST_FAILED",
+        data.client_message || data.detail || "",
+        res.status,
+      );
     }
     if (res.status === 204) return undefined as T;
     return res.json();

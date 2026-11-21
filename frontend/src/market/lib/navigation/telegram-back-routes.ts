@@ -5,6 +5,7 @@ export type BackRouteEntry =
 
 /**
  * Routes where Telegram native BackButton is shown.
+ * Copied from NikoVella + StoreBox delivery map/search.
  * Order matters: more specific patterns first (find() returns the first match).
  *
  * Primary bottom tabs (/, /cart, /orders) stay hidden — Telegram back would
@@ -20,9 +21,11 @@ export const TELEGRAM_BACK_ROUTES: BackRouteEntry[] = [
   // Search tab — history when opened from elsewhere; else home
   { pattern: "/search", mode: "history", fallback: "/" },
 
-  // Cart flow
+  // Cart flow (more specific checkout/* before /checkout — startsWith match)
   { pattern: "/checkout/pickup/search", mode: "history", fallback: "/checkout/pickup" },
   { pattern: "/checkout/pickup", mode: "target", target: "/checkout" },
+  { pattern: "/checkout/delivery/search", mode: "history", fallback: "/checkout/delivery" },
+  { pattern: "/checkout/delivery", mode: "target", target: "/checkout" },
   { pattern: "/checkout", mode: "target", target: "/cart" },
 
   // Orders (list is a tab — no back; detail / success need exit)

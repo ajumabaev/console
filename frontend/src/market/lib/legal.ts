@@ -30,20 +30,19 @@ type LegalCopy = {
   cookies: LegalDoc;
 };
 
-const CONTACT = "hello@storebox.uz";
 const UPDATED = "19 September 2026";
 const UPDATED_RU = "19 сентября 2026";
 const UPDATED_UZ = "19-sentabr 2026";
 
 const en: LegalCopy = {
   faqIntro:
-    "Short answers about ordering ordering in StoreBox Telegram stores and pickup via BTS Express. For anything else, use Contact in the menu or write to hello@storebox.uz.",
+    "Short answers about ordering in this Telegram shop and pickup via BTS Express. For anything else, use Contact in the menu.",
   faqItems: [
     {
       id: "orders",
       question: "How do I place an order?",
       answer:
-        "Open StoreBox in Telegram, choose products, add them to the cart, then go to checkout. Sign in with Telegram if asked, choose a BTS Express pickup point, confirm the recipient and pay with the method you select.",
+        "Open the shop in Telegram, choose products, add them to the cart, then go to checkout. Sign in with Telegram if asked, choose a BTS Express pickup point, confirm the recipient and pay with the method you select.",
     },
     {
       id: "payment",
@@ -65,7 +64,7 @@ const en: LegalCopy = {
     },
     {
       id: "contact",
-      question: "How can I reach StoreBox?",
+      question: "How can I reach the shop?",
       answer:
         "Use Contact in the app (Telegram, email or phone). We reply during business hours on working days.",
     },
@@ -79,28 +78,28 @@ const en: LegalCopy = {
   },
   terms: {
     intro:
-      "These Terms of Use govern access to the StoreBox store in Telegram and on the web, and any order you place with us. By using StoreBox, you agree to these terms.",
+      "These Terms of Use govern access to this shop in Telegram and on the web, and any order you place with us. By using the shop, you agree to these terms.",
     updated: UPDATED,
     sections: [
       {
         heading: "Who we are",
         paragraphs: [
-          "StoreBox is a Telegram store platform for adult shoppers in Uzbekistan and related customers. The storefront runs as a Telegram Mini App and related website. Prices may be shown in USD, UZS or EUR according to your preference.",
-          `Questions about these terms: use Contact in the app (Telegram, email or phone) or write to ${CONTACT}.`,
+          "This is a Telegram shop for adult shoppers in Uzbekistan and related customers. The storefront runs as a Telegram Mini App and related website. Prices may be shown in USD, UZS or EUR according to your preference.",
+          "Questions about these terms: use Contact in the app (Telegram, email or phone).",
         ],
       },
       {
         heading: "Eligibility and accounts",
         paragraphs: [
-          "You must be able to form a binding contract under applicable law to place an order. StoreBox is for adult shoppers. Checkout requires a signed-in account.",
-          "You sign in through Telegram when using the Mini App (and related flows we enable). You are responsible for access to your Telegram account and for activity under your StoreBox session.",
+          "You must be able to form a binding contract under applicable law to place an order. This shop is for adult shoppers. Checkout requires a signed-in account.",
+          "You sign in through Telegram when using the Mini App (and related flows we enable). You are responsible for access to your Telegram account and for activity under your shop session.",
           "In your profile you may keep a display name, contact details, language (English, Russian or Uzbek) and display currency. We may suspend access if we reasonably believe these terms are breached or the service is misused.",
         ],
       },
       {
-        heading: "Using StoreBox",
+        heading: "Using the shop",
         paragraphs: [
-          "You may use StoreBox for personal shopping in Telegram storefronts and related enquiries. You must not misuse the service, disrupt it, scrape it in a way that harms performance, or access it other than through the interfaces we provide.",
+          "You may use this shop for personal shopping in Telegram and related enquiries. You must not misuse the service, disrupt it, scrape it in a way that harms performance, or access it other than through the interfaces we provide.",
           "Catalogue content, prices, stock and promotions may change without prior notice. We may temporarily restrict access for maintenance or security.",
         ],
       },
@@ -128,13 +127,13 @@ const en: LegalCopy = {
       {
         heading: "Intellectual property",
         paragraphs: [
-          "The StoreBox name, mark, photographs, product texts, design and software belong to StoreBox or its licensors. You may use them only as needed to browse and order. Copying, redistributing or commercially exploiting store content without prior written permission is not allowed.",
+          "The shop name, mark, photographs, product texts, design and software belong to the shop operator or its licensors. You may use them only as needed to browse and order. Copying, redistributing or commercially exploiting store content without prior written permission is not allowed.",
         ],
       },
       {
         heading: "Liability",
         paragraphs: [
-          "We aim to run StoreBox reliably, but we do not warrant that the service will be uninterrupted or error-free, or free of issues outside our reasonable control. To the fullest extent permitted by law, we are not liable for indirect or consequential loss from use of the store or from delays outside our control (including carriers and payment providers).",
+          "We aim to run the shop reliably, but we do not warrant that the service will be uninterrupted or error-free, or free of issues outside our reasonable control. To the fullest extent permitted by law, we are not liable for indirect or consequential loss from use of the store or from delays outside our control (including carriers and payment providers).",
           "Nothing in these terms excludes liability that cannot be excluded under the laws of the Republic of Uzbekistan or other mandatory rules that apply to you.",
         ],
       },
@@ -154,13 +153,13 @@ const en: LegalCopy = {
   },
   privacy: {
     intro:
-      "This Privacy Policy explains what personal data StoreBox processes when you use our Telegram Mini App and related storefront, why we process it, and the choices you have.",
+      "This Privacy Policy explains what personal data this shop processes when you use our Telegram Mini App and related storefront, why we process it, and the choices you have.",
     updated: UPDATED,
     sections: [
       {
         heading: "Controller and contact",
         paragraphs: [
-          `StoreBox is the controller of personal data processed through this store. To exercise your rights or ask a privacy question, use Contact in the app or email ${CONTACT}.`,
+          `The shop operator is the controller of personal data processed through this store. To exercise your rights or ask a privacy question, use Contact in the app.`,
         ],
       },
       {
@@ -178,14 +177,14 @@ const en: LegalCopy = {
       {
         heading: "Purposes and legal bases",
         paragraphs: [
-          "We process data to run the store (browse, cart, account, checkout, BTS pickup coordination), take and confirm payment, send order and security messages, keep the service secure, understand usage to improve StoreBox, and meet bookkeeping and legal duties.",
+          "We process data to run the store (browse, cart, account, checkout, BTS pickup coordination), take and confirm payment, send order and security messages, keep the service secure, understand usage to improve the shop, and meet bookkeeping and legal duties.",
           "Where the law requires a basis, we rely on performance of a contract (orders and account), legitimate interests (security, service improvement, first-party analytics in aggregate form), and consent where required.",
         ],
       },
       {
         heading: "Sharing",
         paragraphs: [
-          "We share data only with processors needed to run StoreBox: hosting, messaging (including Telegram where you use the Mini App), payment providers you choose at checkout (such as Click, Payme or card processors), and BTS Express (or successor carriers) for pickup directory and fulfilment.",
+          "We share data only with processors needed to run the shop: hosting, messaging (including Telegram where you use the Mini App), payment providers you choose at checkout (such as Click, Payme or card processors), and BTS Express (or successor carriers) for pickup directory and fulfilment.",
           "Telegram processes authentication and Mini App data under its own terms when you use Telegram.",
           "We do not sell personal data. We may disclose information if required by law or to protect rights, safety and the integrity of the service.",
         ],
@@ -208,7 +207,7 @@ const en: LegalCopy = {
       {
         heading: "Adults only",
         paragraphs: [
-          "StoreBox is a Telegram store platform for adult shoppers. We do not knowingly collect children’s personal data for marketing. Orders and accounts are for adults. If you believe a minor has provided data inappropriately, contact us and we will take appropriate steps.",
+          "This Telegram shop is for adult shoppers. We do not knowingly collect children’s personal data for marketing. Orders and accounts are for adults. If you believe a minor has provided data inappropriately, contact us and we will take appropriate steps.",
         ],
       },
       {
@@ -228,31 +227,31 @@ const en: LegalCopy = {
   },
   cookies: {
     intro:
-      "This notice describes cookies and similar storage StoreBox uses so the store can function, remember your choices and understand usage. It forms part of our Privacy Policy.",
+      "This notice describes cookies and similar storage this shop uses so the store can function, remember your choices and understand usage. It forms part of our Privacy Policy.",
     updated: UPDATED,
     sections: [
       {
         heading: "How we use cookies and similar storage",
         paragraphs: [
-          "A cookie is a small file stored by your browser or Telegram WebView. We also use local storage and session storage on your device. We use these for essential storefront operation, preferences and first-party analytics. We do not place third-party advertising or social tracking cookies in StoreBox.",
+          "A cookie is a small file stored by your browser or Telegram WebView. We also use local storage and session storage on your device. We use these for essential storefront operation, preferences and first-party analytics. We do not place third-party advertising or social tracking cookies in this shop.",
         ],
       },
       {
         heading: "Essential cookies",
         paragraphs: [
-          "storebox-locale — remembers the language you chose (English, Russian or Uzbek) for up to one year (SameSite=Lax). Without it, language is taken from the URL and browser settings.",
-          "storebox_access and storebox_refresh — httpOnly authentication cookies when a web session is used, so the session stays secure without exposing tokens to page scripts. Clearing them signs you out on that browser.",
+          "A locale cookie remembers the language you chose (English, Russian or Uzbek) for up to one year (SameSite=Lax). Without it, language is taken from the URL and browser settings.",
+          "HttpOnly authentication cookies may be used for a web session so tokens stay off page scripts. Clearing them signs you out on that browser.",
         ],
       },
       {
         heading: "Local and session storage",
         paragraphs: [
-          "storebox-currency — preferred display currency (USD, UZS or EUR) when not signed in.",
-          "storebox-recently-viewed — product references for the recently viewed block on this device only.",
-          "storebox-cart-cache — short-lived cache of cart contents for a smoother experience in the current tab.",
-          "storebox-pickup — last BTS Express pickup selection drafted at checkout on this device.",
-          "storebox-checkout-recipient — recipient name and phone drafted at checkout on this device.",
-          "storebox-pulse-guest, storebox-pulse-session, storebox-pulse-q and related keys — support first-party analytics without advertising networks.",
+          "Preferred display currency when not signed in.",
+          "Product references for the recently viewed block on this device only.",
+          "Short-lived cache of cart contents for a smoother experience in the current tab.",
+          "Last BTS Express pickup selection drafted at checkout on this device.",
+          "Recipient name and phone drafted at checkout on this device.",
+          "First-party analytics keys without advertising networks.",
         ],
       },
       {
@@ -274,13 +273,13 @@ const en: LegalCopy = {
 
 const ru: LegalCopy = {
   faqIntro:
-    "Кратко о заказах в магазинах StoreBox в Telegram и получении через BTS Express. Если нужно больше — откройте «Контакты» или напишите на hello@storebox.uz.",
+    "Кратко о заказах в этом магазине в Telegram и получении через BTS Express. Если нужно больше — откройте «Контакты» в меню.",
   faqItems: [
     {
       id: "orders",
       question: "Как оформить заказ?",
       answer:
-        "Откройте StoreBox в Telegram, выберите товары, добавьте их в корзину и перейдите к оформлению. При необходимости войдите через Telegram, выберите пункт BTS Express, подтвердите получателя и оплатите выбранным способом.",
+        "Откройте магазин в Telegram, выберите товары, добавьте их в корзину и перейдите к оформлению. При необходимости войдите через Telegram, выберите пункт BTS Express, подтвердите получателя и оплатите выбранным способом.",
     },
     {
       id: "payment",
@@ -302,7 +301,7 @@ const ru: LegalCopy = {
     },
     {
       id: "contact",
-      question: "Как связаться с StoreBox?",
+      question: "Как связаться с магазином?",
       answer:
         "Через «Контакты» в приложении (Telegram, почта или телефон). Отвечаем в рабочие часы по будням.",
     },
@@ -316,28 +315,28 @@ const ru: LegalCopy = {
   },
   terms: {
     intro:
-      "Настоящие Условия использования регулируют доступ к магазину StoreBox в Telegram и на сайте, а также любой заказ у нас. Пользуясь StoreBox, вы соглашаетесь с этими условиями.",
+      "Настоящие Условия использования регулируют доступ к этому магазину в Telegram и на сайте, а также любой заказ у нас. Пользуясь магазином, вы соглашаетесь с этими условиями.",
     updated: UPDATED_RU,
     sections: [
       {
         heading: "Кто мы",
         paragraphs: [
-          "StoreBox — платформа Telegram-магазинов для взрослых покупателей в Узбекистане и связанных клиентов. Витрина работает как Telegram Mini App и связанный веб-магазин. Цены могут показываться в USD, UZS или EUR в зависимости от настроек.",
-          `Вопросы по условиям: «Контакты» в приложении (Telegram, почта или телефон) либо ${CONTACT}.`,
+          "Это магазин в Telegram для взрослых покупателей в Узбекистане и связанных клиентов. Витрина работает как Telegram Mini App и связанный веб-магазин. Цены могут показываться в USD, UZS или EUR в зависимости от настроек.",
+          "Вопросы по условиям: «Контакты» в приложении (Telegram, почта или телефон).",
         ],
       },
       {
         heading: "Правоспособность и аккаунт",
         paragraphs: [
-          "Чтобы оформить заказ, вы должны быть способны заключать договор по применимому праву. StoreBox — для взрослых покупателей. Для оформления нужен вход в аккаунт.",
-          "Вход выполняется через Telegram при использовании Mini App (и связанных сценариев, которые мы включаем). Вы отвечаете за доступ к своему Telegram и за действия в сессии StoreBox.",
+          "Чтобы оформить заказ, вы должны быть способны заключать договор по применимому праву. Магазин — для взрослых покупателей. Для оформления нужен вход в аккаунт.",
+          "Вход выполняется через Telegram при использовании Mini App (и связанных сценариев, которые мы включаем). Вы отвечаете за доступ к своему Telegram и за действия в сессии магазина.",
           "В профиле можно хранить имя, контакты, язык (английский, русский или узбекский) и валюту отображения. Мы можем ограничить доступ, если разумно полагаем, что условия нарушаются или сервис используется недобросовестно.",
         ],
       },
       {
-        heading: "Пользование StoreBox",
+        heading: "Пользование магазином",
         paragraphs: [
-          "StoreBox можно использовать для личных покупок в Telegram-магазинах и связанных обращений. Запрещены злоупотребление сервисом, попытки его нарушить, вредный парсинг и доступ иначе, чем через наши интерфейсы.",
+          "Магазин можно использовать для личных покупок в Telegram и связанных обращений. Запрещены злоупотребление сервисом, попытки его нарушить, вредный парсинг и доступ иначе, чем через наши интерфейсы.",
           "Каталог, цены, наличие и акции могут меняться без предварительного уведомления. Мы можем временно ограничивать доступ ради обслуживания или безопасности.",
         ],
       },
@@ -365,13 +364,13 @@ const ru: LegalCopy = {
       {
         heading: "Интеллектуальная собственность",
         paragraphs: [
-          "Имя StoreBox, знак, фотографии, описания товаров, дизайн и программное обеспечение принадлежат StoreBox или лицензиарам. Их можно использовать только для просмотра и заказа. Копирование, распространение или коммерческое использование контента без предварительного письменного согласия запрещены.",
+          "Имя магазина, знак, фотографии, описания товаров, дизайн и программное обеспечение принадлежат оператору магазина или лицензиарам. Их можно использовать только для просмотра и заказа. Копирование, распространение или коммерческое использование контента без предварительного письменного согласия запрещены.",
         ],
       },
       {
         heading: "Ответственность",
         paragraphs: [
-          "Мы стремимся к стабильной работе StoreBox, но не гарантируем бесперебойность и отсутствие ошибок, а также проблем вне нашего разумного контроля. В максимальной мере, допускаемой законом, мы не отвечаем за косвенные убытки от использования магазина или задержек вне нашего контроля (включая перевозчиков и платёжных провайдеров).",
+          "Мы стремимся к стабильной работе магазина, но не гарантируем бесперебойность и отсутствие ошибок, а также проблем вне нашего разумного контроля. В максимальной мере, допускаемой законом, мы не отвечаем за косвенные убытки от использования магазина или задержек вне нашего контроля (включая перевозчиков и платёжных провайдеров).",
           "Ничто в этих условиях не исключает ответственность, которую нельзя исключить по законам Республики Узбекистан или иным обязательным нормам.",
         ],
       },
@@ -391,13 +390,13 @@ const ru: LegalCopy = {
   },
   privacy: {
     intro:
-      "Настоящая Политика конфиденциальности объясняет, какие персональные данные обрабатывает StoreBox при использовании Telegram Mini App и связанной витрины, зачем мы это делаем и какие у вас есть возможности.",
+      "Настоящая Политика конфиденциальности объясняет, какие персональные данные обрабатывает этот магазин при использовании Telegram Mini App и связанной витрины, зачем мы это делаем и какие у вас есть возможности.",
     updated: UPDATED_RU,
     sections: [
       {
         heading: "Оператор и контакты",
         paragraphs: [
-          `StoreBox — оператор персональных данных, обрабатываемых через этот магазин. Чтобы реализовать права или задать вопрос о конфиденциальности, используйте «Контакты» в приложении или напишите на ${CONTACT}.`,
+          `Оператор магазина обрабатывает персональные данные через этот магазин. Чтобы реализовать права или задать вопрос о конфиденциальности, используйте «Контакты» в приложении.`,
         ],
       },
       {
@@ -415,14 +414,14 @@ const ru: LegalCopy = {
       {
         heading: "Цели и правовые основания",
         paragraphs: [
-          "Мы обрабатываем данные, чтобы вести магазин (просмотр, корзина, аккаунт, оформление, координация получения в BTS), принимать и подтверждать оплату, отправлять сообщения по заказам и безопасности, защищать сервис, понимать использование для улучшения StoreBox и выполнять бухгалтерские и законные обязанности.",
+          "Мы обрабатываем данные, чтобы вести магазин (просмотр, корзина, аккаунт, оформление, координация получения в BTS), принимать и подтверждать оплату, отправлять сообщения по заказам и безопасности, защищать сервис, понимать использование для улучшения магазина и выполнять бухгалтерские и законные обязанности.",
           "Где закон требует основание, мы опираемся на исполнение договора (заказы и аккаунт), законный интерес (безопасность, улучшение сервиса, агрегированная аналитика) и согласие — где оно необходимо.",
         ],
       },
       {
         heading: "Передача данных",
         paragraphs: [
-          "Данные передаются только обработчикам, нужным для работы StoreBox: хостинг, сообщения (включая Telegram при использовании Mini App), платёжные провайдеры, выбранные при оплате (Click, Payme или карточный процессор), и BTS Express (или преемники) для справочника пунктов и выдачи.",
+          "Данные передаются только обработчикам, нужным для работы магазина: хостинг, сообщения (включая Telegram при использовании Mini App), платёжные провайдеры, выбранные при оплате (Click, Payme или карточный процессор), и BTS Express (или преемники) для справочника пунктов и выдачи.",
           "Telegram обрабатывает данные аутентификации и Mini App по своим правилам, когда вы пользуетесь Telegram.",
           "Мы не продаём персональные данные. Раскрытие возможно по закону или для защиты прав, безопасности и целостности сервиса.",
         ],
@@ -445,7 +444,7 @@ const ru: LegalCopy = {
       {
         heading: "Только для взрослых",
         paragraphs: [
-          "StoreBox — платформа Telegram-магазинов для взрослых покупателей. Мы сознательно не собираем персональные данные детей для маркетинга. Аккаунты и заказы предназначены для взрослых. Если считаете, что несовершеннолетний передал данные ненадлежащим образом, напишите нам — мы примем меры.",
+          "Этот магазин в Telegram — для взрослых покупателей. Мы сознательно не собираем персональные данные детей для маркетинга. Аккаунты и заказы предназначены для взрослых. Если считаете, что несовершеннолетний передал данные ненадлежащим образом, напишите нам — мы примем меры.",
         ],
       },
       {
@@ -465,31 +464,31 @@ const ru: LegalCopy = {
   },
   cookies: {
     intro:
-      "В этом уведомлении описаны cookies и похожие технологии, которые StoreBox использует, чтобы магазин работал, помнил ваши настройки и понимал использование. Оно является частью Политики конфиденциальности.",
+      "В этом уведомлении описаны cookies и похожие технологии, которые магазин использует, чтобы работать, помнить ваши настройки и понимать использование. Оно является частью Политики конфиденциальности.",
     updated: UPDATED_RU,
     sections: [
       {
         heading: "Как мы используем cookies и похожее хранилище",
         paragraphs: [
-          "Cookie — небольшой файл в браузере или WebView Telegram. Мы также используем local storage и session storage. Это нужно для работы витрины, предпочтений и собственной аналитики. Рекламных и социальных трекинговых cookies третьих сторон в StoreBox нет.",
+          "Cookie — небольшой файл в браузере или WebView Telegram. Мы также используем local storage и session storage. Это нужно для работы витрины, предпочтений и собственной аналитики. Рекламных и социальных трекинговых cookies третьих сторон в магазине нет.",
         ],
       },
       {
         heading: "Необходимые cookies",
         paragraphs: [
-          "storebox-locale — запоминает выбранный язык (английский, русский или узбекский) до одного года (SameSite=Lax). Без него язык берётся из адреса и настроек браузера.",
-          "storebox_access и storebox_refresh — httpOnly-cookies аутентификации при веб-сессии, чтобы сессия оставалась защищённой. Их удаление завершает сессию в этом браузере.",
+          "Cookie языка запоминает выбранный язык (английский, русский или узбекский) до одного года (SameSite=Lax). Без него язык берётся из адреса и настроек браузера.",
+          "HttpOnly-cookies аутентификации могут использоваться для веб-сессии. Их удаление завершает сессию в этом браузере.",
         ],
       },
       {
         heading: "Local и session storage",
         paragraphs: [
-          "storebox-currency — валюта отображения (USD, UZS или EUR) без входа.",
-          "storebox-recently-viewed — недавно просмотренные товары только на этом устройстве.",
-          "storebox-cart-cache — краткий кэш корзины для плавной работы во вкладке.",
-          "storebox-pickup — черновик выбора пункта BTS Express при оформлении на этом устройстве.",
-          "storebox-checkout-recipient — имя и телефон получателя, сохранённые при оформлении на этом устройстве.",
-          "storebox-pulse-guest, storebox-pulse-session, storebox-pulse-q и связанные ключи — собственная аналитика без рекламных сетей.",
+          "Валюта отображения без входа.",
+          "Недавно просмотренные товары только на этом устройстве.",
+          "Краткий кэш корзины для плавной работы во вкладке.",
+          "Черновик выбора пункта BTS Express при оформлении на этом устройстве.",
+          "Имя и телефон получателя, сохранённые при оформлении на этом устройстве.",
+          "Собственная аналитика без рекламных сетей.",
         ],
       },
       {
@@ -511,13 +510,13 @@ const ru: LegalCopy = {
 
 const uz: LegalCopy = {
   faqIntro:
-    "StoreBox da Telegram doʻkon buyurtma qilish hamda BTS Express orqali olish haqida qisqa javoblar. Qoʻshimcha savol uchun Aloqa yoki hello@storebox.uz.",
+    "Telegram doʻkonda buyurtma qilish hamda BTS Express orqali olish haqida qisqa javoblar. Qoʻshimcha savol uchun menyudagi Aloqa.",
   faqItems: [
     {
       id: "orders",
       question: "Buyurtmani qanday beraman?",
       answer:
-        "Telegramda StoreBox ni oching, mahsulotlarni tanlang, savatga qoʻshing va rasmiylashtirishga oʻting. Kerak boʻlsa Telegram orqali kiring, BTS Express punktini tanlang, qabul qiluvchini tasdiqlang va toʻlov usulini tanlang.",
+        "Telegramda doʻkonni oching, mahsulotlarni tanlang, savatga qoʻshing va rasmiylashtirishga oʻting. Kerak boʻlsa Telegram orqali kiring, BTS Express punktini tanlang, qabul qiluvchini tasdiqlang va toʻlov usulini tanlang.",
     },
     {
       id: "payment",
@@ -539,7 +538,7 @@ const uz: LegalCopy = {
     },
     {
       id: "contact",
-      question: "StoreBox bilan qanday bogʻlanaman?",
+      question: "Doʻkon bilan qanday bogʻlanaman?",
       answer:
         "Ilovadagi Aloqa orqali (Telegram, pochta yoki telefon). Ish kunlari ish soatlarida javob beramiz.",
     },
@@ -553,28 +552,28 @@ const uz: LegalCopy = {
   },
   terms: {
     intro:
-      "Ushbu Foydalanish shartlari Telegramdagi va vebdagi StoreBox doʻkonidan foydalanish hamda bizga berilgan buyurtmalarni tartibga soladi. StoreBox dan foydalanib, siz ushbu shartlarga rozilik bildirasiz.",
+      "Ushbu Foydalanish shartlari Telegramdagi va vebdagi ushbu doʻkondan foydalanish hamda bizga berilgan buyurtmalarni tartibga soladi. Doʻkondan foydalanib, siz ushbu shartlarga rozilik bildirasiz.",
     updated: UPDATED_UZ,
     sections: [
       {
         heading: "Biz kimiz",
         paragraphs: [
-          "StoreBox — Oʻzbekistondagi kattalar va bogʻliq xaridorlar uchun Telegram doʻkon platformasi. Vitrina Telegram Mini App va bogʻliq veb-doʻkon sifatida ishlaydi. Narxlar sozlamaga qarab USD, UZS yoki EUR da koʻrsatilishi mumkin.",
-          `Shartlar boʻyicha savollar: ilovadagi Aloqa (Telegram, pochta yoki telefon) yoki ${CONTACT}.`,
+          "Bu Oʻzbekistondagi kattalar va bogʻliq xaridorlar uchun Telegram doʻkon. Vitrina Telegram Mini App va bogʻliq veb-doʻkon sifatida ishlaydi. Narxlar sozlamaga qarab USD, UZS yoki EUR da koʻrsatilishi mumkin.",
+          "Shartlar boʻyicha savollar: ilovadagi Aloqa (Telegram, pochta yoki telefon).",
         ],
       },
       {
         heading: "Huquqiy layoqat va akkaunt",
         paragraphs: [
           "Buyurtma berish uchun amaldagi qonun boʻyicha shartnoma tuzishga qodir boʻlishingiz kerak. Buyurtmalar kattalar uchun. Rasmiylashtirish uchun akkauntga kirish kerak.",
-          "Mini App da kirish Telegram orqali amalga oshiriladi. Telegram akkauntingizga kirish va StoreBox sessiyasidagi harakatlar uchun javobgarsiz.",
+          "Mini App da kirish Telegram orqali amalga oshiriladi. Telegram akkauntingizga kirish va doʻkon sessiyasidagi harakatlar uchun javobgarsiz.",
           "Profilida ism, aloqa, til (ingliz, rus yoki oʻzbek) va koʻrsatish valyutasini saqlashingiz mumkin. Shartlar buzilsa yoki xizmat notoʻgʻri ishlatilsa, kirishni cheklashimiz mumkin.",
         ],
       },
       {
-        heading: "StoreBox dan foydalanish",
+        heading: "Doʻkondan foydalanish",
         paragraphs: [
-          "StoreBox ni shaxsiy xarid va bogʻliq soʻrovlar uchun ishlatishingiz mumkin. Xizmatni suiisteʼmol qilish, buzish, zararli skreyping yoki berilgan interfeyslardan boshqa yoʻl bilan kirish mumkin emas.",
+          "Doʻkonni shaxsiy xarid va bogʻliq soʻrovlar uchun ishlatishingiz mumkin. Xizmatni suiisteʼmol qilish, buzish, zararli skreyping yoki berilgan interfeyslardan boshqa yoʻl bilan kirish mumkin emas.",
           "Katalog, narxlar, qoldiq va aksiyalar oldindan ogohlantirmasdan oʻzgarishi mumkin. Texnik xizmat yoki xavfsizlik uchun vaqtincha cheklashimiz mumkin.",
         ],
       },
@@ -602,13 +601,13 @@ const uz: LegalCopy = {
       {
         heading: "Intellektual mulk",
         paragraphs: [
-          "StoreBox nomi, belgisi, fotosuratlar, tovar matnlari, dizayn va dasturiy taʼminot StoreBox yoki litsenziarlariga tegishli. Ulardan faqat koʻrish va buyurtma uchun foydalanish mumkin. Yozma ruxsatisiz nusxalash, tarqatish yoki tijoriy ishlatish mumkin emas.",
+          "Doʻkon nomi, belgisi, fotosuratlar, tovar matnlari, dizayn va dasturiy taʼminot doʻkon operatori yoki litsenziarlariga tegishli. Ulardan faqat koʻrish va buyurtma uchun foydalanish mumkin. Yozma ruxsatisiz nusxalash, tarqatish yoki tijoriy ishlatish mumkin emas.",
         ],
       },
       {
         heading: "Javobgarlik",
         paragraphs: [
-          "StoreBox ni ishonchli ishlatishga intilamiz, lekin uzluksizlik yoki xatosizlikni kafolatlamaymiz. Qonun ruxsat berganicha, doʻkondan foydalanish yoki nazoratimizdan tashqari kechikishlardan (tashuvchi va toʻlov provayderlari) kelib chiqadigan bilvosita zarar uchun javobgar emasmiz.",
+          "Doʻkonni ishonchli ishlatishga intilamiz, lekin uzluksizlik yoki xatosizlikni kafolatlamaymiz. Qonun ruxsat berganicha, doʻkondan foydalanish yoki nazoratimizdan tashqari kechikishlardan (tashuvchi va toʻlov provayderlari) kelib chiqadigan bilvosita zarar uchun javobgar emasmiz.",
           "Ushbu shartlar Oʻzbekiston Respublikasi qonunlari yoki boshqa majburiy normalar boʻyicha chiqarib boʻlmaydigan javobgarlikni cheklamaydi.",
         ],
       },
@@ -628,13 +627,13 @@ const uz: LegalCopy = {
   },
   privacy: {
     intro:
-      "Ushbu Maxfiylik siyosati StoreBox Telegram Mini App va bogʻliq vitrinadan foydalanganingizda qanday shaxsiy maʼlumotlarni qayta ishlashini, nima uchun va qanday tanlovlaringiz borligini tushuntiradi.",
+      "Ushbu Maxfiylik siyosati ushbu doʻkon Telegram Mini App va bogʻliq vitrinadan foydalanganingizda qanday shaxsiy maʼlumotlarni qayta ishlashini, nima uchun va qanday tanlovlaringiz borligini tushuntiradi.",
     updated: UPDATED_UZ,
     sections: [
       {
         heading: "Operator va aloqa",
         paragraphs: [
-          `StoreBox ushbu doʻkon orqali qayta ishlanadigan shaxsiy maʼlumotlar operatori. Huquqlaringiz yoki maxfiylik savollari uchun ilovadagi Aloqa yoki ${CONTACT}.`,
+          `Doʻkon operatori ushbu doʻkon orqali shaxsiy maʼlumotlarni qayta ishlaydi. Huquqlaringiz yoki maxfiylik savollari uchun ilovadagi Aloqa.`,
         ],
       },
       {
@@ -652,14 +651,14 @@ const uz: LegalCopy = {
       {
         heading: "Maqsadlar va huquqiy asoslar",
         paragraphs: [
-          "Doʻkonni ishlatish (koʻrish, savat, akkaunt, checkout, BTS olish), toʻlovni qabul qilish, buyurtma/xavfsizlik xabarlarini yuborish, xizmatni himoya qilish, StoreBox ni yaxshilash va buxgalteriya/qonuniy majburiyatlar uchun qayta ishlaymiz.",
+          "Doʻkonni ishlatish (koʻrish, savat, akkaunt, checkout, BTS olish), toʻlovni qabul qilish, buyurtma/xavfsizlik xabarlarini yuborish, xizmatni himoya qilish, doʻkonni yaxshilash va buxgalteriya/qonuniy majburiyatlar uchun qayta ishlaymiz.",
           "Qonun talab qilsa: shartnoma ijrosi, qonuniy manfaat (xavfsizlik, yaxshilash, agregat analitika) va kerak boʻlganda rozilik.",
         ],
       },
       {
         heading: "Ulashish",
         paragraphs: [
-          "Maʼlumot faqat StoreBox ishlashi uchun kerak boʻlganlarga: hosting, xabarlar (Telegram), checkoutda tanlangan toʻlov provayderlari (Click, Payme yoki karta) va BTS Express (yoki vorislari).",
+          "Maʼlumot faqat doʻkon ishlashi uchun kerak boʻlganlarga: hosting, xabarlar (Telegram), checkoutda tanlangan toʻlov provayderlari (Click, Payme yoki karta) va BTS Express (yoki vorislari).",
           "Telegramdan foydalanganda autentifikatsiya va Mini App maʼlumotlari Telegram qoidalariga boʻysunadi.",
           "Shaxsiy maʼlumotlarni sotmaymiz. Qonun talab qilsa yoki huquq/xavfsizlik uchun ochish mumkin.",
         ],
@@ -682,7 +681,7 @@ const uz: LegalCopy = {
       {
         heading: "Faqat kattalar uchun",
         paragraphs: [
-          "StoreBox — kattalar uchun Telegram doʻkon platformasi. Bolalarning shaxsiy maʼlumotlarini marketing uchun ataylab yigʻmaymiz. Akkaunt va buyurtmalar kattalar uchun. Agar voyaga yetmagan notoʻgʻri maʼlumot berganga oʻxshasa, yozing — choralar koʻramiz.",
+          "Bu kattalar uchun Telegram doʻkon. Bolalarning shaxsiy maʼlumotlarini marketing uchun ataylab yigʻmaymiz. Akkaunt va buyurtmalar kattalar uchun. Agar voyaga yetmagan notoʻgʻri maʼlumot berganga oʻxshasa, yozing — choralar koʻramiz.",
         ],
       },
       {
@@ -702,31 +701,31 @@ const uz: LegalCopy = {
   },
   cookies: {
     intro:
-      "Ushbu bildirishnomada StoreBox doʻkon ishlashi, tanlovlaringizni eslab qolish va foydalanishni tushunish uchun ishlatadigan cookies va oʻxshash texnologiyalar tavsiflanadi. U Maxfiylik siyosatining bir qismidir.",
+      "Ushbu bildirishnomada doʻkon ishlashi, tanlovlaringizni eslab qolish va foydalanishni tushunish uchun ishlatadigan cookies va oʻxshash texnologiyalar tavsiflanadi. U Maxfiylik siyosatining bir qismidir.",
     updated: UPDATED_UZ,
     sections: [
       {
         heading: "Cookies va oʻxshash saqlashdan qanday foydalanamiz",
         paragraphs: [
-          "Cookie — brauzer yoki Telegram WebView dagi kichik fayl. Shuningdek local storage va session storage ishlatamiz. Bu vitrina, sozlamalar va birinchi tomon analitika uchun. StoreBox da uchinchi tomon reklama cookies yoʻq.",
+          "Cookie — brauzer yoki Telegram WebView dagi kichik fayl. Shuningdek local storage va session storage ishlatamiz. Bu vitrina, sozlamalar va birinchi tomon analitika uchun. Doʻkonda uchinchi tomon reklama cookies yoʻq.",
         ],
       },
       {
         heading: "Zarur cookies",
         paragraphs: [
-          "storebox-locale — tanlangan tilni (ingliz, rus yoki oʻzbek) bir yilgacha eslab qoladi (SameSite=Lax).",
-          "storebox_access va storebox_refresh — veb-sessiya uchun httpOnly autentifikatsiya cookies. Ularni oʻchirish sessiyani yakunlaydi.",
+          "Til cookie tanlangan tilni (ingliz, rus yoki oʻzbek) bir yilgacha eslab qoladi (SameSite=Lax).",
+          "Veb-sessiya uchun httpOnly autentifikatsiya cookies boʻlishi mumkin. Ularni oʻchirish sessiyani yakunlaydi.",
         ],
       },
       {
         heading: "Local va session storage",
         paragraphs: [
-          "storebox-currency — akkauntsiz koʻrsatish valyutasi (USD, UZS yoki EUR).",
-          "storebox-recently-viewed — yaqinda koʻrilganlar.",
-          "storebox-cart-cache — savat keshi.",
-          "storebox-pickup — checkoutdagi BTS Express punkti qoralamasi.",
-          "storebox-checkout-recipient — checkoutdagi qabul qiluvchi ismi va telefoni.",
-          "storebox-pulse-* — reklamasiz birinchi tomon analitika.",
+          "Akkauntsiz koʻrsatish valyutasi.",
+          "Yaqinda koʻrilganlar — faqat shu qurilmada.",
+          "Savat keshi — joriy tab uchun.",
+          "Checkoutdagi BTS Express punkti qoralamasi.",
+          "Checkoutdagi qabul qiluvchi ismi va telefoni.",
+          "Reklamasiz birinchi tomon analitika.",
         ],
       },
       {

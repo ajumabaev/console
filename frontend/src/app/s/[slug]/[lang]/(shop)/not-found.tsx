@@ -1,16 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { StatusPage } from "@/market/components/status-page";
+import { useClientLocale } from "@/market/lib/use-client-locale";
 
-import { useLocalizedRouter } from "@/market/components/ui/localized-link";
-
-/** Shop-scoped 404 → home. */
+/** Shop-scoped 404 — market status UI (not StoreBox platform pages). */
 export default function ShopNotFoundPage() {
-  const router = useLocalizedRouter();
-
-  useEffect(() => {
-    router.replace("/");
-  }, [router]);
-
-  return null;
+  const { locale, ready } = useClientLocale();
+  return <StatusPage kind="not_found" locale={ready ? locale : "en"} />;
 }

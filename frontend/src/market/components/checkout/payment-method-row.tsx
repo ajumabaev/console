@@ -8,6 +8,7 @@ export function PaymentMethodRow({
   iconSrcs,
   checked,
   degraded,
+  disabled,
   onChange,
 }: {
   name: string;
@@ -17,33 +18,40 @@ export function PaymentMethodRow({
   iconSrcs?: string[];
   checked: boolean;
   degraded?: boolean;
+  disabled?: boolean;
   onChange: (value: string) => void;
 }) {
   const icons = iconSrcs ?? (iconSrc ? [iconSrc] : []);
+  const muted = Boolean(disabled || degraded);
 
   return (
     <label
       className={cn(
-        "flex cursor-pointer items-center gap-4 rounded-control border px-4 py-5 transition-colors",
-        checked ? "border-ink" : "border-ink/10",
-        degraded && "opacity-55",
+        "flex items-center gap-4 rounded-control border px-4 py-5 transition-colors",
+        disabled ? "cursor-not-allowed" : "cursor-pointer",
+        checked && !disabled ? "border-ink" : "border-ink/10",
+        muted && "opacity-45",
       )}
     >
       <span
         className={cn(
           "inline-flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full border border-ink",
-          checked ? "border-ink" : "border-ink/40",
+          checked && !disabled ? "border-ink" : "border-ink/40",
         )}
       >
-        {checked ? <span className="h-2 w-2 rounded-full bg-ink" /> : null}
+        {checked && !disabled ? <span className="h-2 w-2 rounded-full bg-ink" /> : null}
       </span>
       <input
         type="radio"
         name={name}
         value={value}
         checked={checked}
+        disabled={disabled}
         className="sr-only"
-        onChange={() => onChange(value)}
+        onChange={() => {
+          if (disabled) return;
+          onChange(value);
+        }}
       />
       <span className="min-w-0 flex-1 font-sans text-[13px] font-normal tracking-wide text-ink">{label}</span>
       <span className="flex shrink-0 items-center justify-end gap-2">

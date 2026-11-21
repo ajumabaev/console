@@ -53,8 +53,11 @@ export function CatalogView({
     key,
     pageSize: CATALOG_PAGE_SIZE,
     staleMs: 60_000,
-    refetchOnMount: initial.items.length === 0,
-    initialData: { items: initial.items, total: initial.total, page: initial.page || 1 },
+    refetchOnMount: true,
+    initialData:
+      initial.items.length > 0 || Number(initial.total) > 0
+        ? { items: initial.items, total: initial.total, page: initial.page || 1 }
+        : undefined,
     fetchPage,
     getItemId: (product) => product.slug,
   });
@@ -97,7 +100,7 @@ export function CatalogView({
   }, [categorySlug, chips.length, showCategoryChips]);
 
   return (
-    <main className="flex min-h-[var(--app-height)] flex-col bg-cream pt-[calc(env(safe-area-inset-top,0px)+var(--tg-safe-top,0px))] pb-[calc(var(--bottom-nav-h)+2rem)]">
+    <main className="flex min-h-[var(--app-height)] flex-col bg-cream pt-[calc(env(safe-area-inset-top,0px)+var(--tg-safe-top,0px))]">
       {showCategoryChips ? (
         <div className="sticky top-0 z-40 shrink-0 bg-cream">
           <nav

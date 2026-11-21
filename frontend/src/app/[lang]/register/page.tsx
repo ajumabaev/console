@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 
-import { AuthShell } from "@/components/auth/auth-shell";
-import { RegisterForm } from "@/components/auth/register-form";
+import { RegisterAuth } from "@/components/auth/register-auth";
 import { authCopy } from "@/content/auth/messages";
 import { getLandingContent } from "@/content/landing";
 import {
@@ -57,18 +56,13 @@ export default async function RegisterPage({
   const copy = authCopy[lang];
   const homeHref = localizePath("/", lang);
   const logoAlt = getLandingContent(lang).header.logoAlt;
-  // Auth help text is fixed — never swap for status/session messages.
-  const helpText = copy.registerSubtitle;
 
   return (
-    <AuthShell
+    <RegisterAuth
+      copy={copy}
       locale={lang}
       logoAlt={logoAlt}
       homeHref={homeHref}
-      title={copy.registerTitle}
-      subtitle={helpText}
-    >
-      <RegisterForm copy={copy} locale={lang} />
-    </AuthShell>
+    />
   );
 }

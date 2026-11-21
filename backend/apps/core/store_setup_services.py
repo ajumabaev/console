@@ -38,6 +38,8 @@ def serialize_payment_method(store: Store | None) -> dict[str, Any] | None:
 
 
 def serialize_market_setup(store: Store | None) -> dict[str, Any]:
+    from .store_delivery_services import serialize_delivery_settings
+
     if store is None:
         return {
             "required": False,
@@ -49,6 +51,7 @@ def serialize_market_setup(store: Store | None) -> dict[str, Any]:
             "notify_telegram": "",
             "has_payment_method": False,
             "payment_method": None,
+            "delivery": serialize_delivery_settings(None),
         }
     bot = getattr(store, "bot", None)
     if bot is None:
@@ -66,6 +69,7 @@ def serialize_market_setup(store: Store | None) -> dict[str, Any]:
         "notify_telegram": store.notify_telegram or "",
         "has_payment_method": payment is not None,
         "payment_method": payment,
+        "delivery": serialize_delivery_settings(store),
     }
 
 

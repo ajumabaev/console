@@ -11,8 +11,9 @@ _redis: redis.Redis | None = None
 def get_redis() -> redis.Redis:
     global _redis
     if _redis is None:
+        url = getattr(settings, "REDIS_CACHE_URL", None) or settings.REDIS_URL
         _redis = redis.from_url(
-            settings.REDIS_URL,
+            url,
             decode_responses=True,
             socket_connect_timeout=2,
             socket_timeout=2,

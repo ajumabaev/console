@@ -78,17 +78,18 @@ function CartInfoAccordion({
 
 function SupportBody({ template, handle, href }: { template: string; handle: string; href: string }) {
   const [before = "", after = ""] = template.split("{telegram}");
+  const link =
+    href && handle ? (
+      <a href={href} target="_blank" rel="noreferrer" className="font-semibold text-ink no-underline">
+        {handle}
+      </a>
+    ) : (
+      <span className="font-semibold text-ink">{handle || "Telegram"}</span>
+    );
   return (
     <>
       {before}
-      <a
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-        className="font-semibold text-ink no-underline"
-      >
-        {handle}
-      </a>
+      {link}
       {after}
     </>
   );
@@ -101,14 +102,10 @@ export function CartHelpAccordions() {
   const [openId, setOpenId] = useState<HelpSectionId | null>(null);
 
   const support = useMemo(() => {
+    const bot = (telegramBotUsername || "").replace(/^@/, "").trim();
     const href =
-      (contact.telegram || "").trim() ||
-      (telegramBotUsername
-        ? `https://t.me/${telegramBotUsername.replace(/^@/, "")}`
-        : "https://t.me/storebox");
-    const handle =
-      socialHandle(href) ||
-      (telegramBotUsername ? `@${telegramBotUsername.replace(/^@/, "")}` : "@storebox");
+      (contact.telegram || "").trim() || (bot ? `https://t.me/${bot}` : "");
+    const handle = href ? socialHandle(href) || (bot ? `@${bot}` : "") : "";
     return { href, handle };
   }, [contact.telegram, telegramBotUsername]);
 

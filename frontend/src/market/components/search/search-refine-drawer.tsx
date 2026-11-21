@@ -113,6 +113,28 @@ export function SearchRefineDrawer({
       height="min(72dvh, var(--app-height, 100dvh))"
       maxHeight="min(85dvh, var(--app-height, 100dvh))"
       fill
+      footer={
+        <div className="grid min-w-0 grid-cols-2 gap-3">
+          <Button
+            variant="secondary"
+            className="w-full min-w-0"
+            disabled={!dirty}
+            onClick={() => setDraft(EMPTY)}
+          >
+            {t.clearFilters}
+          </Button>
+          <Button
+            variant="primary"
+            className="w-full min-w-0"
+            onClick={() => {
+              onApply(draft);
+              onClose();
+            }}
+          >
+            {t.applyFilters}
+          </Button>
+        </div>
+      }
     >
       <div className="flex min-w-0 flex-col gap-2 overflow-x-hidden">
         <FilterSection
@@ -230,22 +252,6 @@ export function SearchRefineDrawer({
             {t.inStockOnly}
           </CheckRow>
         </div>
-      </div>
-
-      <div className="mt-6 grid min-w-0 grid-cols-2 gap-3">
-        <Button variant="secondary" className="w-full min-w-0" disabled={!dirty} onClick={() => setDraft(EMPTY)}>
-          {t.clearFilters}
-        </Button>
-        <Button
-          variant="primary"
-          className="w-full min-w-0"
-          onClick={() => {
-            onApply(draft);
-            onClose();
-          }}
-        >
-          {t.applyFilters}
-        </Button>
       </div>
     </ActionSheet>
   );

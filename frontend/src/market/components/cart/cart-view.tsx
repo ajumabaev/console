@@ -3,7 +3,6 @@
 import { BagSimple } from "@phosphor-icons/react";
 import { CartItemCard } from "@/market/components/cart/cart-item-card";
 import { useCart } from "@/market/components/cart/cart-provider";
-import { CartHelpAccordions } from "@/market/components/cart/cart-info-accordion";
 import { CartSummary } from "@/market/components/cart/cart-summary";
 import { EmptyState } from "@/market/components/ui/empty-state";
 import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
@@ -19,31 +18,42 @@ import { cartItemsLabel, dictionaries, t } from "@/market/lib/i18n";
 import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 export function CartView() {
   const { locale } = useClientLocale();
   const copy = dictionaries[locale];
   const { formatUsd } = useDisplayCurrency();
   const router = useLocalizedRouter();
-  const { cart, count, loading, pendingItemIds, setQuantity } = useCart();
+  const { cart, count, loading, setQuantity } = useCart();
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const selectionTouchedRef = useRef(false);
 
-  const itemIds = useMemo(() => cart.items.map((item) => item.id), [cart.items]);
   const selectableIds = useMemo(
     () => cart.items.filter((item) => !item.unavailable).map((item) => item.id),
     [cart.items],
   );
+  // Stable key — quantity edits must NOT re-run selection sync (that re-checked deselected rows).
+  const selectableKey = selectableIds.join(",");
 
   useEffect(() => {
     setSelected((current) => {
       const still = current.filter((id) => selectableIds.includes(id));
       if (still.length > 0) return still;
-      return selectableIds;
+      // Temp→server id remap: previous ids all vanished, same count → keep selection coverage.
+      if (current.length > 0 && current.length === selectableIds.length) {
+        return selectableIds;
+      }
+      // Default select-all only until the shopper toggles checkboxes.
+      if (!selectionTouchedRef.current) {
+        return selectableIds;
+      }
+      return still;
     });
-  }, [itemIds, selectableIds]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selectableKey encodes id set
+  }, [selectableKey]);
 
   const selectedItems = cart.items.filter(
     (item) => selected.includes(item.id) && !item.unavailable,
@@ -67,6 +77,7 @@ export function CartView() {
   };
 
   const toggleAll = () => {
+    selectionTouchedRef.current = true;
     setSelected(allSelected ? [] : selectableIds);
   };
 
@@ -150,15 +161,10 @@ export function CartView() {
                     {copy.cartDelete}
                   </button>
                 </div>
-                {count > 0 ? (
-                  <p className="mt-5 font-sans text-[15px] font-medium tracking-wide text-ink">
-                    {copy.cartDeliveryCarrier}
-                  </p>
-                ) : null}
               </div>
             ) : null}
 
-            <div className={cn(!loading ? "mt-3" : null, count === 0 && !loading ? "flex flex-1 flex-col" : "space-y-0")}>
+            <div className={cn(!loading ? "mt-5" : null, count === 0 && !loading ? "flex flex-1 flex-col" : "space-y-0")}>
               {loading ? (
                 <SkeletonBlock className="space-y-0" label="Loading cart">
                   <div className="mb-3 flex items-center justify-between gap-4">
@@ -179,7 +185,7 @@ export function CartView() {
                   action={
                     <LocalizedLink
                       href="/"
-                      className="inline-flex h-12 w-full items-center justify-center rounded-control bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
+                      className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
                     >
                       {copy.continueShopping}
                     </LocalizedLink>
@@ -188,20 +194,20 @@ export function CartView() {
               ) : (
                 cart.items.map((item, index) => (
                   <CartItemCard
-                    key={item.id}
+                    key={item.variant_id ? `v${item.variant_id}` : `i${item.id}`}
                     item={item}
                     selected={selected.includes(item.id)}
                     showDivider={index < cart.items.length - 1}
-                    onToggle={() =>
+                    onToggle={() => {
+                      selectionTouchedRef.current = true;
                       setSelected((current) =>
                         current.includes(item.id)
                           ? current.filter((id) => id !== item.id)
                           : [...current, item.id],
-                      )
-                    }
+                      );
+                    }}
                     onQuantity={(quantity) => onQuantity(item.id, quantity)}
                     onDelete={() => onQuantity(item.id, 0)}
-                    pending={pendingItemIds.has(item.id)}
                   />
                 ))
               )}
@@ -221,27 +227,10 @@ export function CartView() {
                 shipping={shipping}
                 shippingFree={shippingFree}
                 total={total}
-                showEta
               />
             </div>
           </section>
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <section className="flex-1 rounded-t-card bg-cream pb-[var(--bottom-nav-h)]">
-            <div className="px-4 pt-6 pb-12 sm:px-6">
-              <CartHelpAccordions />
-            </div>
-          </section>
-        </>
-      ) : null}
-
-      {!loading && count === 0 ? (
-        <>
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <section className="rounded-t-card bg-cream pb-[var(--bottom-nav-h)]">
-            <div className="px-4 pt-6 pb-12 sm:px-6">
-              <CartHelpAccordions />
-            </div>
-          </section>
+          <div className="h-2.5 shrink-0 flex-1 bg-stone" aria-hidden />
         </>
       ) : null}
     </main>

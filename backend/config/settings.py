@@ -35,6 +35,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "apps.core.middleware.EnsureHostMiddleware",
     "apps.core.middleware.ApiJsonErrorMiddleware",
+    "apps.core.internal_auth.InternalServiceTokenMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -82,13 +83,57 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 AUTH_USER_MODEL = "core.User"
 
 REDIS_URL = envcfg.redis_url()
+# Separate Redis logical DBs: cache/carts on /0, Celery broker/results on /1.
+def _redis_db_url(base: str, db: int) -> str:
+    if "/0" in base or base.rstrip("/").endswith(":6379"):
+        if base.rstrip("/").endswith(":6379"):
+            return f"{base.rstrip('/')}/{db}"
+        return base.rsplit("/", 1)[0] + f"/{db}"
+    return base
+
+REDIS_CACHE_URL = _redis_db_url(REDIS_URL, 0)
+REDIS_CELERY_URL = _redis_db_url(REDIS_URL, 1)
+
 CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
-        "LOCATION": REDIS_URL,
+        "LOCATION": REDIS_CACHE_URL,
         "KEY_PREFIX": "storebox",
         "TIMEOUT": 300,
     }
+}
+
+CELERY_BROKER_URL = REDIS_CELERY_URL
+CELERY_RESULT_BACKEND = REDIS_CELERY_URL
+
+# Optional S3-compatible media (when unset, local MEDIA_ROOT / volume is used).
+AWS_STORAGE_BUCKET_NAME = envcfg.env("AWS_STORAGE_BUCKET_NAME")
+AWS_S3_ENDPOINT_URL = envcfg.env("AWS_S3_ENDPOINT_URL")
+AWS_ACCESS_KEY_ID = envcfg.env("AWS_ACCESS_KEY_ID")
+AWS_SECRET_ACCESS_KEY = envcfg.env("AWS_SECRET_ACCESS_KEY")
+USE_S3_MEDIA = bool(AWS_STORAGE_BUCKET_NAME and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY)
+
+CELERY_TASK_ACKS_LATE = True
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+CELERY_TASK_DEFAULT_QUEUE = "default"
+CELERY_BEAT_SCHEDULE = {
+    "expire-store-subscriptions-every-5-min": {
+        "task": "apps.core.tasks.expire_store_subscriptions",
+        "schedule": 300.0,
+    },
+    "reconcile-pending-inpay-every-1-min": {
+        "task": "apps.core.tasks.reconcile_pending_inpay_invoices",
+        "schedule": 60.0,
+    },
+    "reconcile-pending-storefront-payments-every-1-min": {
+        "task": "apps.core.tasks.reconcile_pending_storefront_payments",
+        "schedule": 60.0,
+    },
+    "ping-worker-every-5-min": {
+        "task": "apps.core.tasks.ping_worker",
+        "schedule": 300.0,
+    },
 }
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
@@ -105,8 +150,40 @@ ENVIRONMENT = envcfg.environment_name()
 BILLING_PAYEE_NAME = envcfg.env("BILLING_PAYEE_NAME", "StoreBox")
 BILLING_PAYEE_DETAILS = envcfg.env("BILLING_PAYEE_DETAILS", "")
 
+SENTRY_DSN = envcfg.env("SENTRY_DSN")
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.celery import CeleryIntegration
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration(), CeleryIntegration()],
+            environment=ENVIRONMENT,
+            traces_sample_rate=0.05,
+            send_default_pii=False,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+# Yandex Maps JS (client) + Geosuggest / Geocoder (server) — same keys as NikoVella when set.
+YANDEX_MAPS_API_KEY = (
+    envcfg.env("YANDEX_MAPS_API_KEY")
+    or envcfg.env("NEXT_PUBLIC_YANDEX_MAPS_API_KEY")
+    or ""
+).strip()
+YANDEX_GEOSUGGEST_API_KEY = (envcfg.env("YANDEX_GEOSUGGEST_API_KEY") or "").strip()
+YANDEX_GEOCODER_API_KEY = (envcfg.env("YANDEX_GEOCODER_API_KEY") or "").strip()
+
+# inPAY (Click / Payme) — same merchant credentials pattern as NikoVella.
+INPAY_BASE_URL = envcfg.env("INPAY_BASE_URL", "https://inpay.uz/api/v1") or "https://inpay.uz/api/v1"
+INPAY_MERCHANT_ID = envcfg.env("INPAY_MERCHANT_ID")
+INPAY_MERCHANT_TOKEN = envcfg.env("INPAY_MERCHANT_TOKEN")
+INPAY_WEBHOOK_SECRET = envcfg.env("INPAY_WEBHOOK_SECRET")
+
 AUTH_PASSWORD_VALIDATORS = [
-    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 6}},
+    {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 8}},
 ]
 
 LOGGING = {

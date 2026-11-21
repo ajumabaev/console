@@ -54,7 +54,7 @@ export function ProductCard({
       onTouchStart={warmHero}
     >
       <LocalizedLink href={`/product/${product.slug}`} className="block min-w-0" prefetch>
-        <div className="relative aspect-[3/4] overflow-hidden rounded-card bg-surface">
+        <div className="relative aspect-square overflow-hidden rounded-card bg-surface">
           {src ? (
             <Cover src={src} alt={product.name} sizes="(min-width: 768px) 30vw, 50vw" quality={75} />
           ) : (

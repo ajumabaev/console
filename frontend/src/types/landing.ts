@@ -72,7 +72,7 @@ export type LandingContent = {
       /** Integer UZS string; use "0" for free trial. */
       priceAmount: string;
       currency: "UZS";
-      /** e.g. "7 days", "mo", "one-time" */
+      /** e.g. "14 days", "mo", "one-time" */
       period: string;
       popular?: boolean;
       features: string[];
@@ -90,11 +90,15 @@ export type LandingContent = {
   };
   footer: {
     tagline: string;
-    columnTitles: { product: string; help: string; social: string };
+    columnTitles: { product: string; help: string; contact: string };
     columns: {
       product: Array<{ label: string; href: string }>;
       help: Array<{ label: string; href: string }>;
-      social: Array<{ network: "telegram" | "instagram" | "youtube"; href: string }>;
+      contact: Array<{
+        channel: "phone" | "telegram" | "email";
+        label: string;
+        href: string;
+      }>;
     };
     legal: {
       copyright: string;

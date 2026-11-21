@@ -2,7 +2,7 @@
  * Device preference helpers (timezone / currency) — patterned after StarPay.
  * Locale for guests: sticky LS/cookie (TG → browser once).
  * Logged-in users: User.locale from the API is the source of truth (settings / account).
- * Display currency is UZS-only for StoreBox market.
+ * Display currency is UZS-only for the market storefront.
  */
 
 export type AppCurrencyId = "USD" | "UZS" | "EUR";
@@ -38,7 +38,7 @@ export function clientTimezone(): string {
   }
 }
 
-/** StoreBox display currency is always UZS (admin catalog stays USD). */
+/** Market display currency is always UZS (admin catalog stays USD). */
 export function detectPreferredCurrency(_timezoneName?: string | null): AppCurrencyId {
   return "UZS";
 }

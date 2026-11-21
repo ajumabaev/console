@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/market/components/auth/auth-provider";
 import { useStoreSlugOptional } from "@/market/components/store-slug-provider";
 import { useClientLocale } from "@/market/lib/use-client-locale";
+import { getActiveStoreSlug } from "@/market/lib/store-slug";
 import { warmAppData, warmRouteData } from "@/market/lib/warm-app-data";
 
 const DATA_ROUTES = ["/", "/search", "/cart", "/orders", "/profile", "/catalog"] as const;
@@ -21,7 +22,10 @@ export function RouteWarmup() {
   const storeSlug = useStoreSlugOptional();
 
   useEffect(() => {
-    const prefix = storeSlug ? `/s/${storeSlug}/${locale}` : `/${locale}`;
+    const slug = (storeSlug || getActiveStoreSlug() || "").trim().toLowerCase();
+    // Never prefetch bare `/{locale}/orders` — that is the StoreBox platform tree (404).
+    if (!slug) return;
+    const prefix = `/s/${slug}/${locale}`;
     const userId = user?.id ?? null;
 
     const warmPrimary = () => {

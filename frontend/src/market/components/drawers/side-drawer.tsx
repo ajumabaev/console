@@ -5,6 +5,7 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { dictionaries } from "@/market/lib/i18n";
+import { getMarketPortalHost } from "@/market/lib/portal-host";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { cn } from "@/market/lib/cn";
 
@@ -68,7 +69,8 @@ export function SideDrawer({
     };
   }, [present, onClose]);
 
-  if (!mounted || !present) return null;
+  const host = getMarketPortalHost();
+  if (!mounted || !present || !host) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[80]" role="presentation">
@@ -130,6 +132,6 @@ export function SideDrawer({
         ) : null}
       </aside>
     </div>,
-    document.body,
+    host,
   );
 }

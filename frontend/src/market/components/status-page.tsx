@@ -1,9 +1,19 @@
 "use client";
 
-import type { ReactNode } from "react";
+import {
+  CloudSlash,
+  GearSix,
+  House,
+  LockKey,
+  SignIn,
+  Snowflake,
+  TelegramLogo,
+  WarningCircle,
+} from "@phosphor-icons/react";
+import type { ComponentType, ReactNode } from "react";
 
-import { BrandLogo } from "@/market/components/brand/wordmark";
 import { Button } from "@/market/components/ui/button";
+import { LocalizedLink } from "@/market/components/ui/localized-link";
 import { cn } from "@/market/lib/cn";
 import { dictionaries, type Locale } from "@/market/lib/i18n";
 import { openBotInTelegram } from "@/market/lib/telegram-webapp";
@@ -13,8 +23,27 @@ export type StatusKind =
   | "fatal"
   | "maintenance"
   | "blocked"
+  | "frozen"
   | "denied"
-  | "session_expired";
+  | "session_expired"
+  | "not_found";
+
+type StatusGlyph = ComponentType<{
+  weight?: "fill" | "regular" | "bold";
+  size?: number | string;
+  className?: string;
+}>;
+
+const STATUS_ICONS: Record<StatusKind, StatusGlyph> = {
+  offline: CloudSlash,
+  fatal: WarningCircle,
+  maintenance: GearSix,
+  blocked: LockKey,
+  frozen: Snowflake,
+  denied: TelegramLogo,
+  session_expired: SignIn,
+  not_found: WarningCircle,
+};
 
 function botHandle(botUsername?: string | null): string {
   return (botUsername || "").trim().replace(/^@/, "");
@@ -58,6 +87,7 @@ export function StatusPage({
     fatal: { title: t.fatalTitle, text: t.fatalText, cta: t.fatalCta },
     maintenance: { title: t.maintenanceTitle, text: t.maintenanceText, cta: t.maintenanceCta },
     blocked: { title: t.blockedTitle, text: t.blockedText },
+    frozen: { title: t.frozenTitle, text: t.frozenText, cta: t.maintenanceCta },
     denied: {
       title: t.telegramRequiredTitle,
       text: t.telegramRequired,
@@ -68,9 +98,11 @@ export function StatusPage({
       text: t.sessionExpiredText,
       cta: t.sessionExpiredCta,
     },
+    not_found: { title: t.notFoundTitle, text: t.notFoundText, cta: t.notFoundCta },
   };
 
   const { title, text, cta } = copy[kind];
+  const StatusIcon = STATUS_ICONS[kind];
 
   const retry = () => {
     if (onRetry) {
@@ -81,7 +113,7 @@ export function StatusPage({
   };
 
   let actions: ReactNode = null;
-  if (kind === "offline" || kind === "fatal" || kind === "maintenance") {
+  if (kind === "offline" || kind === "fatal" || kind === "maintenance" || kind === "frozen") {
     actions = (
       <div className="mt-2 flex w-full max-w-[16rem] flex-col gap-2">
         <Button className="w-full" onClick={retry}>
@@ -99,6 +131,16 @@ export function StatusPage({
           </Button>
         ) : null}
       </div>
+    );
+  } else if (kind === "not_found") {
+    actions = (
+      <LocalizedLink
+        href="/"
+        className="mt-2 inline-flex h-12 w-full max-w-[16rem] items-center justify-center gap-2 rounded-control bg-cta px-6 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
+      >
+        <House weight="bold" size={16} aria-hidden />
+        {cta}
+      </LocalizedLink>
     );
   } else if (kind === "denied" && handle) {
     actions = (
@@ -135,6 +177,9 @@ export function StatusPage({
       className={cn(
         "app-shell relative mx-auto flex min-h-dvh w-full flex-col items-center justify-center",
         "bg-cream px-6 py-10 text-center text-ink",
+        // Shop not-found is nested under AppHeader / AccountFrame — cover chrome
+        // so it matches full-screen gate statuses (offline / denied / etc.).
+        kind === "not_found" && "fixed inset-0 z-[80]",
         className,
       )}
       role="alert"
@@ -148,7 +193,12 @@ export function StatusPage({
         aria-hidden
       />
       <div className="relative z-10 flex w-full max-w-[22rem] flex-col items-center gap-4">
-        <BrandLogo label={t.brand} className="mb-1 !h-12 !w-12" priority />
+        <div
+          className="mb-1 inline-flex size-14 items-center justify-center rounded-2xl bg-surface text-ink shadow-[0_8px_24px_rgb(0_0_0/0.06)]"
+          aria-hidden
+        >
+          <StatusIcon weight="fill" size={28} />
+        </div>
         <h1 className="font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">{title}</h1>
         <p className="font-sans text-sm leading-relaxed text-muted">{text}</p>
         {actions}

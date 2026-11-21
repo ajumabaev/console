@@ -25,6 +25,7 @@ export type YmapsMap = {
   controls: {
     get: (name: string) => { options: { set: (key: string, value: unknown) => void } } | undefined;
   };
+  events: { add: (type: string, handler: (e: unknown) => void) => void };
   setBounds: (
     bounds: number[][],
     options?: { checkZoomRange?: boolean; zoomMargin?: number; duration?: number },

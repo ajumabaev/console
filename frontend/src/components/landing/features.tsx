@@ -1,6 +1,7 @@
 import { Bell, Bot, LayoutGrid, BarChart3 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
+import { Reveal, RevealGroup, RevealItem } from "@/components/landing/reveal";
 import { Container } from "@/components/ui/container";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { cn } from "@/lib/cn";
@@ -24,9 +25,14 @@ export function Features({ content }: FeaturesProps) {
       className="storebox-section flex items-center bg-surface py-12 sm:py-20"
     >
       <Container className="w-full">
-        <SectionHeading>{content.headline}</SectionHeading>
+        <Reveal>
+          <SectionHeading>{content.headline}</SectionHeading>
+        </Reveal>
 
-        <div className="mt-10 grid grid-cols-1 sm:mt-16 sm:grid-cols-2">
+        <RevealGroup
+          stagger={0.05}
+          className="mt-10 grid grid-cols-1 sm:mt-16 sm:grid-cols-2"
+        >
           {content.items.map((item, index) => {
             const Icon = iconMap[item.icon] ?? Bot;
             const isLeftCol = index % 2 === 0;
@@ -34,13 +40,12 @@ export function Features({ content }: FeaturesProps) {
             const isLast = index === content.items.length - 1;
 
             return (
-              <article
+              <RevealItem
                 key={item.title}
+                as="article"
                 className={cn(
                   "flex flex-col gap-3 py-8 sm:px-8 sm:py-10",
-                  /* mobile: line under each item except last */
                   !isLast && "max-sm:border-b max-sm:border-border",
-                  /* desktop 2×2: horizontal under top row + vertical between cols */
                   isTopRow && "sm:border-b sm:border-border",
                   isLeftCol && "sm:border-r sm:border-border",
                 )}
@@ -52,10 +57,10 @@ export function Features({ content }: FeaturesProps) {
                   {item.title}
                 </h3>
                 <p className="text-sm leading-relaxed text-muted">{item.description}</p>
-              </article>
+              </RevealItem>
             );
           })}
-        </div>
+        </RevealGroup>
       </Container>
     </section>
   );

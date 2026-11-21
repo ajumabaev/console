@@ -135,6 +135,12 @@ export type PaymentMethodPublic = {
   brand: PaymentMethodBrand;
 };
 
+export type StoreDeliverySettings = {
+  free: boolean;
+  /** Whole UZS amount as decimal string (e.g. "25000.00"). */
+  price: string;
+};
+
 export type MarketSetup = {
   required: boolean;
   store_name: string;
@@ -146,6 +152,18 @@ export type MarketSetup = {
   has_payment_method: boolean;
   payment_method: PaymentMethodPublic | null;
   notify_telegram: string;
+  /** Courier delivery (Tashkent). Defaults to free when omitted by older payloads. */
+  delivery?: StoreDeliverySettings;
+};
+
+export type StoreDeliveryPutRequest = {
+  free: boolean;
+  price: string;
+};
+
+export type StoreDeliveryPutResponse = {
+  delivery: StoreDeliverySettings;
+  market_setup: MarketSetup;
 };
 
 export type StoreSetupRequest = {
@@ -299,12 +317,30 @@ export type BillingInvoice = {
   total_amount: string;
   payee_name: string | null;
   payee_details: string | null;
+  payment_method?: string | null;
+  paid_at?: string | null;
   is_latest: boolean;
   created_at?: string;
 };
 
 export type SelectPlanRequest = {
   plan_code: PlanCode;
+  /** Required for paid plans (Business): click | payme via inPAY. */
+  method?: "click" | "payme";
+};
+
+export type SelectPlanResponse = {
+  plan: MePlan;
+  pay_url: string | null;
+  invoice_id: number | null;
+  already_paid?: boolean;
+  invoice?: BillingInvoice | null;
+};
+
+export type BillingInvoiceStatusResponse = {
+  invoice: BillingInvoice;
+  plan: MePlan;
+  paid: boolean;
 };
 
 /** @deprecated Prefer MeShellResponse | MeSettingsResponse by view. */

@@ -7,9 +7,14 @@ import {
   CreditCard,
   Eye,
   EyeOff,
+  Truck,
 } from "lucide-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 
+import {
+  DeliverySettingsModal,
+  type DeliverySettingsPayload,
+} from "@/components/dashboard/delivery-settings-modal";
 import { NotifyTelegramModal } from "@/components/dashboard/notify-telegram-modal";
 import {
   PaymentMethodModal,
@@ -26,6 +31,7 @@ import {
   fetchMeShell,
   patchBot,
   putPaymentMethod,
+  putStoreDelivery,
   revealBotToken,
 } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
@@ -66,6 +72,7 @@ const EMPTY_MARKET: MarketSetup = {
   has_payment_method: false,
   payment_method: null,
   notify_telegram: "",
+  delivery: { free: true, price: "0" },
 };
 
 export function BotSettingsPanel({
@@ -100,7 +107,9 @@ export function BotSettingsPanel({
   const [saving, setSaving] = useState(false);
   const [paymentsOpen, setPaymentsOpen] = useState(false);
   const [notifyOpen, setNotifyOpen] = useState(false);
+  const [deliveryOpen, setDeliveryOpen] = useState(false);
   const [savingPayment, setSavingPayment] = useState(false);
+  const [savingDelivery, setSavingDelivery] = useState(false);
 
   useEffect(() => {
     if (!bot) return;
@@ -121,7 +130,11 @@ export function BotSettingsPanel({
 
   useEffect(() => {
     if (!meShell?.market_setup) return;
-    setMarketSetup(meShell.market_setup);
+    const next = meShell.market_setup;
+    setMarketSetup({
+      ...next,
+      delivery: next.delivery ?? { free: true, price: "0" },
+    });
   }, [meShell]);
 
   const dirty =
@@ -233,7 +246,15 @@ export function BotSettingsPanel({
     } catch (error: unknown) {
       // Critical Telegram fail (webhook / getMe) → HTTP error; never success toast.
       // Token may already be saved and is_running flipped to false — refresh parent cache.
-      showToast(apiErrorDetail(error, copy.saveFailed), "error");
+      showToast(
+        apiErrorMessage(error, copy.saveFailed, {
+          TELEGRAM_GET_ME_FAILED: copy.tokenInvalid,
+          BOT_START_FAILED: copy.tokenInvalid,
+          BOT_TOKEN_ALREADY_IN_USE: copy.tokenInUse,
+          NOT_FOUND: copy.tokenInvalid,
+        }),
+        "error",
+      );
       onSaved?.();
     } finally {
       setSaving(false);
@@ -255,6 +276,24 @@ export function BotSettingsPanel({
       throw error instanceof Error ? error : new Error(String(error));
     } finally {
       setSavingPayment(false);
+    }
+  };
+
+  const onSaveDelivery = async (payload: DeliverySettingsPayload) => {
+    setSavingDelivery(true);
+    try {
+      const result = await putStoreDelivery(payload);
+      syncMarketSetup(result.market_setup);
+      showToast(copy.deliveryModal.saved, "success");
+      setDeliveryOpen(false);
+    } catch (error: unknown) {
+      showToast(
+        apiErrorDetail(error, copy.deliveryModal.saveFailed),
+        "error",
+      );
+      throw error instanceof Error ? error : new Error(String(error));
+    } finally {
+      setSavingDelivery(false);
     }
   };
 
@@ -300,8 +339,10 @@ export function BotSettingsPanel({
             copy={copy}
             hasPayment={marketSetup.has_payment_method}
             hasNotify={Boolean(marketSetup.notify_telegram.trim())}
+            hasDelivery
             onOpenPayments={() => setPaymentsOpen(true)}
             onOpenNotifications={() => setNotifyOpen(true)}
+            onOpenDelivery={() => setDeliveryOpen(true)}
           />
           <div className="flex justify-end max-sm:block">
             <Button
@@ -342,6 +383,17 @@ export function BotSettingsPanel({
           showToast(copy.notificationsModal.saved, "success");
         }}
         onClose={() => setNotifyOpen(false)}
+      />
+
+      <DeliverySettingsModal
+        open={deliveryOpen}
+        copy={copy.deliveryModal}
+        initial={marketSetup.delivery ?? { free: true, price: "0" }}
+        submitting={savingDelivery}
+        onSave={onSaveDelivery}
+        onClose={() => {
+          if (!savingDelivery) setDeliveryOpen(false);
+        }}
       />
     </>
   );
@@ -447,12 +499,22 @@ function GeneralCard({
         </label>
 
         <div className="space-y-1.5">
-          <label
-            htmlFor={tokenInputId}
-            className="text-xs font-medium text-muted"
-          >
-            {copy.general.token}
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor={tokenInputId}
+              className="text-xs font-medium text-muted"
+            >
+              {copy.general.token}
+            </label>
+            <a
+              href="https://t.me/BotFather"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="shrink-0 text-xs font-semibold text-accent transition-opacity hover:opacity-80"
+            >
+              {copy.getToken}
+            </a>
+          </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <div className="flex min-w-0 flex-1 items-center gap-1 rounded-2xl bg-inset py-1.5 pl-2 pr-1.5">
               <input
@@ -538,14 +600,18 @@ function IntegrationsCard({
   copy,
   hasPayment,
   hasNotify,
+  hasDelivery,
   onOpenPayments,
   onOpenNotifications,
+  onOpenDelivery,
 }: {
   copy: BotSettingsCopy;
   hasPayment: boolean;
   hasNotify: boolean;
+  hasDelivery: boolean;
   onOpenPayments: () => void;
   onOpenNotifications: () => void;
+  onOpenDelivery: () => void;
 }) {
   return (
     <section className="min-w-0 rounded-2xl bg-surface p-4 sm:p-5">
@@ -554,11 +620,24 @@ function IntegrationsCard({
       </h2>
       <ul className="min-w-0 space-y-2">
         {copy.integrations.items.map((item) => {
-          const Icon = item.id === "payments" ? CreditCard : Bell;
+          const Icon =
+            item.id === "payments"
+              ? CreditCard
+              : item.id === "notifications"
+                ? Bell
+                : Truck;
           const connected =
-            item.id === "payments" ? hasPayment : hasNotify;
+            item.id === "payments"
+              ? hasPayment
+              : item.id === "notifications"
+                ? hasNotify
+                : hasDelivery;
           const onOpen =
-            item.id === "payments" ? onOpenPayments : onOpenNotifications;
+            item.id === "payments"
+              ? onOpenPayments
+              : item.id === "notifications"
+                ? onOpenNotifications
+                : onOpenDelivery;
           return (
             <li key={item.id} className="min-w-0">
               <button

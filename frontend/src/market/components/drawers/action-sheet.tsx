@@ -15,6 +15,7 @@ import { createPortal } from "react-dom";
 
 import { DRAWER_LEAVE_MS } from "@/market/components/drawers/side-drawer";
 import { dictionaries } from "@/market/lib/i18n";
+import { getMarketPortalHost } from "@/market/lib/portal-host";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { cn } from "@/market/lib/cn";
 
@@ -31,6 +32,8 @@ type ActionSheetProps = {
   onClose: () => void;
   onBack?: () => void;
   children: ReactNode;
+  /** Sticky footer below the scroll body (e.g. Reset / Apply). */
+  footer?: ReactNode;
   /**
    * Panel max-height. Prefer % / dvh of the stable viewport so the sheet never
    * fully covers the device. Each caller should pass its own when it differs
@@ -46,6 +49,7 @@ type ActionSheetProps = {
   height?: string;
   className?: string;
   bodyClassName?: string;
+  footerClassName?: string;
 };
 
 /**
@@ -58,11 +62,13 @@ export function ActionSheet({
   onClose,
   onBack,
   children,
+  footer,
   maxHeight = DEFAULT_MAX_HEIGHT,
   fill = false,
   height,
   className,
   bodyClassName,
+  footerClassName,
 }: ActionSheetProps) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
@@ -161,7 +167,8 @@ export function ActionSheet({
     dragYRef.current = 0;
   }, [dragging, onClose]);
 
-  if (!mounted || !present) return null;
+  const host = getMarketPortalHost();
+  if (!mounted || !present || !host) return null;
 
   const panelStyle: CSSProperties = {
     // Drive drag via CSS var so reduced-motion rules can't zero out transform.
@@ -233,14 +240,27 @@ export function ActionSheet({
         </header>
         <div
           className={cn(
-            "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] px-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] pt-4",
+            "min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain [-webkit-overflow-scrolling:touch] px-4 pt-4",
+            footer
+              ? "pb-4"
+              : "pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]",
             bodyClassName,
           )}
         >
           {children}
         </div>
+        {footer ? (
+          <div
+            className={cn(
+              "shrink-0 border-t border-ink/10 bg-cream px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]",
+              footerClassName,
+            )}
+          >
+            {footer}
+          </div>
+        ) : null}
       </div>
     </div>,
-    document.body,
+    host,
   );
 }

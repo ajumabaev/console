@@ -27,8 +27,12 @@ type Tab = "all" | "active";
 const STATUS_TONE: Record<string, string> = {
   pending_payment: "bg-gold-muted text-gold",
   paid: "bg-gold-muted text-ink",
+  new: "bg-stone text-ink",
+  confirmed: "bg-stone text-ink",
   fulfilling: "bg-stone text-ink",
+  assembling: "bg-stone text-ink",
   shipped: "bg-gold-muted text-gold",
+  delivering: "bg-gold-muted text-gold",
   completed: "bg-gold-muted text-gold",
   cancelled: "bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]",
   expired: "bg-ink/5 text-muted",
@@ -48,7 +52,8 @@ export function OrdersView() {
   const t = dictionaries[locale];
   const { user, boot } = useAuth();
   const accountId = accountScopeId(user);
-  const authReady = boot === "ready" && Boolean(accountId);
+  const bootReady = boot === "ready";
+  const authReady = bootReady && Boolean(accountId);
   const [tab, setTab] = useState<Tab>("active");
 
   const fetchPage = useCallback(async (page: number, pageSize: number) => {
@@ -76,7 +81,8 @@ export function OrdersView() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [authReady, reload]);
 
-  const showSkeleton = (!authReady || loading) && items.length === 0;
+  // Guest / no Telegram identity: empty state (not infinite skeleton).
+  const showSkeleton = (!bootReady || (authReady && loading)) && items.length === 0;
   const skeletonExtra = loadingMore ? 2 : 0;
   const listTotal = items.length + skeletonExtra;
 
@@ -215,7 +221,7 @@ function OrderCard({ order: initial }: { order: Order }) {
                 return (
                   <div
                     key={`${item.sku}-${index}`}
-                    className="relative aspect-[3/4] w-[3.75rem] shrink-0 overflow-hidden rounded-card bg-stone"
+                    className="relative aspect-square w-[3.75rem] shrink-0 overflow-hidden rounded-card bg-stone"
                   >
                     {src ? (
                       <Cover src={src} alt={item.name} sizes="60px" />
@@ -303,19 +309,12 @@ function EmptyOrders({
         failed && onRetry ? (
           <button
             type="button"
-            className="inline-flex h-12 w-full items-center justify-center rounded-control bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] hover:bg-cta-hover"
+            className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] hover:bg-cta-hover"
             onClick={onRetry}
           >
             {t.sessionExpiredReload}
           </button>
-        ) : (
-          <LocalizedLink
-            href="/"
-            className="inline-flex h-12 w-full items-center justify-center rounded-control bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
-          >
-            {t.shopNow || t.continueShopping}
-          </LocalizedLink>
-        )
+        ) : undefined
       }
     />
   );

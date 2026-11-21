@@ -77,7 +77,8 @@ export function AccountFrame({ children }: { children: ReactNode }) {
   const ready = !loading && Boolean(user);
   const isOrdersList = path === "/orders";
   const isOrderDetail = /^\/orders\/[^/]+$/.test(path);
-  const backHref = isOrderDetail
+  const isOrderSuccess = /^\/orders\/[^/]+\/success$/.test(path);
+  const backHref = isOrderDetail || isOrderSuccess
     ? "/orders"
     : isHub || isOrdersList
       ? null
@@ -92,12 +93,12 @@ export function AccountFrame({ children }: { children: ReactNode }) {
       <main
         className={cn(
           "pt-[var(--header-h)]",
-          isOrderDetail ? "min-h-dvh bg-stone" : "bg-cream pb-[var(--bottom-nav-h)]",
+          isOrderDetail || isOrderSuccess ? "min-h-dvh bg-stone" : "bg-cream",
         )}
       >
         {isHub ? (
           <AccountMenu ready={ready} />
-        ) : isOrdersList || isOrderDetail ? (
+        ) : isOrdersList || isOrderDetail || isOrderSuccess ? (
           children
         ) : (
           <div className="site-wrap py-6">{children}</div>
@@ -117,7 +118,7 @@ export function ProfileShell({
 }) {
   return (
     <ProfileBackContext.Provider value={backHref}>
-      <main className="bg-cream pt-[var(--header-h)] pb-[var(--bottom-nav-h)]">
+      <main className="bg-cream pt-[var(--header-h)]">
         <div className="site-wrap py-6">{children}</div>
       </main>
     </ProfileBackContext.Provider>

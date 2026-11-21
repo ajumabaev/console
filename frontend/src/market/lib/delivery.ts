@@ -64,25 +64,15 @@ export function peekMapBranches(): DeliveryBranch[] | undefined {
   return peekQueryCache<DeliveryBranch[]>(MAP_BRANCHES_KEY);
 }
 
-/** Warm map directory + dedupe inflight (call from checkout before opening pickup). */
+/** No-op — StoreBox market has no BTS branch directory (shopper picks own location). */
 export function prefetchMapBranches(): void {
-  void fetchMapBranches().catch(() => {
-    /* warm only */
-  });
+  /* intentionally empty */
 }
 
-/** All Uzbekistan branches with coordinates (pickup map). Cached in-session. */
-export async function fetchMapBranches(opts?: { force?: boolean }): Promise<DeliveryBranch[]> {
-  if (!opts?.force && isQueryCacheFresh(MAP_BRANCHES_KEY, MAP_BRANCHES_STALE_MS)) {
-    const hit = peekMapBranches();
-    if (hit) return hit;
-  }
-  return fetchQueryCache(MAP_BRANCHES_KEY, async () => {
-    const data = await apiFetch<{ items: DeliveryBranch[] }>("/delivery/branches?all=1");
-    const items = data.items || [];
-    writeQueryCache(MAP_BRANCHES_KEY, items);
-    return items;
-  });
+/** Pickup map directory — unused in StoreBox; keep empty to avoid 404 noise. */
+export async function fetchMapBranches(_opts?: { force?: boolean }): Promise<DeliveryBranch[]> {
+  writeQueryCache(MAP_BRANCHES_KEY, []);
+  return [];
 }
 
 export async function searchDeliveryBranches(

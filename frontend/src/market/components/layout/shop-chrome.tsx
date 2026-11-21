@@ -20,35 +20,50 @@ export function ShopChrome({
   const path = stripLocale(pathname);
   const pageCta = useBottomCtaState();
   const isMedia = /^\/product\/[^/]+\/media$/.test(path);
-  const isSearch = path === "/search" || path === "/checkout/pickup/search";
+  const isSearch =
+    path === "/search" ||
+    path === "/checkout/pickup/search" ||
+    path === "/checkout/delivery/search";
   const isPickup = path === "/checkout/pickup";
+  const isDeliveryMap = path === "/checkout/delivery";
   const isProduct = /^\/product\/[^/]+$/.test(path);
   const isHome = path === "/";
   const isCatalog = path === "/catalog" || path.startsWith("/catalog/");
   const isLegalDoc =
     path === "/terms" || path === "/privacy" || path === "/cookies" || path === "/faq";
   const isOrderDetail = /^\/orders\/[^/]+$/.test(path);
-  const isOrderSuccess = /^\/orders\/[^/]+\/success$/.test(path);
 
   if (isMedia && !mediaIntercept) {
     return <DevSkeletonGate>{children}</DevSkeletonGate>;
   }
 
   // Home + catalog share chip chrome (Telegram BackButton on category); no AppHeader.
+  // Success keeps header title and mounts bottom CTA via page CTA.
   const showHeader = !isSearch && !isProduct && !isHome && !isCatalog;
   // Order detail hides default tabs, but still mounts nav when a page CTA (e.g. Pick up) is set.
+  // Delivery / pickup map pages own their floating search bar — hide default nav.
   const showBottomNav =
     !isSearch &&
     !isPickup &&
+    !isDeliveryMap &&
     !isLegalDoc &&
-    !isOrderSuccess &&
     (!isOrderDetail || Boolean(pageCta));
 
   return (
     <>
       {showHeader ? <AppHeader /> : null}
       <DevSkeletonGate>{children}</DevSkeletonGate>
-      {showBottomNav ? <MobileBottomNav /> : null}
+      {showBottomNav ? (
+        <>
+          {/* In-flow twin of the fixed pill — height synced via ResizeObserver on the nav. */}
+          <div
+            aria-hidden
+            className="pointer-events-none w-full shrink-0 select-none"
+            style={{ height: "var(--bottom-nav-h)", minHeight: "var(--bottom-nav-h)" }}
+          />
+          <MobileBottomNav />
+        </>
+      ) : null}
     </>
   );
 }

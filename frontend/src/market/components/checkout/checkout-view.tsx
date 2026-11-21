@@ -17,7 +17,12 @@ import { CheckoutPageSkeleton } from "@/market/components/ui/skeleton";
 import { enqueueAnalytics } from "@/market/lib/analytics";
 import { ClientApiError } from "@/market/lib/api";
 import { mediaUrl } from "@/market/lib/catalog";
-import { startCheckoutPayment, fetchPayment, type ShippingAddress } from "@/market/lib/checkout";
+import {
+  fetchPayment,
+  placeOrder,
+  startCheckoutPayment,
+  type ShippingAddress,
+} from "@/market/lib/checkout";
 import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
@@ -27,21 +32,26 @@ import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { useSiteConfig } from "@/market/components/site-config-provider";
 import { showToast } from "@/market/components/toast/toast-provider";
 import {
+  hasEnabledPaymentMethods,
   openExternalPayUrl,
   type PaymentMethodId,
 } from "@/market/lib/payment-methods";
 import { formatUzPhone, isCompleteUzPhone } from "@/market/lib/phone-uz";
 import { readCheckoutRecipient, saveCheckoutRecipient } from "@/market/lib/checkout-memory";
-import { formatCheckoutEtaLabel } from "@/market/lib/orders";
+import {
+  readDeliveryAddress,
+  type DeliveryAddressSelection,
+} from "@/market/lib/delivery-selection";
 import { readPickupSelection, type PickupSelection } from "@/market/lib/pickup-selection";
-import { markQueryCacheStale } from "@/market/lib/query-cache";
+import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
+import { markQueryCacheStale, writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
-import { prefetchMapBranches } from "@/market/lib/delivery";
-import { prefetchYmaps } from "@/market/lib/yandex-maps";
+import type { CartItem } from "@/market/lib/cart";
 import { usePathname } from "next/navigation";
 
-const PAID_PAYMENT_STATUSES = new Set(["succeeded"]);
+const PAID_PAYMENT_STATUSES = new Set(["succeeded", "paid", "success"]);
+const PAYMENT_POLL_MAX_MS = 5 * 60 * 1000;
 
 type ShipMethod = "bts_pickup" | "courier";
 type ErrorField =
@@ -51,7 +61,16 @@ type ErrorField =
   | "region"
   | "city"
   | "branch"
+  | "address"
   | "method";
+
+type CheckoutHoldSnapshot = {
+  items: CartItem[];
+  itemCount: number;
+  subtotal: number;
+  shipping: number;
+  total: number;
+};
 
 const CHECKOUT_ERROR_KEYS: Record<string, string> = {
   NAME_REQUIRED: "requiredField",
@@ -59,6 +78,7 @@ const CHECKOUT_ERROR_KEYS: Record<string, string> = {
   INVALID_EMAIL: "invalidEmail",
   INVALID_PHONE: "invalidPhone",
   BRANCH_REQUIRED: "requiredField",
+  ADDRESS_REQUIRED: "requiredField",
   DELIVERY_UNAVAILABLE: "requiredField",
   NETWORK_OFFLINE: "networkOffline",
   CART_EMPTY: "checkoutError",
@@ -109,6 +129,8 @@ function fieldsForCheckoutError(code: string): ErrorField[] {
       return ["email", "phone"];
     case "BRANCH_REQUIRED":
       return ["branch"];
+    case "ADDRESS_REQUIRED":
+      return ["address"];
     case "DELIVERY_UNAVAILABLE":
       return ["method"];
     default:
@@ -134,11 +156,13 @@ export function CheckoutView() {
   const t = dictionaries[locale];
   const pathname = usePathname() || "";
   const { user, loading: authLoading } = useAuth();
-  const { paymentMethods, yandexMapsApiKey } = useSiteConfig();
+  const { paymentMethods } = useSiteConfig();
+  const checkoutPaymentMethods = useMemo(() => paymentMethods, [paymentMethods]);
   const availablePaymentMethods = useMemo(
-    () => paymentMethods.filter((m) => m.available),
-    [paymentMethods],
+    () => checkoutPaymentMethods.filter((m) => m.available),
+    [checkoutPaymentMethods],
   );
+  const paymentsEnabled = hasEnabledPaymentMethods(checkoutPaymentMethods);
   const { cart, loading: cartLoading, refresh: refreshCart, flushPending } = useCart();
   const { currency, formatUsd } = useDisplayCurrency();
   const router = useLocalizedRouter();
@@ -146,6 +170,9 @@ export function CheckoutView() {
     typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `chk-${Date.now()}`,
   );
   const [pendingPaymentId, setPendingPaymentId] = useState<string | null>(null);
+  /** Keep checkout chrome visible while navigating away after place/pay. */
+  const [holdingCheckout, setHoldingCheckout] = useState(false);
+  const [holdSnapshot, setHoldSnapshot] = useState<CheckoutHoldSnapshot | null>(null);
   const paymentCartFingerprint = useRef<string | null>(null);
   const goingToSuccessRef = useRef(false);
 
@@ -170,9 +197,10 @@ export function CheckoutView() {
   const [recipientOpen, setRecipientOpen] = useState(false);
   const [recipientSaving, setRecipientSaving] = useState(false);
   const recipientPrompted = useRef(false);
-  const [method, setMethod] = useState<ShipMethod>("bts_pickup");
+  const [method, setMethod] = useState<ShipMethod>("courier");
   const [pickup, setPickup] = useState<PickupSelection | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("click");
+  const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddressSelection | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("card");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorFields, setErrorFields] = useState<ErrorField[]>([]);
@@ -180,7 +208,9 @@ export function CheckoutView() {
   useEffect(() => {
     if (!availablePaymentMethods.length) return;
     if (!availablePaymentMethods.some((m) => m.id === paymentMethod)) {
-      setPaymentMethod(availablePaymentMethods[0]!.id);
+      const preferred =
+        availablePaymentMethods.find((m) => m.id === "card") || availablePaymentMethods[0]!;
+      setPaymentMethod(preferred.id);
     }
   }, [availablePaymentMethods, paymentMethod]);
 
@@ -204,23 +234,30 @@ export function CheckoutView() {
     void flushPending().then(() => refreshCart()).catch(() => undefined);
   }, [flushPending, refreshCart]);
 
-  // Prefetch Yandex Maps JS + BTS branch directory before the user opens pickup.
   useEffect(() => {
-    prefetchMapBranches();
-    const key = yandexMapsApiKey.trim();
-    if (key) prefetchYmaps(key, locale);
-    try {
-      router.prefetch("/checkout/pickup");
-    } catch {
-      /* ignore */
+    if (
+      cartLoading ||
+      !user ||
+      pendingPaymentId ||
+      goingToSuccessRef.current ||
+      holdingCheckout ||
+      holdSnapshot ||
+      busy
+    ) {
+      return;
     }
-  }, [locale, router, yandexMapsApiKey]);
-
-  useEffect(() => {
-    if (cartLoading || !user || pendingPaymentId || goingToSuccessRef.current) return;
     const available = cart.items.some((item) => !item.unavailable);
     if (!available) router.replace("/");
-  }, [cartLoading, cart.items, pendingPaymentId, router, user]);
+  }, [
+    busy,
+    cartLoading,
+    cart.items,
+    holdSnapshot,
+    holdingCheckout,
+    pendingPaymentId,
+    router,
+    user,
+  ]);
 
   // If the cart changes while waiting for payment, start a fresh checkout session.
   // Empty cart usually means payment already cleared lines — keep polling for success.
@@ -236,39 +273,35 @@ export function CheckoutView() {
         : `chk-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }, [cartFingerprint, pendingPaymentId]);
 
+  // Hydrate recipient: remembered last input wins over Telegram profile defaults.
   useEffect(() => {
     const remembered = readCheckoutRecipient();
-    if (remembered) {
-      if (remembered.first_name) {
-        setFirstName((current) => current || remembered.first_name);
-        setDraftFirst((current) => current || remembered.first_name);
-      }
-      if (remembered.last_name) {
-        setLastName((current) => current || remembered.last_name);
-        setDraftLast((current) => current || remembered.last_name);
-      }
-      if (remembered.phone) {
-        const nextPhone = formatUzPhone(remembered.phone);
-        setPhone((current) => current || nextPhone);
-        setDraftPhone((current) => current || nextPhone);
-      }
+    const profile = splitName(user?.display_name || "");
+    const nextFirst = remembered?.first_name || profile.first;
+    const nextLast = remembered?.last_name || profile.last;
+    const nextPhone = formatUzPhone(remembered?.phone || user?.phone || "");
+    if (nextFirst) {
+      setFirstName((current) => current || nextFirst);
+      setDraftFirst((current) => current || nextFirst);
     }
-  }, []);
-
-  useEffect(() => {
-    if (!user) return;
-    const remembered = readCheckoutRecipient();
-    const next = splitName(user.display_name || "");
-    setFirstName((current) => current || remembered?.first_name || next.first);
-    setLastName((current) => current || remembered?.last_name || next.last);
-    setPhone((current) => current || formatUzPhone(remembered?.phone || user.phone || ""));
-    setEmail((current) => current || contactEmailFromUser(user.email));
+    if (nextLast) {
+      setLastName((current) => current || nextLast);
+      setDraftLast((current) => current || nextLast);
+    }
+    if (nextPhone) {
+      setPhone((current) => current || nextPhone);
+      setDraftPhone((current) => current || nextPhone);
+    }
+    if (user) {
+      setEmail((current) => current || contactEmailFromUser(user.email));
+    }
   }, [user]);
 
   useEffect(() => {
     const apply = () => {
       if (stripLocale(pathname) === "/checkout") {
         setPickup(readPickupSelection());
+        setDeliveryAddress(readDeliveryAddress());
       }
     };
     apply();
@@ -280,18 +313,25 @@ export function CheckoutView() {
     };
   }, [pathname]);
 
-  const availableItems = useMemo(
+  const liveAvailableItems = useMemo(
     () => cart.items.filter((item) => !item.unavailable),
     [cart.items],
   );
-  const itemCount = availableItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
-  const subtotal = Number(cart.subtotal_usd || 0);
-  const shipping = Number(cart.shipping_usd || 0);
-  const total = subtotal + shipping;
+  const liveItemCount = liveAvailableItems.reduce(
+    (sum, item) => sum + (Number(item.quantity) || 0),
+    0,
+  );
+  const liveSubtotal = Number(cart.subtotal_usd || 0);
+  const liveShipping = Number(cart.shipping_usd || 0);
+  const liveTotal = liveSubtotal + liveShipping;
+
+  const availableItems = holdSnapshot?.items ?? liveAvailableItems;
+  const itemCount = holdSnapshot?.itemCount ?? liveItemCount;
+  const subtotal = holdSnapshot?.subtotal ?? liveSubtotal;
+  const shipping = holdSnapshot?.shipping ?? liveShipping;
+  const total = holdSnapshot?.total ?? liveTotal;
   const shippingFree = shipping <= 0;
   const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
-  const deliveryEta = useMemo(() => formatCheckoutEtaLabel(locale), [locale]);
-
   const pickupValue = pickup?.branch_name || t.pickupNotSelected;
   const pickupAddress = [
     pickup?.district_name,
@@ -299,7 +339,25 @@ export function CheckoutView() {
   ]
     .filter(Boolean)
     .join(" · ");
+  const deliveryValue = deliveryAddress?.label || t.deliveryAddressNotSelected;
+  const deliveryDetail = deliveryAddress?.city || "";
   const recipientPhoneDisplay = phone.trim() ? formatUzPhone(phone) : "";
+
+  const freezeCheckoutUi = useCallback(() => {
+    setHoldSnapshot({
+      items: liveAvailableItems,
+      itemCount: liveItemCount,
+      subtotal: liveSubtotal,
+      shipping: liveShipping,
+      total: liveTotal,
+    });
+  }, [liveAvailableItems, liveItemCount, liveShipping, liveSubtotal, liveTotal]);
+
+  const beginHold = useCallback(() => {
+    freezeCheckoutUi();
+    setHoldingCheckout(true);
+    goingToSuccessRef.current = true;
+  }, [freezeCheckoutUi]);
 
   const recipientDirty = useMemo(() => {
     return (
@@ -318,11 +376,11 @@ export function CheckoutView() {
   useEffect(() => {
     if (!user || authLoading || cartLoading || recipientPrompted.current) return;
     const remembered = readCheckoutRecipient();
-    const nextFirst =
-      firstName.trim() || remembered?.first_name || splitName(user.display_name || "").first;
-    const nextLast =
-      lastName.trim() || remembered?.last_name || splitName(user.display_name || "").last;
+    const profile = splitName(user.display_name || "");
+    const nextFirst = firstName.trim() || remembered?.first_name || profile.first;
+    const nextLast = lastName.trim() || remembered?.last_name || profile.last;
     const nextPhone = formatUzPhone(phone || remembered?.phone || user.phone || "");
+    // Already have a complete saved/profile recipient — don't force the sheet open.
     if (nextFirst && isCompleteUzPhone(nextPhone)) {
       recipientPrompted.current = true;
       if (!firstName.trim() && nextFirst) setFirstName(nextFirst);
@@ -347,10 +405,11 @@ export function CheckoutView() {
   };
 
   const openPickup = () => {
-    prefetchMapBranches();
-    const key = yandexMapsApiKey.trim();
-    if (key) prefetchYmaps(key, locale);
     router.push("/checkout/pickup");
+  };
+
+  const openDelivery = () => {
+    router.push("/checkout/delivery");
   };
 
   const saveRecipient = async () => {
@@ -400,6 +459,13 @@ export function CheckoutView() {
   };
 
   const validateDelivery = () => {
+    if (method === "courier") {
+      if (!deliveryAddress?.line1 || !Number.isFinite(deliveryAddress.lat)) {
+        fail(t.requiredField, ["address"]);
+        return false;
+      }
+      return true;
+    }
     if (method !== "bts_pickup") {
       fail(t.requiredField, ["method"]);
       return false;
@@ -412,6 +478,18 @@ export function CheckoutView() {
   };
 
   const shippingPayload = (): ShippingAddress => {
+    if (method === "courier") {
+      return {
+        full_name: fullName,
+        phone: phone.trim(),
+        email: email.trim().toLowerCase(),
+        country: "UZ",
+        city: deliveryAddress?.city || "",
+        line1: deliveryAddress?.line1 || deliveryAddress?.label || "",
+        line2: "",
+        delivery_method: "courier",
+      };
+    }
     const line1 = (pickup?.branch_address || pickup?.branch_name || "").trim();
     return {
       full_name: fullName,
@@ -435,10 +513,12 @@ export function CheckoutView() {
   };
 
   const onPay = useCallback(async () => {
-    if (busy) return;
+    if (busy || holdingCheckout) return;
     clearErrors();
     if (!validateIdent() || !validateDelivery()) return;
 
+    // Snapshot totals/items before flush so the page doesn't blank if the cart clears.
+    freezeCheckoutUi();
     setBusy(true);
     try {
       await flushPending();
@@ -447,6 +527,31 @@ export function CheckoutView() {
         last_name: lastName.trim(),
         phone: formatUzPhone(phone),
       });
+
+      // Seller has no payment methods — create the order immediately (no pay wall).
+      if (!paymentsEnabled) {
+        beginHold();
+        const order = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
+          placeOrder({
+            idempotency_key: idempotency.current,
+            currency,
+            shipping: shippingPayload(),
+          }),
+        );
+        writeQueryCache(`order:detail:${order.id}`, order);
+        markQueryCacheStale("catalog:");
+        invalidateOrdersCaches();
+        markQueryCacheStale("cart:");
+        setPendingPaymentId(null);
+        paymentCartFingerprint.current = null;
+        router.push(`/orders/${order.id}/success`);
+        // Defer cart refresh so checkout fields don't blank before the route change.
+        window.setTimeout(() => {
+          void refreshCart().catch(() => {});
+        }, 600);
+        return;
+      }
+
       const session = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
         startCheckoutPayment({
           idempotency_key: idempotency.current,
@@ -456,14 +561,16 @@ export function CheckoutView() {
         }),
       );
       markQueryCacheStale("catalog:");
-      markQueryCacheStale("orders:");
+      invalidateOrdersCaches();
       if (session.already_paid && session.order_id) {
-        goingToSuccessRef.current = true;
+        beginHold();
         const orderId = session.order_id;
         setPendingPaymentId(null);
         paymentCartFingerprint.current = null;
         router.push(`/orders/${orderId}/success`);
-        void refreshCart().catch(() => {});
+        window.setTimeout(() => {
+          void refreshCart().catch(() => {});
+        }, 600);
         return;
       }
       if (!session.payment_id) {
@@ -477,6 +584,9 @@ export function CheckoutView() {
       openExternalPayUrl(session.pay_url);
       setBusy(false);
     } catch (err) {
+      goingToSuccessRef.current = false;
+      setHoldingCheckout(false);
+      setHoldSnapshot(null);
       const code = err instanceof ClientApiError ? err.code : "";
       const fields = fieldsForCheckoutError(code);
       const message = checkoutMessage(err, t, t.checkoutError);
@@ -485,13 +595,18 @@ export function CheckoutView() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    beginHold,
     busy,
     cartFingerprint,
     currency,
+    deliveryAddress,
     email,
     firstName,
+    freezeCheckoutUi,
+    holdingCheckout,
     method,
     paymentMethod,
+    paymentsEnabled,
     pendingPaymentId,
     phone,
     pickup,
@@ -503,21 +618,34 @@ export function CheckoutView() {
   useEffect(() => {
     if (!pendingPaymentId || busy) return;
 
+    const startedAt = Date.now();
+    let timedOut = false;
+
     const checkPaid = async () => {
+      if (timedOut) return;
+      if (Date.now() - startedAt > PAYMENT_POLL_MAX_MS) {
+        timedOut = true;
+        setPendingPaymentId(null);
+        paymentCartFingerprint.current = null;
+        fail(t.checkoutError || "Payment timed out. Check your orders or try again.", []);
+        return;
+      }
       try {
         const payment = await fetchPayment(pendingPaymentId);
         if (PAID_PAYMENT_STATUSES.has(payment.status) && payment.order_id) {
-          goingToSuccessRef.current = true;
+          if (!holdingCheckout) beginHold();
           const orderId = payment.order_id;
           setPendingPaymentId(null);
           paymentCartFingerprint.current = null;
-          markQueryCacheStale("orders:");
+          invalidateOrdersCaches();
           markQueryCacheStale("cart:");
           router.push(`/orders/${orderId}/success`);
-          void refreshCart().catch(() => {});
+          window.setTimeout(() => {
+            void refreshCart().catch(() => {});
+          }, 600);
         }
       } catch {
-        /* keep waiting */
+        /* transient network — keep polling until timeout */
       }
     };
 
@@ -537,16 +665,22 @@ export function CheckoutView() {
       window.removeEventListener("focus", onVisible);
       window.clearInterval(timer);
     };
-  }, [busy, pendingPaymentId, refreshCart, router]);
+  }, [beginHold, busy, holdingCheckout, pendingPaymentId, refreshCart, router, t.checkoutError]);
   const onPayClick = useCallback(() => {
     void onPay();
   }, [onPay]);
 
   useBottomCta({
-    enabled: !authLoading && !cartLoading && (availableItems.length > 0 || Boolean(pendingPaymentId)),
-    label: t.checkoutPlaceOrder,
-    disabled: busy || availablePaymentMethods.length === 0,
-    loading: busy,
+    enabled:
+      !authLoading &&
+      !cartLoading &&
+      (availableItems.length > 0 ||
+        Boolean(pendingPaymentId) ||
+        holdingCheckout ||
+        Boolean(holdSnapshot)),
+    label: paymentsEnabled ? t.checkoutPlaceOrder : t.checkoutContinue,
+    disabled: busy || holdingCheckout || (paymentsEnabled && availablePaymentMethods.length === 0),
+    loading: busy || holdingCheckout,
     onClick: onPayClick,
     detail: t.amountDue,
     detailValue: formatUsd(total),
@@ -557,26 +691,21 @@ export function CheckoutView() {
     return <CheckoutPageSkeleton />;
   }
 
-  if (availableItems.length === 0 && !pendingPaymentId) return null;
+  // Keep recipient / delivery UI mounted through place-order → success navigation.
+  if (
+    availableItems.length === 0 &&
+    !pendingPaymentId &&
+    !holdingCheckout &&
+    !holdSnapshot &&
+    !busy
+  ) {
+    return null;
+  }
 
   return (
     <>
       <main className="flex min-h-dvh flex-col bg-stone pt-[var(--header-h)]">
-        <div className="px-4 py-5">
-          <div className="mx-auto flex w-full max-w-[48rem] items-baseline justify-between gap-4">
-            <h1 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-              {t.cartDeliveryCarrier}
-            </h1>
-            <LocalizedLink
-              href="/cart"
-              className="link-line shrink-0 pb-0.5 font-sans text-[10px] font-normal uppercase tracking-[0.22em] text-gold"
-            >
-              {t.modifySelection}
-            </LocalizedLink>
-          </div>
-        </div>
-
-        <section className="overflow-hidden rounded-card bg-cream">
+        <section className="overflow-hidden rounded-b-card bg-cream">
           <div className="px-4 py-6">
             <div className="mx-auto w-full max-w-[48rem]">
               <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
@@ -587,19 +716,51 @@ export function CheckoutView() {
                 className="mt-4 grid grid-cols-2 gap-1.5 rounded-control bg-stone p-1"
               >
                 <FulfillmentTab
-                  label={t.fulfillmentPickup}
+                  label={t.fulfillmentCourier}
                   detail={t.shippingComplimentary}
-                  active={method === "bts_pickup"}
-                  onClick={() => setMethod("bts_pickup")}
+                  active={method === "courier"}
+                  onClick={() => setMethod("courier")}
                 />
                 <FulfillmentTab
-                  label={t.fulfillmentCourier}
+                  label={t.fulfillmentPickup}
                   detail={t.checkoutSoon}
                   active={false}
                   disabled
                   onClick={() => undefined}
                 />
               </div>
+
+              {method === "courier" ? (
+                <div className="mt-6 space-y-4">
+                  <CheckoutDetailCard
+                    icon={<MapPin weight="fill" size={20} />}
+                    label={t.deliveryAddressLabel}
+                    value={deliveryValue}
+                    detail={deliveryDetail || undefined}
+                    invalid={errorFields.includes("address")}
+                    footer={
+                      <button
+                        type="button"
+                        className="mt-4 flex h-12 w-full items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--stone)_62%,var(--ink)_16%)] font-sans text-[13px] font-semibold tracking-cta text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--stone)_55%,var(--ink)_22%)]"
+                        onClick={openDelivery}
+                      >
+                        {deliveryAddress?.line1
+                          ? t.chooseAnotherDeliveryAddress
+                          : t.chooseDeliveryAddress}
+                      </button>
+                    }
+                  />
+                  <CheckoutDetailCard
+                    icon={<User weight="fill" size={20} />}
+                    label={t.recipientLabel}
+                    value={fullName || t.recipientAdd}
+                    detail={recipientPhoneDisplay}
+                    invalid={errorFields.includes("firstName") || errorFields.includes("phone")}
+                    onClick={openRecipient}
+                    showChevron
+                  />
+                </div>
+              ) : null}
 
               {method === "bts_pickup" ? (
                 <div className="mt-6 space-y-4">
@@ -641,6 +802,7 @@ export function CheckoutView() {
                 errorFields.includes("region") ||
                 errorFields.includes("city") ||
                 errorFields.includes("branch") ||
+                errorFields.includes("address") ||
                 errorFields.includes("method")) ? (
                 <p className="mt-4 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">
                   {error}
@@ -655,14 +817,16 @@ export function CheckoutView() {
         <section className="overflow-hidden rounded-card bg-cream">
           <div className="px-4 py-6">
             <div className="mx-auto w-full max-w-[48rem]">
-              <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">{deliveryEta}</h2>
+              <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
+                {t.checkoutSelectedProducts}
+              </h2>
               <div className="mt-5 flex gap-2 overflow-x-auto">
                 {availableItems.map((item, index) => {
                   const src = mediaUrl(item.cover ?? undefined);
                   return (
                     <div
                       key={`${item.id}-${index}`}
-                      className="relative aspect-[3/4] w-[3.75rem] shrink-0 overflow-hidden rounded-card bg-stone"
+                      className="relative aspect-square w-[3.75rem] shrink-0 overflow-hidden rounded-card bg-stone"
                     >
                       {src ? (
                         <Cover src={src} alt={item.name} sizes="60px" />
@@ -677,35 +841,40 @@ export function CheckoutView() {
           </div>
         </section>
 
-        <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-
-        <section className="overflow-hidden rounded-card bg-cream">
-          <div className="px-4 py-6">
-            <div className="mx-auto w-full max-w-[48rem]">
-              <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                {t.paymentMethodSection}
-              </h2>
-              <div className="mt-4 space-y-3">
-                {availablePaymentMethods.map((row) => (
-                  <PaymentMethodRow
-                    key={row.id}
-                    name="payment-method"
-                    value={row.id}
-                    label={t[row.labelKey] || row.id}
-                    iconSrc={row.iconSrc}
-                    checked={paymentMethod === row.id}
-                    degraded={row.degraded}
-                    onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
-                  />
-                ))}
+        {paymentsEnabled ? (
+          <>
+            <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
+            <section className="overflow-hidden rounded-card bg-cream">
+              <div className="px-4 py-6">
+                <div className="mx-auto w-full max-w-[48rem]">
+                  <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
+                    {t.paymentMethodSection}
+                  </h2>
+                  <div className="mt-4 space-y-3">
+                    {checkoutPaymentMethods.map((row) => (
+                      <PaymentMethodRow
+                        key={row.id}
+                        name="payment-method"
+                        value={row.id}
+                        label={t[row.labelKey] || row.id}
+                        iconSrc={row.iconSrc}
+                        iconSrcs={row.iconSrcs}
+                        checked={paymentMethod === row.id}
+                        degraded={row.degraded}
+                        disabled={!row.available}
+                        onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
+                      />
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            </section>
+          </>
+        ) : null}
 
         <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
 
-        <section className="flex flex-1 flex-col overflow-hidden rounded-t-card bg-cream pb-[var(--bottom-nav-h)]">
+        <section className="flex flex-1 flex-col overflow-hidden rounded-t-card bg-cream">
           <div className="px-6 py-12">
             <CartSummary
               itemCount={itemCount}

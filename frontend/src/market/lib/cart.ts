@@ -155,7 +155,6 @@ export function readCartCache(): CartPayload | null {
   if (typeof window === "undefined") return null;
   try {
     const accountId = getActiveAccountId();
-    if (!accountId) return null;
     const nextKey = scopedStorageKey(CART_CACHE_BASE, accountId);
     const legacyKey = scopedStorageKey(legacyStorageKey("-cart-cache"), accountId);
     let raw = window.sessionStorage.getItem(nextKey);
@@ -169,7 +168,7 @@ export function readCartCache(): CartPayload | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as CartCachePayload;
     if (!parsed.cart) return null;
-    if (parsed.accountId && parsed.accountId !== accountId) return null;
+    if (parsed.accountId && accountId && parsed.accountId !== accountId) return null;
     return parsed.cart;
   } catch {
     return null;
@@ -180,7 +179,6 @@ export function writeCartCache(cart: CartPayload) {
   if (typeof window === "undefined") return;
   try {
     const accountId = getActiveAccountId();
-    if (!accountId) return;
     const payload: CartCachePayload = { cart, accountId };
     window.sessionStorage.setItem(scopedStorageKey(CART_CACHE_BASE, accountId), JSON.stringify(payload));
   } catch {

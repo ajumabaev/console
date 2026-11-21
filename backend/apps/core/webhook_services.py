@@ -261,7 +261,7 @@ def sync_telegram_critical(*, store: Store, bot: StoreBot, token: str) -> str | 
 
 
 def sync_telegram_profile_only(*, store: Store, bot: StoreBot, token: str) -> bool:
-    """Best-effort setMyName / setMyDescription / setMyCommands (no getMe)."""
+    """Best-effort setMyName / Description / ShortDescription / Commands (no getMe)."""
     ok = True
     name = ((bot.display_name or "").strip() or (store.name or "").strip())[:64]
     if name:
@@ -271,11 +271,21 @@ def sync_telegram_profile_only(*, store: Store, bot: StoreBot, token: str) -> bo
             logger.warning("telegram_set_my_name_failed store_id=%s", store.id)
             ok = False
 
-    description = (bot.description or "").strip()[:512]
+    description = (bot.description or "").strip()
     try:
-        telegram_client.set_my_description(token=token, description=description)
+        telegram_client.set_my_description(token=token, description=description[:512])
     except telegram_client.TelegramApiError:
         logger.warning("telegram_set_my_description_failed store_id=%s", store.id)
+        ok = False
+
+    # Same copy on the bot profile page (Telegram caps short description at 120).
+    try:
+        telegram_client.set_my_short_description(
+            token=token,
+            short_description=description[:120],
+        )
+    except telegram_client.TelegramApiError:
+        logger.warning("telegram_set_my_short_description_failed store_id=%s", store.id)
         ok = False
 
     try:
@@ -300,7 +310,7 @@ def sync_telegram_profile_only(*, store: Store, bot: StoreBot, token: str) -> bo
 
 
 def sync_telegram_profile(*, store: Store, bot: StoreBot, token: str) -> tuple[bool, str | None]:
-    """Best-effort getMe username + setMyName / Description / Commands."""
+    """Best-effort getMe username + setMyName / Description / ShortDescription / Commands."""
     username: str | None = None
     ok = True
     try:

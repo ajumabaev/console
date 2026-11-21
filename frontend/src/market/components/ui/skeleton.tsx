@@ -4,7 +4,7 @@ import { cn } from "@/market/lib/cn";
 
 const PRODUCT_GRID = "grid grid-cols-2 gap-x-3 gap-y-8";
 
-/** Premium shimmer bone — soft accent-tinted sweep (StarPay-style, StoreBox tokens). */
+/** Premium shimmer bone — soft accent-tinted sweep (market tokens). */
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("niko-skeleton", className)} aria-hidden />;
 }
@@ -46,7 +46,7 @@ export function CatalogChipsSkeleton({ count = 5 }: { count?: number }) {
 export function ProductCardSkeleton() {
   return (
     <div className="min-w-0" aria-hidden>
-      <Skeleton className="aspect-[3/4] w-full overflow-hidden rounded-card" />
+      <Skeleton className="aspect-square w-full overflow-hidden rounded-card" />
       <div className="mt-3 space-y-1">
         <Skeleton className="h-3.5 w-1/3" />
         <Skeleton className="h-3 w-3/4" />
@@ -67,9 +67,9 @@ export function OrderCardSkeleton() {
         <Skeleton className="h-6 w-20 shrink-0 rounded-control" />
       </div>
       <div className="flex gap-2 overflow-x-auto border-b border-ink/10 py-4">
-        <Skeleton className="aspect-[3/4] w-[3.75rem] shrink-0 rounded-card" />
-        <Skeleton className="aspect-[3/4] w-[3.75rem] shrink-0 rounded-card" />
-        <Skeleton className="aspect-[3/4] w-[3.75rem] shrink-0 rounded-card" />
+        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
+        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
+        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
       </div>
       <div className="flex items-center justify-between gap-6 pt-5 pb-[25px]">
         <div className="space-y-2">
@@ -113,7 +113,7 @@ export function CartItemRowSkeleton({ showDivider = true }: { showDivider?: bool
     <div className={cn("py-5", showDivider && "border-b border-ink/10")} aria-hidden>
       <div className="flex gap-3.5">
         <div className="relative w-[5.25rem] shrink-0">
-          <Skeleton className="aspect-[3/4] w-full rounded-card" />
+          <Skeleton className="aspect-square w-full rounded-card" />
           <Skeleton className="absolute left-1.5 top-1.5 h-5 w-5 rounded-control" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -273,8 +273,8 @@ export function CheckoutPageSkeleton() {
           <div className="px-4 py-6">
             <Skeleton className="h-4 w-48" />
             <div className="mt-5 flex gap-2">
-              <Skeleton className="aspect-[3/4] w-[3.75rem] shrink-0 rounded-card" />
-              <Skeleton className="aspect-[3/4] w-[3.75rem] shrink-0 rounded-card" />
+              <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
+              <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
             </div>
           </div>
         </div>
@@ -329,7 +329,7 @@ export function ProductPageSkeleton() {
       style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--tg-safe-top, 0px))" }}
     >
       <SkeletonBlock className="rounded-b-card bg-cream" label="Loading product">
-        <Skeleton className="aspect-[3/4] w-full" />
+        <Skeleton className="aspect-square w-full" />
         <div className="px-6 py-12">
           <div className="mx-auto w-full max-w-[34rem]">
             <Skeleton className="h-6 w-[55%]" />
@@ -505,7 +505,7 @@ export function OrderDetailPageSkeleton() {
                 i === 1 && "pb-0",
               )}
             >
-              <Skeleton className="aspect-[3/4] w-[4.25rem] shrink-0 rounded-card" />
+              <Skeleton className="aspect-square w-[4.25rem] shrink-0 rounded-card" />
               <div className="min-w-0 flex-1 space-y-1.5 py-0.5">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-2/3" />

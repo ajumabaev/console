@@ -10,7 +10,7 @@ export function formatEmptyCell(value: string | null | undefined): string {
   return bare || "—";
 }
 
-/** Order number for tables: `SB-1048` (strips leading `#` / `№`). */
+/** Order / invoice public ref: `12394930-0015` (strips leading `#` / `№`). */
 export function formatOrderRef(number: string | null | undefined): string {
   const bare = (number ?? "").trim().replace(/^[#№]+/u, "");
   return bare || "—";

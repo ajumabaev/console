@@ -31,10 +31,10 @@ export const landingUz: LandingContent = {
       onlineLabel: "online",
       cartLabel: "Savat (2)",
       products: [
-        { name: "Naushniklar", price: "450 000 so'm", image: "#DBEAFE" },
-        { name: "Soat", price: "890 000 so'm", image: "#FEF3C7" },
-        { name: "Hoodie", price: "320 000 so'm", image: "#E0E7FF" },
-        { name: "Krossovka", price: "1 200 000 so'm", image: "#D1FAE5" },
+        { name: "Naushniklar", price: "450 000 so'm", image: "/images/landing/headphones.jpg" },
+        { name: "Soat", price: "890 000 so'm", image: "/images/landing/watch.jpg" },
+        { name: "Hoodie", price: "320 000 so'm", image: "/images/landing/hoodie.jpg" },
+        { name: "Krossovka", price: "1 200 000 so'm", image: "/images/landing/sneakers.jpg" },
       ],
       toast: { text: "Yangi buyurtma", amount: "2 097 000 so'm" },
     },
@@ -104,7 +104,7 @@ export const landingUz: LandingContent = {
       ordersValue: "247",
       ordersDelta: "+12%",
       salesLabel: "Sotuvlar",
-      salesValue: "24 900 000 so'm",
+      salesValue: "980 ming so'm",
       salesDelta: "+18%",
       customersLabel: "Mijozlar",
       customersValue: "186",
@@ -130,7 +130,7 @@ export const landingUz: LandingContent = {
         name: "Boshlash",
         priceAmount: "0",
         currency: "UZS",
-        period: "7 kun",
+        period: "14 kun",
         features: [
           "Brend ostida Telegram-bot",
           "50 tagacha tovar",
@@ -209,7 +209,7 @@ export const landingUz: LandingContent = {
     columnTitles: {
       product: "Mahsulot",
       help: "Yordam",
-      social: "Ijtimoiy tarmoqlar",
+      contact: "Bog'lanish",
     },
     columns: {
       product: [
@@ -219,13 +219,25 @@ export const landingUz: LandingContent = {
       ],
       help: [
         { label: "Savollar", href: "#questions" },
-        { label: "Qo'llanma", href: "#" },
-        { label: "Aloqa", href: "#" },
+        { label: "Ishni boshlash", href: "/login" },
+        { label: "Qo'llab-quvvatlash", href: "https://t.me/asadbek_d1v" },
       ],
-      social: [
-        { network: "telegram", href: "#" },
-        { network: "instagram", href: "#" },
-        { network: "youtube", href: "#" },
+      contact: [
+        {
+          channel: "phone",
+          label: "+998 87 848 81 48",
+          href: "tel:+998878488148",
+        },
+        {
+          channel: "telegram",
+          label: "@asadbek_d1v",
+          href: "https://t.me/asadbek_d1v",
+        },
+        {
+          channel: "email",
+          label: "asadbek@jumaabev.com",
+          href: "mailto:asadbek@jumaabev.com",
+        },
       ],
     },
     legal: {

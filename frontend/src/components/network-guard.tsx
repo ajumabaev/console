@@ -24,6 +24,11 @@ function resolveLocale(pathname: string): Locale {
 
 export function NetworkGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname() || "/";
+  // Public storefront (`/s/…`) owns its own market NetworkGuard + StatusPage.
+  if (pathname === "/s" || pathname.startsWith("/s/")) {
+    return <>{children}</>;
+  }
+
   const locale = resolveLocale(pathname);
   const logoAlt = getLandingContent(locale).header.logoAlt;
   const [offline, setOffline] = useState(false);

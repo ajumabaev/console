@@ -74,6 +74,44 @@ function isStorefrontPath(pathname: string): boolean {
 }
 
 /**
+ * Market-only first segments that must never live under `/{locale}/…` (platform).
+ * Soft-nav / cleared slug can emit `/ru/orders` → StoreBox 404; recover via cookie.
+ */
+const MARKET_ROUTE_ROOTS = new Set([
+  "orders",
+  "cart",
+  "catalog",
+  "product",
+  "checkout",
+  "profile",
+  "settings",
+  "search",
+  "about",
+  "contact",
+  "faq",
+  // Platform owns /{locale}/terms|privacy|cookies (landing DocumentPage).
+  // Market copies live only under /s/{slug}/{lang}/… — do not steal them here.
+]);
+
+function isStrayMarketPath(pathname: string): boolean {
+  const segments = pathname.split("/").filter(Boolean);
+  if (segments.length < 2 || !isLocale(segments[0])) return false;
+  return MARKET_ROUTE_ROOTS.has(segments[1]);
+}
+
+function readStoreSlugCookie(request: NextRequest): string | null {
+  const raw = request.cookies.get("storebox-store-slug")?.value;
+  if (!raw) return null;
+  try {
+    const slug = decodeURIComponent(raw).trim().toLowerCase();
+    if (!slug || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug)) return null;
+    return slug;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Tenant host `{slug}.{STOREFRONT_BASE_DOMAIN}` → slug.
  * Apex / www stay on marketing; unset env disables host resolve.
  */
@@ -201,11 +239,13 @@ async function tryRefreshAuthCookies(
   const refresh = request.cookies.get(REFRESH_COOKIE)?.value;
   if (!refresh) return { ok: false, reason: "denied" };
   try {
+    const { internalServiceHeaders } = await import("@/lib/internal-token");
     const res = await fetch(`${backendOrigin()}/api/auth/refresh`, {
       method: "POST",
       headers: {
         Accept: "application/json",
         Cookie: `${REFRESH_COOKIE}=${refresh}`,
+        ...internalServiceHeaders(),
       },
       cache: "no-store",
     });
@@ -346,7 +386,9 @@ export async function proxy(request: NextRequest) {
     const localePrefixOnHost = getLocaleFromPathname(pathname);
     const isDashboardOnHost =
       localePrefixOnHost !== null && isDashboardPath(pathname);
-    if (!alreadyStorefront && !isDashboardOnHost && !localePrefixOnHost) {
+    // Rewrite tenant host paths into /s/{slug}/… — including /{lang}/… storefront
+    // routes (do not treat locale-only prefixes as platform marketing pages).
+    if (!alreadyStorefront && !isDashboardOnHost) {
       const rewriteUrl = request.nextUrl.clone();
       const suffix = pathname === "/" ? "" : pathname;
       rewriteUrl.pathname = `/s/${storefrontSlug}${suffix}`;
@@ -418,6 +460,16 @@ export async function proxy(request: NextRequest) {
 
   const localePrefix = getLocaleFromPathname(pathname);
   if (localePrefix) {
+    // Recover soft-nav that dropped `/s/{slug}` (e.g. `/ru/orders` → StoreBox 404).
+    if (isStrayMarketPath(pathname)) {
+      const storeSlug = readStoreSlugCookie(request);
+      if (storeSlug) {
+        const url = request.nextUrl.clone();
+        url.pathname = `/s/${storeSlug}${pathname}`;
+        return NextResponse.redirect(url, 307);
+      }
+    }
+
     // Status pages must stay ungated to avoid redirect loops.
     if (isStatusPath(pathname)) {
       return NextResponse.next();

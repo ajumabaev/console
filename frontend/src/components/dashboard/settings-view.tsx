@@ -31,6 +31,8 @@ import type {
 } from "@/content/dashboard/settings";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import {
+  downloadBillingInvoiceReceipt,
+  fetchBillingInvoiceStatus,
   fetchBillingSummary,
   fetchMeSettings,
   patchCurrentStore,
@@ -413,18 +415,38 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
 
   const activePlan = billing?.plan ?? me?.plan ?? null;
 
-  const onSelectPlan = async (planCode: PlanCode) => {
+  const onSelectPlan = async (
+    planCode: PlanCode,
+    opts?: { method?: "click" | "payme" },
+  ) => {
     setSelectingPlan(true);
     try {
-      const nextPlan = await selectBillingPlan({ plan_code: planCode });
+      const result = await selectBillingPlan({
+        plan_code: planCode,
+        method: opts?.method,
+      });
       mutateBilling((prev) =>
-        prev ? { ...prev, plan: nextPlan } : { plan: nextPlan, invoices: [] },
+        prev
+          ? {
+              ...prev,
+              plan: result.plan,
+              invoices: result.invoice
+                ? [
+                    result.invoice,
+                    ...prev.invoices.filter((row) => row.id !== result.invoice?.id),
+                  ]
+                : prev.invoices,
+            }
+          : { plan: result.plan, invoices: result.invoice ? [result.invoice] : [] },
       );
       markQueryCacheStale(QUERY_KEYS.meShell);
       markQueryCacheStale(QUERY_KEYS.meSettings);
       markQueryCacheStale(QUERY_KEYS.billingSummary);
-      await reloadBilling();
-      await reloadMe();
+      if (!result.pay_url) {
+        await reloadBilling();
+        await reloadMe();
+      }
+      return result;
     } catch (error: unknown) {
       const detail = apiErrorDetail(error, copy.saveFailed);
       showToast(detail, "error");
@@ -432,6 +454,38 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
     } finally {
       setSelectingPlan(false);
     }
+  };
+
+  const onWaitPaid = async (invoiceId: number) => {
+    const started = Date.now();
+    while (Date.now() - started < 5 * 60 * 1000) {
+      try {
+        const status = await fetchBillingInvoiceStatus(invoiceId);
+        if (status.paid) {
+          mutateBilling((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  plan: status.plan,
+                  invoices: prev.invoices.map((row) =>
+                    row.id === status.invoice.id ? status.invoice : row,
+                  ),
+                }
+              : { plan: status.plan, invoices: [status.invoice] },
+          );
+          markQueryCacheStale(QUERY_KEYS.meShell);
+          markQueryCacheStale(QUERY_KEYS.meSettings);
+          markQueryCacheStale(QUERY_KEYS.billingSummary);
+          await reloadBilling();
+          await reloadMe();
+          return;
+        }
+      } catch {
+        /* keep polling */
+      }
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    throw new Error(copy.saveFailed);
   };
 
   const planSuccessCopy = getDashboardCopy(locale).plan;
@@ -826,10 +880,13 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
                                 >
                                   <RowActionsItem
                                     onClick={() => {
-                                      downloadInvoiceReceipt(
-                                        row,
-                                        copy.billing,
-                                        locale,
+                                      void downloadInvoiceReceipt(row).catch(
+                                        (error: unknown) => {
+                                          showToast(
+                                            apiErrorMessage(error, copy.saveFailed),
+                                            "error",
+                                          );
+                                        },
                                       );
                                       setInvoiceMenuId(null);
                                     }}
@@ -901,38 +958,17 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
         paymentClick={planSuccessCopy.paymentClick}
         paymentPayme={planSuccessCopy.paymentPayme}
         onSelect={onSelectPlan}
+        onWaitPaid={onWaitPaid}
         onClose={() => setPlanModalOpen(false)}
       />
     </div>
   );
 }
 
-function downloadInvoiceReceipt(
-  row: BillingInvoice,
-  billing: SettingsPageCopy["billing"],
-  locale: Locale,
-) {
-  const status = row.status as InvoiceStatusKey;
-  const planName = row.plan_name?.trim() || "";
-  const totalAmount = row.total_amount?.trim() || "";
-  const amountValue = totalAmount || row.amount;
-  const lines = [
-    billing.invoices,
-    `${billing.columns.reference}: ${row.reference}`,
-    `${billing.columns.date}: ${formatLocaleDate(row.date, locale) || row.date}`,
-    `${billing.columns.type}: ${billing.typeSubscription}`,
-    ...(planName ? [`${billing.plan}: ${planName}`] : []),
-    `${billing.columns.status}: ${billing.statuses[status] ?? row.status}`,
-    `${billing.columns.amount}: ${formatUzs(amountValue)}${billing.currencySuffix}`,
-  ];
-  const blob = new Blob([`${lines.join("\n")}\n`], {
-    type: "text/plain;charset=utf-8",
-  });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `${row.reference || `invoice-${row.id}`}.txt`;
-  anchor.click();
-  URL.revokeObjectURL(url);
+async function downloadInvoiceReceipt(row: BillingInvoice) {
+  await downloadBillingInvoiceReceipt(
+    row.id,
+    `${row.reference || `invoice-${row.id}`}.html`,
+  );
 }
 

@@ -6,7 +6,10 @@ import type {
   AnalyticsOverviewResponse,
   AnalyticsProductsResponse,
   AnalyticsSalesResponse,
+  BillingInvoiceStatusResponse,
   BillingSummaryResponse,
+  SelectPlanRequest,
+  SelectPlanResponse,
   BotBroadcastsListResponse,
   BotEventsListResponse,
   BotCommandsListResponse,
@@ -51,8 +54,9 @@ import type {
   PublicConfigResponse,
   MarketSetup,
   PaymentMethodPutRequest,
+  StoreDeliveryPutRequest,
+  StoreDeliveryPutResponse,
   PaymentMethodPutResponse,
-  SelectPlanRequest,
   StoreNotifyPatchRequest,
   StoreNotifyPatchResponse,
   StoreNotifyVerifyRequest,
@@ -116,6 +120,15 @@ export function putPaymentMethod(
   body: PaymentMethodPutRequest,
 ): Promise<PaymentMethodPutResponse> {
   return apiFetch<PaymentMethodPutResponse>("/api/stores/payment-method", {
+    method: "PUT",
+    body,
+  });
+}
+
+export function putStoreDelivery(
+  body: StoreDeliveryPutRequest,
+): Promise<StoreDeliveryPutResponse> {
+  return apiFetch<StoreDeliveryPutResponse>("/api/stores/delivery", {
     method: "PUT",
     body,
   });
@@ -192,11 +205,71 @@ export function fetchBillingSummary(): Promise<BillingSummaryResponse> {
   return apiFetch<BillingSummaryResponse>("/api/billing/summary");
 }
 
-export function selectBillingPlan(body: SelectPlanRequest): Promise<MePlan> {
-  return apiFetch<MePlan>("/api/billing/select-plan", {
+export function selectBillingPlan(body: SelectPlanRequest): Promise<SelectPlanResponse> {
+  return apiFetch<SelectPlanResponse>("/api/billing/select-plan", {
     method: "POST",
     body,
   });
+}
+
+export function fetchBillingInvoiceStatus(
+  invoiceId: number,
+): Promise<BillingInvoiceStatusResponse> {
+  return apiFetch<BillingInvoiceStatusResponse>(
+    `/api/billing/invoices/${invoiceId}/status`,
+  );
+}
+
+export function billingInvoiceReceiptUrl(invoiceId: number): string {
+  return `/api/billing/invoices/${invoiceId}/receipt`;
+}
+
+/** Authenticated receipt download (HTML attachment from billing API). */
+export async function downloadBillingInvoiceReceipt(
+  invoiceId: number,
+  filenameHint?: string,
+): Promise<void> {
+  const path = billingInvoiceReceiptUrl(invoiceId);
+  const doFetch = () =>
+    fetch(path, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      headers: { Accept: "text/html,application/octet-stream,*/*" },
+    });
+
+  let res = await doFetch();
+  if (res.status === 401) {
+    // Soft refresh then retry once (same pattern as apiFetch).
+    try {
+      await fetch("/api/auth/refresh", {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+      });
+    } catch {
+      /* ignore */
+    }
+    res = await doFetch();
+  }
+  if (!res.ok) {
+    throw new ApiError("Could not download receipt", "RECEIPT_DOWNLOAD_FAILED", res.status);
+  }
+  const blob = await res.blob();
+  const disposition = res.headers.get("Content-Disposition") || "";
+  const matched = /filename="?([^";]+)"?/i.exec(disposition);
+  const filename =
+    (matched?.[1] || "").trim() ||
+    (filenameHint || "").trim() ||
+    `invoice-${invoiceId}.html`;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
 export function fetchStoresList(): Promise<StoresListResponse> {

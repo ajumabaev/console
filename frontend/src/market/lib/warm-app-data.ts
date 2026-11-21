@@ -1,6 +1,6 @@
 import { HOME_CATEGORY_SLUGS, type CatalogNav, type ProductList } from "@/market/lib/catalog";
 import { getActiveAccountId } from "@/market/lib/account-local-state";
-import { normalizeApiPath } from "@/market/lib/api-path";
+import { browserApiPath } from "@/market/lib/api-path";
 import { CATALOG_PAGE_SIZE } from "@/market/lib/load-catalog";
 import { fetchOrders, type Order } from "@/market/lib/orders";
 import { fetchQueryCache, writeQueryCache } from "@/market/lib/query-cache";
@@ -30,11 +30,17 @@ function headersFor(locale: string): Record<string, string> {
   };
   const storeSlug = getActiveStoreSlug();
   if (storeSlug) headers["X-Store-Slug"] = storeSlug;
+  try {
+    const initData = (window.Telegram?.WebApp?.initData || "").trim();
+    if (initData) headers["X-Telegram-Init-Data"] = initData;
+  } catch {
+    /* ignore */
+  }
   return headers;
 }
 
 async function getJson<T>(path: string, locale: string): Promise<T> {
-  const res = await fetch(normalizeApiPath(path), {
+  const res = await fetch(browserApiPath(path), {
     headers: headersFor(locale),
     credentials: "same-origin",
   });

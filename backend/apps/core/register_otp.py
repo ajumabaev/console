@@ -67,9 +67,10 @@ def mask_phone(phone_e164: str) -> str:
 
 
 def _is_dev() -> bool:
-    return bool(getattr(settings, "DEBUG", False)) or (
-        getattr(settings, "ENVIRONMENT", "") == "development"
-    )
+    """Dev OTP shortcuts — never when ENVIRONMENT=production."""
+    if getattr(settings, "ENVIRONMENT", "") == "production":
+        return False
+    return bool(getattr(settings, "DEBUG", False))
 
 
 def _cooldown_sec() -> int:
@@ -85,8 +86,8 @@ def start_registration(
     store_name: str | None = None,
     locale: str | None = None,
 ) -> dict[str, Any]:
-    if len(password) < 6:
-        raise ClientError("WEAK_PASSWORD", "Password must be at least 6 characters", 400)
+    if len(password) < 8:
+        raise ClientError("WEAK_PASSWORD", "Password must be at least 8 characters", 400)
 
     phone_e164 = normalize_uz_phone(phone)
     first = (first_name or "").strip()

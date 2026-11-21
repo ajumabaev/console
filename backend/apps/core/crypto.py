@@ -27,14 +27,17 @@ def _derive_fernet_key(raw: str) -> bytes:
 def _fernet() -> Fernet:
     raw = (getattr(settings, "FERNET_KEY", "") or "").strip()
     if not raw:
+        if getattr(settings, "ENVIRONMENT", "") == "production" or not getattr(
+            settings, "DEBUG", True
+        ):
+            raise ImproperlyConfigured("FERNET_KEY is required in production")
         secret = (getattr(settings, "SECRET_KEY", "") or "").strip()
-        if secret:
+        if secret and secret != "unsafe-dev-secret-only-for-local":
             raw = secret
-        elif getattr(settings, "DEBUG", True):
+            logger.warning("FERNET_KEY missing — deriving from SECRET_KEY (dev only)")
+        else:
             raw = "storebox-dev-fernet-fallback"
             logger.warning("FERNET_KEY/SECRET_KEY weak — using dev fallback key")
-        else:
-            raise ImproperlyConfigured("FERNET_KEY or SECRET_KEY is required in production")
     return Fernet(_derive_fernet_key(raw))
 
 

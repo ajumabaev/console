@@ -6,10 +6,10 @@ export type ContactChannels = {
 };
 
 export const DEFAULT_CONTACT: ContactChannels = {
-  email: "hello@storebox.uz",
-  phone: "+998 00 000 00 00",
-  instagram: "https://www.instagram.com/storebox",
-  telegram: "https://t.me/storebox",
+  email: "",
+  phone: "",
+  instagram: "",
+  telegram: "",
 };
 
 export function contactFromCopy(copy: Record<string, string> | undefined): ContactChannels {

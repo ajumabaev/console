@@ -124,3 +124,8 @@ export function useLocaleContext() {
   if (!ctx) throw new Error("useLocaleContext must be used within LocaleProvider");
   return ctx;
 }
+
+/** Safe outside LocaleProvider (root/market not-found, status shells). */
+export function useLocaleContextOptional(): LocaleContextValue | null {
+  return useContext(LocaleContext);
+}

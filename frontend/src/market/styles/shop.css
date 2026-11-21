@@ -1,5 +1,5 @@
 .market-root {
-  /* StoreBox — white/zinc storefront + ink CTA + blue accent */
+  /* Market — white/zinc storefront + ink CTA + blue accent */
   --bg-main: #ffffff;
   --surface: #f4f4f5;
   --text-main: #09090b;
@@ -58,34 +58,53 @@
   .market-root {
     color-scheme: light;
     -webkit-tap-highlight-color: transparent;
-    /* Scroll ok; block pinch / double-tap zoom in WebKit & Telegram WebView. */
-    touch-action: manipulation;
-    -webkit-text-size-adjust: 100%;
-    text-size-adjust: 100%;
-    -webkit-user-select: none;
-    user-select: none;
-    -webkit-touch-callout: none;
-    /* Instant scroll — smooth makes back/restore and Next navigations feel laggy in TG. */
-    scroll-behavior: auto;
-    scroll-padding-top: var(--header-h);
-    scroll-padding-bottom: var(--bottom-nav-h);
     background: var(--bg-main);
   }
 
-  .market-root.tg-webapp {
+  /*
+   * Document scroll like NikoVella. Dashboard globals set overflow-x:auto on
+   * html+body; with height:100% that makes TWO Y-scrollports and kills wheel/touch.
+   * Keep html overflow-y visible; body is the only scroller.
+   * Boot adds .tg-webapp to html only (never .market-root — hydration).
+   */
+  html:has(.market-root),
+  html:has(.market-root) body {
+    scroll-behavior: auto !important;
+    min-width: 0 !important;
+    overscroll-behavior-x: none;
+  }
+
+  html:has(.market-root) {
+    overflow-x: hidden !important;
+    overflow-y: visible !important;
+  }
+
+  html:has(.market-root) body {
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    min-height: 100%;
+    touch-action: manipulation;
+    -webkit-overflow-scrolling: touch;
+    scroll-padding-top: var(--header-h, 3.75rem);
+    scroll-padding-bottom: var(--bottom-nav-h, 5rem);
+  }
+
+  html.tg-webapp:has(.market-root),
+  html.tg-webapp:has(.market-root) body {
     height: 100%;
     overscroll-behavior: none;
   }
 
   /* Native scrollbars follow Telegram theme; app chrome stays light. */
-  .market-root[data-tg-color-scheme="dark"] {
+  html.tg-webapp[data-tg-color-scheme="dark"]:has(.market-root) {
     color-scheme: dark;
   }
 
   .market-root {
     margin: 0;
-    min-height: 100dvh;
-    overflow-x: hidden;
+    min-height: 100%;
+    /* Do not set overflow-x here — it forces overflow-y:auto and steals scroll from body. */
+    overflow: visible;
     background: var(--bg-main);
     color: var(--text-main);
     font-family: var(--font-body), Inter, system-ui, sans-serif;
@@ -95,7 +114,6 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     touch-action: manipulation;
-    overscroll-behavior: none;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     -webkit-user-select: none;
@@ -1004,7 +1022,7 @@
   margin-bottom: 0;
 }
 
-/* Toast — StarPay motion stack, StoreBox chrome */
+/* Toast — StarPay motion stack, market chrome */
 .nv-toast-viewport {
   pointer-events: none;
   position: fixed;
@@ -1031,7 +1049,7 @@
   width: 100%;
   align-items: center;
   gap: 0.75rem;
-  border-radius: var(--radius-pill);
+  border-radius: 9999px;
   border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
   background-color: var(--surface);
   box-shadow: var(--nav-float-shadow);
@@ -1054,7 +1072,8 @@
   width: 2rem;
   height: 2rem;
   border-radius: 9999px;
-  background-color: var(--stone);
+  background-color: color-mix(in srgb, var(--gold) 15%, transparent);
+  color: var(--gold);
 }
 
 .nv-toast__message {

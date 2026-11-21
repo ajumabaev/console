@@ -11,6 +11,7 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 
+import { DashboardContactFab } from "@/components/dashboard/contact-fab";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { PreferenceSync } from "@/components/dashboard/preference-sync";
@@ -39,6 +40,7 @@ import {
   fetchMeShell,
   postNavSeen,
   putPaymentMethod,
+  fetchBillingInvoiceStatus,
   selectBillingPlan,
   uploadMedia,
 } from "@/lib/api-queries";
@@ -92,6 +94,7 @@ const EMPTY_MARKET_SETUP: MarketSetup = {
   has_payment_method: false,
   payment_method: null,
   notify_telegram: "",
+  delivery: { free: true, price: "0" },
 };
 
 function formatUserDisplayName(
@@ -357,7 +360,7 @@ function DashboardShellInner({
   }, [storeQueriesEnabled]);
 
   useLayoutEffect(() => {
-    /* Keep class in sync for soft-nav; first paint is locked by layout boot script. */
+    /* Keep class in sync for soft-nav; first paint is locked by root head boot script. */
     const html = document.documentElement;
     html.classList.add("dashboard-scroll-lock");
     return () => {
@@ -413,22 +416,35 @@ function DashboardShellInner({
     return next;
   };
 
-  const onSelectPlan = async (planCode: PlanCode) => {
+  const applyPlan = (nextPlan: MePlan) => {
+    setPlan(nextPlan);
+    const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+    if (cached) {
+      writeQueryCache(QUERY_KEYS.meShell, { ...cached, plan: nextPlan });
+    }
+    markQueryCacheStale(QUERY_KEYS.meSettings);
+    markQueryCacheStale(QUERY_KEYS.billingSummary);
+  };
+
+  const onSelectPlan = async (
+    planCode: PlanCode,
+    opts?: { method?: "click" | "payme" },
+  ) => {
     setSelectingPlan(true);
     try {
-      const nextPlan = await selectBillingPlan({ plan_code: planCode });
-      setPlan(nextPlan);
-      const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
-      if (cached) {
-        writeQueryCache(QUERY_KEYS.meShell, { ...cached, plan: nextPlan });
+      const result = await selectBillingPlan({
+        plan_code: planCode,
+        method: opts?.method,
+      });
+      applyPlan(result.plan);
+      // Free plans finish here; paid plans keep the modal open until onWaitPaid.
+      if (!result.pay_url) {
+        setHoldPlanSuccess(true);
+        setForcePlanModal(false);
+        setManageOpen(false);
+        await refreshMeShell().catch(() => undefined);
       }
-      markQueryCacheStale(QUERY_KEYS.meSettings);
-      markQueryCacheStale(QUERY_KEYS.billingSummary);
-      // Hold plan success UI before market gate (market has higher z-index).
-      setHoldPlanSuccess(true);
-      setForcePlanModal(false);
-      setManageOpen(false);
-      await refreshMeShell().catch(() => undefined);
+      return result;
     } catch (error: unknown) {
       const detail = apiErrorMessage(error, copy.errors.generic);
       showToast(detail, "error");
@@ -436,6 +452,27 @@ function DashboardShellInner({
     } finally {
       setSelectingPlan(false);
     }
+  };
+
+  const onWaitPaid = async (invoiceId: number) => {
+    const started = Date.now();
+    while (Date.now() - started < 5 * 60 * 1000) {
+      try {
+        const status = await fetchBillingInvoiceStatus(invoiceId);
+        if (status.paid) {
+          applyPlan(status.plan);
+          setHoldPlanSuccess(true);
+          setForcePlanModal(false);
+          setManageOpen(false);
+          await refreshMeShell().catch(() => undefined);
+          return;
+        }
+      } catch {
+        /* keep polling */
+      }
+      await new Promise((r) => setTimeout(r, 2500));
+    }
+    throw new Error(copy.errors.generic);
   };
 
   const onClosePlanModal = () => {
@@ -477,7 +514,13 @@ function DashboardShellInner({
       ) {
         throw error;
       }
-      const detail = apiErrorMessage(error, copy.marketGate.saveFailed);
+      const detail = apiErrorMessage(error, copy.marketGate.saveFailed, {
+        TELEGRAM_GET_ME_FAILED: copy.marketGate.botTokenInvalid,
+        BOT_START_FAILED: copy.marketGate.botStartFailed,
+        BOT_TOKEN_ALREADY_IN_USE: copy.marketGate.botTokenInUse,
+        NOT_FOUND: copy.marketGate.botTokenInvalid,
+        VALIDATION_ERROR: copy.marketGate.validation.botTokenRequired,
+      });
       showToast(detail, "error");
       // Must reject so market-gate stays on form (does not advance to payment).
       throw error instanceof Error ? error : new Error(detail);
@@ -633,6 +676,7 @@ function DashboardShellInner({
           paymentClick={copy.plan.paymentClick}
           paymentPayme={copy.plan.paymentPayme}
           onSelect={onSelectPlan}
+          onWaitPaid={onWaitPaid}
           onClose={onClosePlanModal}
         />
 
@@ -650,6 +694,10 @@ function DashboardShellInner({
           onPublishProduct={onPublishFirstProduct}
           onClose={onCloseMarketModal}
         />
+
+        {pathMatches(pathname, localizePath("/dashboard", pathLocale)) ? (
+          <DashboardContactFab label={copy.header.contactSupport} />
+        ) : null}
       </div>
     </StoreQueriesEnabledProvider>
   );

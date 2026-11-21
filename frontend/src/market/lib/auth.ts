@@ -1,4 +1,4 @@
-import { apiFetch, refreshSession } from "@/market/lib/api";
+import { apiFetch } from "@/market/lib/api";
 
 export type AuthUser = {
   id: number;
@@ -20,15 +20,18 @@ export type AuthUser = {
 type AuthResponse = { user: AuthUser };
 
 export async function fetchMe(): Promise<AuthUser | null> {
-  // Guest → {user:null}; session → {user:{...}}. No 401/204 noise.
-  const first = await apiFetch<{ user: AuthUser | null }>("/me", { skipAuthRefresh: true });
-  if (first?.user?.id) return first.user;
-
-  if (await refreshSession()) {
-    const second = await apiFetch<{ user: AuthUser | null }>("/me", { skipAuthRefresh: true });
-    if (second?.user?.id) return second.user;
+  // Guest → {user:null}; Telegram → {user:{...}}. Do not call dashboard /auth/refresh on null.
+  try {
+    const first = await apiFetch<{ user: AuthUser | null }>("/me", { skipAuthRefresh: true });
+    if (first?.user?.id) return first.user;
+    return null;
+  } catch (error) {
+    const err = error as { status?: number; code?: string };
+    if (err?.status === 401 || err?.status === 404 || err?.code === "AUTH_REQUIRED") {
+      return null;
+    }
+    throw error;
   }
-  return null;
 }
 
 export async function updateMe(payload: {

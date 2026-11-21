@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Literal
 
@@ -25,16 +26,21 @@ from .public_storefront_services import (
     get_public_cart,
     get_public_catalog_nav,
     get_public_catalog_product,
+    get_public_channel_subscription,
     get_public_order,
     get_public_product,
     get_public_search_meta,
     get_public_store_config,
+    get_public_store_me,
     get_public_storefront,
     list_public_banners,
     list_public_catalog_products,
+    list_market_customer_orders,
     list_public_orders,
     list_public_products,
+    list_public_products_by_slugs,
     list_public_related_products,
+    login_public_store_telegram,
     place_public_order,
     resolve_public_store,
     set_public_cart_item_quantity,
@@ -68,6 +74,7 @@ from .services import (
     refresh_session,
     select_store,
 )
+from .store_delivery_services import save_store_delivery_settings
 from .store_notify_services import update_store_notify_telegram, verify_store_notify_telegram
 from .store_payment_services import save_store_payment_method
 from .store_setup_services import complete_store_setup
@@ -153,6 +160,11 @@ class StoreNotifyIn(Schema):
     notify_telegram: str
 
 
+class StoreDeliveryIn(Schema):
+    free: bool = True
+    price: str = "0"
+
+
 class PublicOrderCustomerIn(Schema):
     display_name: str
     phone: str
@@ -189,6 +201,15 @@ class PublicCheckoutShippingIn(Schema):
     line1: str = ""
     line2: str = ""
     delivery_method: str = ""
+    region_code: str = ""
+    region_name: str = ""
+    city_code: str = ""
+    city_name: str = ""
+    district_code: str = ""
+    district_name: str = ""
+    branch_code: str = ""
+    branch_name: str = ""
+    branch_address: str = ""
 
 
 class PublicCheckoutIn(Schema):
@@ -198,12 +219,25 @@ class PublicCheckoutIn(Schema):
     telegram_init_data: str | None = None
 
 
+class PublicCheckoutPayIn(Schema):
+    idempotency_key: str
+    currency: str | None = None
+    shipping: PublicCheckoutShippingIn | None = None
+    method: str
+    telegram_init_data: str | None = None
+
+
 class PublicActivityEventIn(Schema):
     type: str
     at: str | None = None
     product_slug: str | None = None
     category_slug: str | None = None
     quantity: int | None = None
+
+
+class PublicTelegramAuthIn(Schema):
+    timezone: str | None = None
+    locale: str | None = None
 
 
 class PublicActivityEventsIn(Schema):
@@ -323,12 +357,33 @@ def create_public_store_order(request: HttpRequest, slug: str, body: PublicOrder
 
 @router.get("/public/store/{slug}/orders/{number}")
 def get_public_store_order(request: HttpRequest, slug: str, number: str, phone: str | None = None):
-    return _no_store_json(get_public_order(slug, number, phone=phone))
+    init_data = (request.headers.get("X-Telegram-Init-Data") or "").strip() or None
+    return _no_store_json(
+        get_public_order(slug, number, phone=phone, telegram_init_data=init_data)
+    )
 
 
 @router.get("/public/store/{slug}/orders")
-def list_public_store_orders(request: HttpRequest, slug: str, phone: str | None = None):
-    return _no_store_json(list_public_orders(slug, phone=phone))
+def list_public_store_orders(
+    request: HttpRequest,
+    slug: str,
+    phone: str | None = None,
+    page: int = 1,
+    page_size: int = 10,
+    scope: str = "all",
+):
+    init_data = (request.headers.get("X-Telegram-Init-Data") or "").strip() or None
+    # NikoVella market: Telegram identity (+ optional phone guest lookup) with page/scope.
+    return _no_store_json(
+        list_market_customer_orders(
+            slug,
+            telegram_init_data=init_data,
+            phone=phone,
+            page=page,
+            page_size=page_size,
+            scope=scope,
+        )
+    )
 
 
 # --- NikoVella-compatible store-scoped market mirrors ---------------------
@@ -337,6 +392,31 @@ def list_public_store_orders(request: HttpRequest, slug: str, phone: str | None 
 @router.get("/public/store/{slug}/config")
 def get_public_store_cfg(request: HttpRequest, slug: str, locale: str | None = None):
     return _public_json(get_public_store_config(slug, locale=locale), max_age=60)
+
+
+@router.get("/public/store/{slug}/me")
+def public_store_me(request: HttpRequest, slug: str, locale: str | None = None):
+    init_data = (request.headers.get("X-Telegram-Init-Data") or "").strip() or None
+    lang = locale or (request.headers.get("X-Locale") or "").strip() or None
+    return _no_store_json(get_public_store_me(slug, telegram_init_data=init_data, locale=lang))
+
+
+@router.get("/public/store/{slug}/me/channel-subscription")
+def public_store_channel_subscription(request: HttpRequest, slug: str):
+    return _no_store_json(get_public_channel_subscription(slug))
+
+
+@router.post("/public/store/{slug}/auth/telegram")
+def public_store_auth_telegram(request: HttpRequest, slug: str, body: PublicTelegramAuthIn):
+    init_data = (request.headers.get("X-Telegram-Init-Data") or "").strip() or None
+    return _no_store_json(
+        login_public_store_telegram(
+            slug,
+            telegram_init_data=init_data,
+            locale=body.locale,
+            timezone_name=body.timezone,
+        )
+    )
 
 
 @router.get("/public/store/{slug}/catalog/nav")
@@ -362,6 +442,9 @@ def public_catalog_products(
     category: str | None = None,
     category_id: int | None = None,
     sort: str | None = None,
+    color: str | None = None,
+    size: str | None = None,
+    in_stock: bool = False,
     page: int = 1,
     page_size: int = 24,
 ):
@@ -372,9 +455,27 @@ def public_catalog_products(
             category=category,
             category_id=category_id,
             sort=sort,
+            color=color,
+            size=size,
+            in_stock=in_stock,
             page=page,
             page_size=page_size,
         ),
+        max_age=30,
+    )
+
+
+@router.get("/public/store/{slug}/catalog/products/by-slugs")
+def public_catalog_products_by_slugs(
+    request: HttpRequest,
+    slug: str,
+    slugs: str = "",
+    limit: int = 12,
+):
+    """Must stay above `/catalog/products/{key}` so `by-slugs` is not captured as a key."""
+    slug_list = [part.strip() for part in (slugs or "").split(",") if part.strip()]
+    return _public_json(
+        list_public_products_by_slugs(slug, slugs=slug_list, limit=limit),
         max_age=30,
     )
 
@@ -394,12 +495,17 @@ def public_catalog_product(request: HttpRequest, slug: str, key: str):
     return _public_json(get_public_catalog_product(slug, key), max_age=30)
 
 
+def _telegram_init_from_request(request: HttpRequest) -> str:
+    return (request.headers.get("X-Telegram-Init-Data") or "").strip()
+
+
 @router.get("/public/store/{slug}/cart")
 def public_cart_get(request: HttpRequest, slug: str):
     store = resolve_public_store(slug)
     payload, session_key = get_public_cart(
         slug,
         session_key=_cart_session_from_request(request, store.id),
+        telegram_init_data=_telegram_init_from_request(request),
     )
     return _cart_json(payload, store_id=store.id, session_key=session_key)
 
@@ -413,6 +519,7 @@ def public_cart_add(request: HttpRequest, slug: str, body: PublicCartAddIn):
         variant_id=body.variant_id,
         quantity=body.quantity,
         currency=body.currency or None,
+        telegram_init_data=_telegram_init_from_request(request),
     )
     return _cart_json(payload, store_id=store.id, session_key=session_key)
 
@@ -425,6 +532,7 @@ def public_cart_patch(request: HttpRequest, slug: str, item_id: int, body: Publi
         session_key=_cart_session_from_request(request, store.id),
         item_id=item_id,
         quantity=body.quantity,
+        telegram_init_data=_telegram_init_from_request(request),
     )
     return _cart_json(payload, store_id=store.id, session_key=session_key)
 
@@ -435,6 +543,7 @@ def public_cart_delete(request: HttpRequest, slug: str):
     payload, session_key = clear_public_cart(
         slug,
         session_key=_cart_session_from_request(request, store.id),
+        telegram_init_data=_telegram_init_from_request(request),
     )
     return _cart_json(payload, store_id=store.id, session_key=session_key)
 
@@ -463,15 +572,189 @@ def public_activity_events(request: HttpRequest, slug: str, body: PublicActivity
 def public_checkout(request: HttpRequest, slug: str, body: PublicCheckoutIn):
     store = resolve_public_store(slug)
     shipping = body.shipping.model_dump() if body.shipping is not None else None
+    init_data = (body.telegram_init_data or "").strip() or _telegram_init_from_request(request)
     payload, session_key = checkout_public_cart(
         slug,
         session_key=_cart_session_from_request(request, store.id),
         shipping=shipping,
         idempotency_key=body.idempotency_key,
-        telegram_init_data=body.telegram_init_data,
+        telegram_init_data=init_data or None,
         currency=body.currency,
     )
     return _cart_json(payload, store_id=store.id, session_key=session_key, status=201)
+
+
+@router.post("/public/store/{slug}/checkout/pay")
+def public_checkout_pay(request: HttpRequest, slug: str, body: PublicCheckoutPayIn):
+    from .storefront_payment_services import start_storefront_checkout_payment
+
+    store = resolve_public_store(slug)
+    shipping = body.shipping.model_dump() if body.shipping is not None else None
+    init_data = (body.telegram_init_data or "").strip() or _telegram_init_from_request(request)
+    payload, session_key = start_storefront_checkout_payment(
+        slug,
+        session_key=_cart_session_from_request(request, store.id),
+        shipping=shipping,
+        idempotency_key=body.idempotency_key,
+        method=body.method,
+        telegram_init_data=init_data or None,
+        currency=body.currency,
+    )
+    return _cart_json(payload, store_id=store.id, session_key=session_key, status=201)
+
+
+@router.get("/public/store/{slug}/payments/{payment_id}")
+def public_payment_get(request: HttpRequest, slug: str, payment_id: str):
+    from .storefront_payment_services import get_storefront_payment
+
+    return _no_store_json(get_storefront_payment(slug, payment_id))
+
+
+@router.post("/public/payments/inpay/webhook")
+def public_payments_inpay_webhook(request: HttpRequest):
+    """InPay settlement for storefront checkout payments."""
+    import json
+
+    from .payment_methods import inpay_configured, resolve_inpay_webhook_secret
+    from .providers import inpay
+    from .storefront_payment_services import settle_storefront_payment_by_ref
+
+    raw = request.body.decode("utf-8", errors="replace")
+    try:
+        data = json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        return JsonResponse({"ok": False, "detail": "invalid json"}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({"ok": False, "detail": "invalid payload"}, status=400)
+    if not inpay_configured():
+        return JsonResponse({"ok": False}, status=503)
+
+    secret = resolve_inpay_webhook_secret()
+    if not secret:
+        return JsonResponse({"ok": False, "detail": "webhook secret required"}, status=503)
+    header_sig = (
+        request.headers.get("X-Inpay-Signature")
+        or request.headers.get("X-Signature")
+        or request.headers.get("X-Hub-Signature-256")
+        or ""
+    )
+    if not inpay.verify_webhook_signature(raw, header_sig, payload=data):
+        return JsonResponse({"ok": False, "detail": "bad signature"}, status=401)
+
+    nested = data.get("data") if isinstance(data.get("data"), dict) else {}
+    provider_ref = str(
+        data.get("order_id")
+        or data.get("id")
+        or nested.get("order_id")
+        or nested.get("id")
+        or ""
+    ).strip()
+    our_id = str(data.get("merchant_order_id") or nested.get("merchant_order_id") or "").strip()
+    status = str(data.get("status") or nested.get("status") or "").strip().lower()
+    is_paid = bool(data.get("is_paid") or nested.get("is_paid")) or status in {
+        "success",
+        "paid",
+        "succeeded",
+    }
+    if not is_paid:
+        return JsonResponse({"ok": True, "ignored": True})
+
+    payment = None
+    for candidate in (provider_ref, our_id):
+        if not candidate:
+            continue
+        payment = settle_storefront_payment_by_ref(
+            candidate,
+            metadata={"inpay_webhook": data, "inpay_webhook_verified": True},
+        )
+        if payment is not None:
+            break
+    if payment is None:
+        return JsonResponse({"ok": True, "matched": False})
+    return JsonResponse(
+        {
+            "ok": True,
+            "payment_id": str(payment.id),
+            "order_id": payment.order_id,
+        }
+    )
+
+
+def _request_locale(request: HttpRequest) -> str:
+    raw = (request.headers.get("X-Locale") or request.headers.get("Accept-Language") or "ru").strip()
+    code = raw.split(",")[0].strip().lower()[:2]
+    if code in {"en", "ru", "uz"}:
+        return code
+    return "ru"
+
+
+@router.get("/public/store/{slug}/delivery/places/suggest")
+def public_delivery_places_suggest(
+    request: HttpRequest,
+    slug: str,
+    q: str = "",
+    results: int = 8,
+    lat: float | None = None,
+    lng: float | None = None,
+):
+    """Yandex Geosuggest proxy (server key) — Uzbekistan only."""
+    from django.core.cache import cache
+
+    from .yandex_places import suggest_places
+
+    _ = resolve_public_store(slug)
+    locale = _request_locale(request)
+    text = (q or "").strip()
+    limit = max(1, min(int(results or 8), 10))
+    if len(text) < 2:
+        return {"items": []}
+    ull_key = ""
+    if lat is not None and lng is not None:
+        ull_key = f":{round(float(lat), 3)}:{round(float(lng), 3)}"
+    digest = hashlib.sha256(f"{text.casefold()}:{limit}{ull_key}".encode()).hexdigest()[:32]
+    cache_key = f"places:suggest:v2:{locale}:{digest}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return {"items": cached}
+    items = suggest_places(
+        query=text,
+        locale=locale,
+        results=limit,
+        ull_lat=lat,
+        ull_lng=lng,
+    )
+    cache.set(cache_key, items, timeout=600)
+    return {"items": items}
+
+
+@router.get("/public/store/{slug}/delivery/places/geocode")
+def public_delivery_places_geocode(
+    request: HttpRequest,
+    slug: str,
+    q: str = "",
+    uri: str = "",
+):
+    """Yandex Geocoder proxy (server key) — suggest uri and/or address text → lat/lng."""
+    from django.core.cache import cache
+
+    from .yandex_places import geocode_place
+
+    _ = resolve_public_store(slug)
+    locale = _request_locale(request)
+    uri_value = (uri or "").strip()
+    q_value = (q or "").strip()
+    if not uri_value and not q_value:
+        raise ClientError("PLACE_NOT_FOUND", "Place not found", 404)
+    digest = hashlib.sha256(f"{uri_value.casefold()}:{q_value.casefold()}".encode()).hexdigest()[:32]
+    cache_key = f"places:geocode:v3:{locale}:{digest}"
+    cached = cache.get(cache_key)
+    if cached is not None:
+        return cached
+    hit = geocode_place(query=q_value, uri=uri_value, locale=locale)
+    if hit is None:
+        raise ClientError("PLACE_NOT_FOUND", "Place not found", 404)
+    cache.set(cache_key, hit, timeout=1800)
+    return hit
 
 
 @router.post("/auth/register")
@@ -672,6 +955,19 @@ def stores_notify_verify(request: HttpRequest, body: StoreNotifyIn):
         verify_store_notify_telegram(
             store,
             notify_telegram=body.notify_telegram,
+        )
+    )
+
+
+@router.put("/stores/delivery")
+def stores_delivery(request: HttpRequest, body: StoreDeliveryIn):
+    user, store, _membership = require_store_user(request, require_active_plan=True)
+    return _no_store_json(
+        save_store_delivery_settings(
+            store,
+            user_id=user.id,
+            free=body.free,
+            price=body.price,
         )
     )
 

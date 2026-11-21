@@ -89,7 +89,17 @@ def set_my_name(*, token: str, name: str) -> dict[str, Any]:
 
 
 def set_my_description(*, token: str, description: str) -> dict[str, Any]:
+    """Empty-chat blurb («What can this bot do?» / «Что умеет этот бот?»), max 512."""
     return _call(token, "setMyDescription", {"description": description[:512]})
+
+
+def set_my_short_description(*, token: str, short_description: str) -> dict[str, Any]:
+    """Bot profile About / short description on the profile page, max 120."""
+    return _call(
+        token,
+        "setMyShortDescription",
+        {"short_description": short_description[:120]},
+    )
 
 
 def set_my_commands(*, token: str, commands: list[dict[str, str]]) -> dict[str, Any]:

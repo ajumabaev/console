@@ -2,7 +2,6 @@
 
 import { cn } from "@/market/lib/cn";
 import { cartItemsLabel, dictionaries } from "@/market/lib/i18n";
-import { formatCheckoutEtaLabel } from "@/market/lib/orders";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
@@ -38,7 +37,6 @@ export function CartSummary({
   shippingFree,
   total,
   totalLabel,
-  showEta = false,
 }: {
   itemCount: number;
   subtotal: number;
@@ -47,13 +45,10 @@ export function CartSummary({
   total: number;
   /** Defaults to `total` (“Итого”); checkout uses `amountDue` (“К оплате”). */
   totalLabel?: string;
-  /** Cart only — checkout already has a dedicated ETA section. */
-  showEta?: boolean;
 }) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const { formatUsd } = useDisplayCurrency();
-  const etaLabel = showEta ? formatCheckoutEtaLabel(locale) : "";
 
   return (
     <div className="w-full">
@@ -67,7 +62,6 @@ export function CartSummary({
           label={t.shipping}
           value={shippingFree ? t.shippingComplimentary : formatUsd(shipping)}
         />
-        {etaLabel ? <DetailRow label={t.orderArrivesOn} value={etaLabel} /> : null}
       </div>
 
       <div className="mt-8 border-t border-ink/10 pt-6">

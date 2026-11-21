@@ -333,6 +333,12 @@ def create_product(store: Store, data: dict[str, Any]) -> dict[str, Any]:
     if tone is None:
         tone = ""
 
+    has_cover_input = bool(
+        data.get("cover_upload") is not None or data.get("cover_media_id") or data.get("cover_url")
+    )
+    if not has_cover_input:
+        raise ClientError("VALIDATION_ERROR", "At least one product photo is required", 422)
+
     product = Product.objects.create(
         store=store,
         category=category,
@@ -343,15 +349,15 @@ def create_product(store: Store, data: dict[str, Any]) -> dict[str, Any]:
         status=status,
         tone=str(tone)[:16],
     )
-    # Optional media path when UI/upload is wired (cover_media_id / cover_upload / cover_url).
-    if data.get("cover_upload") is not None or data.get("cover_media_id") or data.get("cover_url"):
-        attach_product_cover(
-            product,
-            upload=data.get("cover_upload"),
-            media_id=str(data["cover_media_id"]) if data.get("cover_media_id") else None,
-            external_url=str(data["cover_url"]) if data.get("cover_url") else None,
-        )
+    attach_product_cover(
+        product,
+        upload=data.get("cover_upload"),
+        media_id=str(data["cover_media_id"]) if data.get("cover_media_id") else None,
+        external_url=str(data["cover_url"]) if data.get("cover_url") else None,
+    )
     product = Product.objects.select_related("category", "cover").get(pk=product.pk)
+    if not product.cover_id:
+        raise ClientError("VALIDATION_ERROR", "At least one product photo is required", 422)
     return serialize_product_detail(product)
 
 
@@ -403,6 +409,8 @@ def update_product(store: Store, product_id: int, data: dict[str, Any]) -> dict[
             external_url=str(data["cover_url"]) if data.get("cover_url") else None,
         )
     product = Product.objects.select_related("category", "cover").get(pk=product.pk)
+    if not product.cover_id:
+        raise ClientError("VALIDATION_ERROR", "At least one product photo is required", 422)
     return serialize_product_detail(product)
 
 
