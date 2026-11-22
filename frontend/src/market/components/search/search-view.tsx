@@ -38,7 +38,7 @@ export function SearchView({
 
   const [draft, setDraft] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery.trim());
-  const [sort, setSort] = useState<SearchSort>("recommended");
+  const [sort, setSort] = useState<SearchSort>("newest");
   const [pickedCategories, setPickedCategories] = useState<string[]>([]);
   const [colors, setColors] = useState<string[]>([]);
   const [sizes, setSizes] = useState<string[]>([]);
@@ -51,7 +51,7 @@ export function SearchView({
     (!searching && !initialQuery) ||
     (searching &&
       query === initialQuery.trim() &&
-      sort === "recommended" &&
+      sort === "newest" &&
       pickedCategories.length === 0 &&
       colors.length === 0 &&
       sizes.length === 0 &&
@@ -82,7 +82,7 @@ export function SearchView({
 
   useEffect(() => {
     if (searching) return;
-    setSort("recommended");
+    setSort("newest");
     setPickedCategories([]);
     setColors([]);
     setSizes([]);
@@ -98,7 +98,7 @@ export function SearchView({
 
   const key = searching
     ? `search:${locale}:${query}:${sort}:${pickedCategories.join(",")}:${colors.join(",")}:${sizes.join(",")}:${inStock ? 1 : 0}`
-    : `search:${locale}:recommended`;
+    : `search:${locale}:newest`;
 
   const fetchPage = useCallback(
     async (page: number, pageSize: number) => {
@@ -107,7 +107,7 @@ export function SearchView({
           page,
           pageSize,
           q: searching ? query : undefined,
-          sort: searching ? sort : "recommended",
+          sort: searching ? sort : "newest",
           category: searching && pickedCategories.length ? pickedCategories.join(",") : undefined,
           color: searching && colors.length ? colors.join(",") : undefined,
           size: searching && sizes.length ? sizes.join(",") : undefined,

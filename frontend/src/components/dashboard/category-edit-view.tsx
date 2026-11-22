@@ -103,6 +103,8 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
   const [isActive, setIsActive] = useState(true);
   const [baseline, setBaseline] = useState({
     name: "",
+    description: "",
+    parentId: "",
     isActive: true,
   });
   const [saving, setSaving] = useState(false);
@@ -114,14 +116,21 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
     if (!data) return;
     const nextName = data.name || "";
     const nextActive = Boolean(data.is_active);
+    const nextDescription = data.description || "";
+    const nextParentId =
+      data.parent_id != null && data.parent_id !== categoryId
+        ? String(data.parent_id)
+        : "";
     setName(nextName);
     setBaseline({
       name: nextName,
+      description: nextDescription,
+      parentId: nextParentId,
       isActive: nextActive,
     });
     setIsActive(nextActive);
-    setDescription("");
-    setParentId("");
+    setDescription(nextDescription);
+    setParentId(nextParentId);
     setNameError(undefined);
     setConfirmDelete(false);
   }, [data]);
@@ -142,7 +151,10 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
 
   const busy = saving || deleting;
   const dirty =
-    name.trim() !== baseline.name.trim() || isActive !== baseline.isActive;
+    name.trim() !== baseline.name.trim() ||
+    description !== baseline.description ||
+    parentId !== baseline.parentId ||
+    isActive !== baseline.isActive;
 
   const onCancel = () => {
     router.push("/dashboard/categories");
@@ -159,17 +171,28 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
     try {
       const next = await patchCategory(categoryId, {
         name: name.trim(),
+        description: description.trim(),
+        parent_id: parentId ? Number(parentId) : null,
         is_active: isActive,
       });
+      const savedParentId =
+        next.parent_id != null && next.parent_id !== categoryId
+          ? String(next.parent_id)
+          : "";
       setBaseline({
         name: next.name || "",
+        description: next.description || "",
+        parentId: savedParentId,
         isActive: Boolean(next.is_active),
       });
       setName(next.name || "");
+      setDescription(next.description || "");
+      setParentId(savedParentId);
       setIsActive(Boolean(next.is_active));
       markQueryCacheStale(QUERY_KEYS.categories);
       markQueryCacheStale(QUERY_KEYS.category(categoryId));
       showToast(copy.toasts.saved, "success");
+      router.push("/dashboard/categories");
     } catch (error: unknown) {
       if (error instanceof ApiError && error.code === "CATEGORY_NAME_TAKEN") {
         showToast(copy.toasts.nameTaken, "error");

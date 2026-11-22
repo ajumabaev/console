@@ -10,6 +10,8 @@ export type PaymentMethod = {
   labelKey: string;
   iconSrc?: string;
   iconSrcs?: string[];
+  /** Phosphor icon for card (no Visa/Mastercard art). */
+  iconPhosphor?: "credit-card";
 };
 
 export type PaymentMethodAvailability = {
@@ -20,6 +22,7 @@ export type PaymentMethodAvailability = {
   labelKey: string;
   iconSrc?: string;
   iconSrcs?: string[];
+  iconPhosphor?: "credit-card";
 };
 
 /** Card first when pay UI is shown; Click/Payme mirror NikoVella (often unavailable). */
@@ -27,7 +30,7 @@ export const PAYMENT_METHODS: PaymentMethod[] = [
   {
     id: "card",
     labelKey: "paymentMethodCard",
-    iconSrcs: ["/images/payments/visa.svg", "/images/payments/mastercard.svg"],
+    iconPhosphor: "credit-card",
   },
   { id: "click", labelKey: "paymentMethodClick", iconSrc: "/images/payments/click.svg" },
   { id: "payme", labelKey: "paymentMethodPayme", iconSrc: "/images/payments/payme.svg" },
@@ -60,6 +63,7 @@ export function resolvePaymentMethods(
       labelKey: meta.labelKey,
       iconSrc: meta.iconSrc,
       iconSrcs: meta.iconSrcs,
+      iconPhosphor: meta.iconPhosphor,
       available: false,
       degraded: false,
     }));
@@ -72,6 +76,7 @@ export function resolvePaymentMethods(
       labelKey: meta.labelKey,
       iconSrc: meta.iconSrc,
       iconSrcs: meta.iconSrcs,
+      iconPhosphor: meta.iconPhosphor,
       available: row?.available ?? false,
       degraded: row?.degraded ?? false,
     };

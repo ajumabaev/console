@@ -1,4 +1,6 @@
-import { apiFetch } from "@/market/lib/api";
+import { apiFetch, ClientApiError } from "@/market/lib/api";
+
+export type CustomerAccessStatus = "active" | "frozen" | "blocked";
 
 export type AuthUser = {
   id: number;
@@ -15,7 +17,18 @@ export type AuthUser = {
   telegram_username?: string;
   telegram_first_name?: string;
   telegram_last_name?: string;
+  access_status?: CustomerAccessStatus;
+  is_frozen?: boolean;
+  is_blocked?: boolean;
 };
+
+export function customerCanShop(user: AuthUser | null | undefined): boolean {
+  if (!user?.id) return true;
+  const status = user.access_status;
+  if (status === "frozen" || status === "blocked") return false;
+  if (user.is_frozen || user.is_blocked) return false;
+  return true;
+}
 
 type AuthResponse = { user: AuthUser };
 
@@ -26,6 +39,9 @@ export async function fetchMe(): Promise<AuthUser | null> {
     if (first?.user?.id) return first.user;
     return null;
   } catch (error) {
+    if (error instanceof ClientApiError && error.code === "CUSTOMER_BLOCKED") {
+      throw error;
+    }
     const err = error as { status?: number; code?: string };
     if (err?.status === 401 || err?.status === 404 || err?.code === "AUTH_REQUIRED") {
       return null;

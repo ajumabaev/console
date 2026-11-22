@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { CustomerFrozenBanner } from "@/market/components/layout/customer-frozen-banner";
 import { DevSkeletonGate } from "@/market/components/dev/dev-skeleton-gate";
 import { AppHeader } from "@/market/components/layout/app-header";
 import { MobileBottomNav } from "@/market/components/layout/mobile-bottom-nav";
@@ -51,6 +52,7 @@ export function ShopChrome({
 
   return (
     <>
+      <CustomerFrozenBanner />
       {showHeader ? <AppHeader /> : null}
       <DevSkeletonGate>{children}</DevSkeletonGate>
       {showBottomNav ? (

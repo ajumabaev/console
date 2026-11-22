@@ -1,3 +1,5 @@
+import { CreditCard } from "@phosphor-icons/react";
+
 import { cn } from "@/market/lib/cn";
 
 export function PaymentMethodRow({
@@ -6,6 +8,7 @@ export function PaymentMethodRow({
   label,
   iconSrc,
   iconSrcs,
+  iconPhosphor,
   checked,
   degraded,
   disabled,
@@ -16,6 +19,7 @@ export function PaymentMethodRow({
   label: string;
   iconSrc?: string;
   iconSrcs?: string[];
+  iconPhosphor?: "credit-card";
   checked: boolean;
   degraded?: boolean;
   disabled?: boolean;
@@ -55,6 +59,9 @@ export function PaymentMethodRow({
       />
       <span className="min-w-0 flex-1 font-sans text-[13px] font-normal tracking-wide text-ink">{label}</span>
       <span className="flex shrink-0 items-center justify-end gap-2">
+        {iconPhosphor === "credit-card" ? (
+          <CreditCard weight="duotone" size={24} className="text-ink" aria-hidden />
+        ) : null}
         {icons.map((src) => (
           <img
             key={src}

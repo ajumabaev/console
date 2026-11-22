@@ -31,8 +31,15 @@ import {
   confirmPhoneVerification,
   requestPhoneAuth,
   confirmPhoneAuth,
+  customerCanShop,
   type AuthUser,
 } from "@/market/lib/auth";
+import {
+  clearCustomerBlocked,
+  isCustomerBlocked,
+  subscribeCustomerBlocked,
+} from "@/market/lib/customer-blocked-store";
+import { setCustomerAccessCanShop } from "@/market/lib/customer-access-store";
 import { apiFetch, ClientApiError, ensureSession } from "@/market/lib/api";
 import { accountScopeId, setActiveAccountId } from "@/market/lib/account-local-state";
 import { buildPreferencePatch, canPatchMarketProfile } from "@/market/lib/preference-sync";
@@ -123,6 +130,8 @@ type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
   boot: BootState;
+  /** False when CRM froze the store customer (browse-only). */
+  canShop: boolean;
   requireAuth: () => boolean;
   login: (email: string, password: string) => Promise<void>;
   registerRequest: (payload: { email?: string; phone?: string }) => Promise<void>;
@@ -225,6 +234,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async (next: AuthUser) => {
       releaseLogoutHold();
       clearSessionExpired();
+      clearCustomerBlocked();
       setUser(next);
       setDisplayUser(next);
       setBoot("ready");
@@ -310,7 +320,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           } catch (error) {
             const err = error as ClientApiError;
-            if (err?.code === "USER_BLOCKED") {
+            if (err?.code === "USER_BLOCKED" || err?.code === "CUSTOMER_BLOCKED") {
               if (active) setBoot("blocked");
               return;
             }
@@ -349,7 +359,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (error) {
           const err = error as ClientApiError;
-          if (err?.code === "USER_BLOCKED") {
+          if (err?.code === "USER_BLOCKED" || err?.code === "CUSTOMER_BLOCKED") {
             if (active) setBoot("blocked");
             return;
           }
@@ -378,7 +388,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           kickWarmAppData(login.user.locale || locale, login.user.id);
         } catch (error) {
           const err = error as ClientApiError;
-          if (err?.code === "USER_BLOCKED") {
+          if (err?.code === "USER_BLOCKED" || err?.code === "CUSTOMER_BLOCKED") {
             if (active) setBoot("blocked");
             return;
           }
@@ -734,11 +744,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!logoutHoldRef.current) setDisplayUser(next);
   }, []);
 
+  const canShop = useMemo(() => customerCanShop(displayUser), [displayUser]);
+
+  useEffect(() => {
+    setCustomerAccessCanShop(canShop);
+  }, [canShop]);
+
   const value = useMemo(
     () => ({
       user: displayUser,
       loading,
       boot,
+      canShop,
       requireAuth,
       login,
       registerRequest,
@@ -767,6 +784,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayUser,
       loading,
       boot,
+      canShop,
       requireAuth,
       login,
       registerRequest,
@@ -798,6 +816,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isSessionExpired,
     () => false,
   );
+  const runtimeCustomerBlocked = useSyncExternalStore(
+    subscribeCustomerBlocked,
+    isCustomerBlocked,
+    () => false,
+  );
 
   const supportUrl = contact.telegram || (contact.email ? `mailto:${contact.email}` : null);
 
@@ -827,7 +850,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  if (boot === "blocked") {
+  if (boot === "blocked" || runtimeCustomerBlocked) {
     return (
       <StatusPage
         kind="blocked"

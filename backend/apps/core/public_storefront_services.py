@@ -52,7 +52,7 @@ CART_COOKIE_PREFIX = "storebox_cart_"
 CART_TTL_SEC = 7 * 24 * 60 * 60
 CART_REDIS_PREFIX = "storebox:cart:v1"
 CHECKOUT_IDEM_TTL_SEC = 24 * 60 * 60
-ALLOWED_CATALOG_SORTS = frozenset({"recommended", "newest", "price_asc", "price_desc"})
+ALLOWED_CATALOG_SORTS = frozenset({"newest", "price_asc", "price_desc", "recommended"})
 DEFAULT_SITE_COPY: dict[str, str] = {
     "contact.email": "",
     "contact.phone": "",
@@ -425,6 +425,9 @@ def place_public_order(
     shipping: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     store = resolve_public_store(slug)
+    from .store_customer_access import gate_public_store_customer
+
+    gate_public_store_customer(slug, telegram_init_data, mode="mutate")
     phone = _normalize_public_phone(customer.get("phone"), required=True)
     display_name = customer.get("display_name") or ""
     ship = shipping if isinstance(shipping, dict) else {}
@@ -629,11 +632,14 @@ def list_market_customer_orders(
     Prefer Telegram Mini App identity; fall back to phone lookup for guest tracking.
     """
     store = resolve_public_store(slug)
+    from .store_customer_access import enforce_customer_access
+
     normalize_legacy_order_numbers(store)
     customer: StoreCustomer | None = None
     tg_user = _soft_telegram_user(store, telegram_init_data)
     if tg_user is not None:
         customer = sync_customer_from_telegram(store, tg_user)
+        enforce_customer_access(customer, mode="read")
     elif phone:
         phone_e164 = _normalize_public_phone(phone, required=True)
         customer = StoreCustomer.objects.filter(store_id=store.id, phone=phone_e164).first()
@@ -691,7 +697,10 @@ def get_public_order(
     qs = _public_orders_qs(store.id)
     tg_user = _soft_telegram_user(store, telegram_init_data)
     if tg_user is not None:
+        from .store_customer_access import enforce_customer_access
+
         customer = sync_customer_from_telegram(store, tg_user)
+        enforce_customer_access(customer, mode="read")
         order = qs.filter(customer_id=customer.id, number=cleaned_number).first()
         if order is None and cleaned_number.isdigit():
             order = qs.filter(customer_id=customer.id, pk=int(cleaned_number)).first()
@@ -770,7 +779,7 @@ def _serialize_market_product_card(product: Product, *, currency: str = "UZS") -
         "slug": _product_key(product),
         "sku": product.sku,
         "name": product.name,
-        "subtitle": "",
+        "subtitle": (product.subtitle or "").strip(),
         "brand": None,
         "category": (
             {"slug": product.category.slug, "name": product.category.name}
@@ -784,7 +793,7 @@ def _serialize_market_product_card(product: Product, *, currency: str = "UZS") -
         "price_from_usd": amount,
         # Boolean only — never leak raw stock counts to the market UI.
         "in_stock": sellable,
-        "is_featured": False,
+        "is_featured": bool(product.is_featured),
     }
 
 
@@ -806,7 +815,7 @@ def _serialize_market_product_detail(product: Product, store: Store) -> dict[str
     }
     card.update(
         {
-            "description": (product.tone or "").strip(),
+            "description": (product.description or "").strip(),
             "care": "",
             "ingredients": "",
             "variants": [variant],
@@ -904,17 +913,19 @@ def list_public_catalog_products(
     # Public catalog is already sellable-only; keep the flag for NikoVella search parity.
     _ = (color, size, in_stock)
 
-    sort_key = (sort or "recommended").strip().lower()
-    if sort_key not in ALLOWED_CATALOG_SORTS:
+    sort_key = (sort or "newest").strip().lower()
+    if sort_key in {"recommendations"}:
         sort_key = "recommended"
-    if sort_key == "newest":
-        qs = qs.order_by("-created_at", "-id")
-    elif sort_key == "price_asc":
+    if sort_key not in ALLOWED_CATALOG_SORTS:
+        sort_key = "newest"
+    if sort_key == "price_asc":
         qs = qs.order_by("price", "id")
     elif sort_key == "price_desc":
         qs = qs.order_by("-price", "id")
+    elif sort_key == "recommended":
+        qs = qs.order_by("-is_featured", "-created_at", "-id")
     else:
-        qs = qs.order_by("-created_at", "id")
+        qs = qs.order_by("-created_at", "-id")
 
     items_raw, total, page, page_size = paginate_queryset(qs, page=page, page_size=page_size)
     currency = (store.currency or "UZS").upper()
@@ -938,15 +949,22 @@ def list_public_related_products(slug: str, key: str, *, limit: int = 4) -> dict
     seen: set[int] = set()
 
     if source.category_id:
-        for product in qs.filter(category_id=source.category_id).order_by("-created_at", "-id")[
-            : limit_n * 2
-        ]:
+        cat_qs = qs.filter(category_id=source.category_id)
+        for product in cat_qs.filter(is_featured=True).order_by("-created_at", "-id")[: limit_n * 2]:
             if product.pk in seen:
                 continue
             seen.add(product.pk)
             picked.append(product)
             if len(picked) >= limit_n:
                 break
+        if len(picked) < limit_n:
+            for product in cat_qs.filter(is_featured=False).order_by("-created_at", "-id")[: limit_n * 2]:
+                if product.pk in seen:
+                    continue
+                seen.add(product.pk)
+                picked.append(product)
+                if len(picked) >= limit_n:
+                    break
 
     if len(picked) < limit_n:
         for product in qs.order_by("-created_at", "-id")[: limit_n * 2]:
@@ -1023,6 +1041,7 @@ def list_public_banners(slug: str, *, placement: str = "") -> list[dict[str, Any
 
 def _serialize_public_customer(customer: StoreCustomer, *, locale: str = "en") -> dict[str, Any]:
     """NikoVella-shaped AuthUser for market `/me` (store customer, not dashboard User)."""
+    from .store_customer_access import customer_access_status
     display = (customer.display_name or "").strip()
     if not display:
         parts = [customer.first_name or "", customer.last_name or ""]
@@ -1045,6 +1064,9 @@ def _serialize_public_customer(customer: StoreCustomer, *, locale: str = "en") -
         "telegram_username": customer.username or "",
         "telegram_first_name": customer.first_name or "",
         "telegram_last_name": customer.last_name or "",
+        "access_status": customer_access_status(customer),
+        "is_frozen": bool(customer.is_frozen),
+        "is_blocked": bool(customer.is_blocked),
     }
 
 
@@ -1060,6 +1082,9 @@ def get_public_store_me(
     if tg_user is None:
         return {"user": None}
     customer = sync_customer_from_telegram(store, tg_user)
+    from .store_customer_access import enforce_customer_access
+
+    enforce_customer_access(customer, mode="any")
     return {"user": _serialize_public_customer(customer, locale=locale or "en")}
 
 
@@ -1080,6 +1105,9 @@ def login_public_store_telegram(
     if tg_user is None:
         raise ClientError("TELEGRAM_INVALID", "Invalid Telegram init data", 401)
     customer = sync_customer_from_telegram(store, tg_user)
+    from .store_customer_access import enforce_customer_access
+
+    enforce_customer_access(customer, mode="any")
     return {"user": _serialize_public_customer(customer, locale=locale or "en")}
 
 
@@ -1426,6 +1454,9 @@ def get_public_cart(
     session_key: str,
     telegram_init_data: str | None = None,
 ) -> tuple[dict[str, Any], str]:
+    from .store_customer_access import gate_public_store_customer
+
+    gate_public_store_customer(slug, telegram_init_data, mode="read")
     store = resolve_public_store(slug)
     state, key, customer_id = _open_cart_state(
         store,
@@ -1447,6 +1478,9 @@ def add_public_cart_item(
     currency: str | None = None,
     telegram_init_data: str | None = None,
 ) -> tuple[dict[str, Any], str]:
+    from .store_customer_access import gate_public_store_customer
+
+    gate_public_store_customer(slug, telegram_init_data, mode="mutate")
     store = resolve_public_store(slug)
     if quantity < 1:
         raise ClientError("INVALID_QUANTITY", "Quantity must be at least 1", 400)
@@ -1490,6 +1524,9 @@ def set_public_cart_item_quantity(
     quantity: int,
     telegram_init_data: str | None = None,
 ) -> tuple[dict[str, Any], str]:
+    from .store_customer_access import gate_public_store_customer
+
+    gate_public_store_customer(slug, telegram_init_data, mode="mutate")
     store = resolve_public_store(slug)
     state, key, customer_id = _open_cart_state(
         store,
@@ -1527,6 +1564,9 @@ def clear_public_cart(
     session_key: str,
     telegram_init_data: str | None = None,
 ) -> tuple[dict[str, Any], str]:
+    from .store_customer_access import gate_public_store_customer
+
+    gate_public_store_customer(slug, telegram_init_data, mode="mutate")
     store = resolve_public_store(slug)
     state, key, customer_id = _open_cart_state(
         store,
@@ -1628,6 +1668,9 @@ def checkout_public_cart(
     telegram_init_data: str | None = None,
     currency: str | None = None,
 ) -> tuple[dict[str, Any], str]:
+    from .store_customer_access import gate_public_store_customer
+
+    gate_public_store_customer(slug, telegram_init_data, mode="mutate")
     store = resolve_public_store(slug)
     state, key, customer_id = _open_cart_state(
         store,

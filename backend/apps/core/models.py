@@ -336,8 +336,16 @@ class AppConfig(models.Model):
 
 class Category(models.Model):
     store = models.ForeignKey(Store, on_delete=models.CASCADE, related_name="categories")
+    parent = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="children",
+    )
     name = models.CharField(max_length=128)
     slug = models.SlugField(max_length=140)
+    description = models.CharField(max_length=1000, blank=True, default="")
     sort_order = models.IntegerField(default=0, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -386,6 +394,9 @@ class Product(models.Model):
         db_index=True,
     )
     tone = models.CharField(max_length=16, blank=True, default="")
+    subtitle = models.CharField(max_length=255, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    is_featured = models.BooleanField(default=False, db_index=True)
     cover = models.ForeignKey(
         MediaAsset,
         null=True,

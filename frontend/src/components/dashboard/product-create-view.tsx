@@ -243,7 +243,9 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
         // Unlimited → high cap (≥1). Limited → validated qty ≥ 1.
         stock: limitedStock ? Number(stock || "0") : UNLIMITED_STOCK_SENTINEL,
         status: mode === "draft" ? "archived" : status,
-        tone: null,
+        subtitle: shortDescription.trim(),
+        description: fullDescription.trim(),
+        is_featured: recommendations,
         cover_media_id: media.id,
       });
       markQueryCacheStale(QUERY_KEYS.products);

@@ -67,6 +67,7 @@ def serialize_category_list(cat: Category, *, products_count: int) -> dict[str, 
         "products_count": products_count,
         "is_active": cat.is_active,
         "sort_order": cat.sort_order,
+        "parent_id": cat.parent_id,
     }
 
 
@@ -75,6 +76,7 @@ def serialize_category_detail(cat: Category, *, products_count: int) -> dict[str
     data.update(
         {
             "slug": cat.slug,
+            "description": cat.description or "",
             "created_at": iso_dt(cat.created_at),
             "updated_at": iso_dt(cat.updated_at),
         }
@@ -94,6 +96,9 @@ def serialize_product_list(product: Product) -> dict[str, Any]:
         "stock": product.stock,
         "status": product.status,
         "tone": product.tone or None,
+        "subtitle": product.subtitle or "",
+        "description": product.description or "",
+        "is_featured": bool(product.is_featured),
         "cover_url": cover or None,
     }
 
@@ -143,6 +148,44 @@ def get_category(store: Store, category_id: int) -> dict[str, Any]:
     return serialize_category_detail(cat, products_count=counts.get(cat.id, 0))
 
 
+def _category_descendant_ids(store_id: int, category_id: int) -> set[int]:
+    """All direct/indirect children of category_id within the store."""
+    seen: set[int] = set()
+    frontier = [category_id]
+    while frontier:
+        rows = list(
+            Category.objects.filter(store_id=store_id, parent_id__in=frontier).values_list("id", flat=True)
+        )
+        next_ids = [int(r) for r in rows if int(r) not in seen]
+        seen.update(next_ids)
+        frontier = next_ids
+    return seen
+
+
+def _resolve_parent_category(store: Store, parent_id: int | None) -> Category | None:
+    if parent_id is None:
+        return None
+    parent = Category.objects.filter(store_id=store.id, pk=int(parent_id)).first()
+    if parent is None:
+        raise ClientError("CATEGORY_NOT_FOUND", "Parent category not found", 404)
+    return parent
+
+
+def _assert_category_parent_valid(
+    store_id: int,
+    *,
+    category_id: int | None,
+    parent_id: int | None,
+) -> None:
+    if parent_id is None:
+        return
+    pid = int(parent_id)
+    if category_id is not None and pid == category_id:
+        raise ClientError("VALIDATION_ERROR", "Category cannot be its own parent", 422)
+    if category_id is not None and pid in _category_descendant_ids(store_id, category_id):
+        raise ClientError("VALIDATION_ERROR", "Parent cannot be a child of this category", 422)
+
+
 def _assert_category_name_available(
     store_id: int,
     name: str,
@@ -163,16 +206,23 @@ def create_category(
     name: str,
     is_active: bool = True,
     sort_order: int | None = None,
+    description: str | None = None,
+    parent_id: int | None = None,
 ) -> dict[str, Any]:
     cleaned = (name or "").strip()
     if not cleaned:
         raise ClientError("VALIDATION_ERROR", "Name is required", 422)
     _assert_category_name_available(store.id, cleaned)
+    _assert_category_parent_valid(store.id, category_id=None, parent_id=parent_id)
+    parent = _resolve_parent_category(store, parent_id)
+    desc = (description or "").strip()[:1000]
     try:
         cat = Category.objects.create(
             store=store,
             name=cleaned,
             slug=_unique_category_slug(store.id, cleaned),
+            description=desc,
+            parent=parent,
             is_active=bool(is_active),
             sort_order=0 if sort_order is None else int(sort_order),
         )
@@ -202,6 +252,13 @@ def update_category(store: Store, category_id: int, data: dict[str, Any]) -> dic
         cat.is_active = bool(data["is_active"])
     if "sort_order" in data and data["sort_order"] is not None:
         cat.sort_order = int(data["sort_order"])
+    if "description" in data and data["description"] is not None:
+        cat.description = str(data["description"]).strip()[:1000]
+    if "parent_id" in data:
+        parent_raw = data["parent_id"]
+        parent_id = int(parent_raw) if parent_raw is not None else None
+        _assert_category_parent_valid(store.id, category_id=cat.id, parent_id=parent_id)
+        cat.parent = _resolve_parent_category(store, parent_id)
     try:
         cat.save()
     except IntegrityError as exc:
@@ -332,6 +389,9 @@ def create_product(store: Store, data: dict[str, Any]) -> dict[str, Any]:
     tone = (data.get("tone") or "") or ""
     if tone is None:
         tone = ""
+    subtitle = str(data.get("subtitle") or "").strip()[:255]
+    description = str(data.get("description") or "").strip()
+    is_featured = bool(data.get("is_featured")) if data.get("is_featured") is not None else False
 
     has_cover_input = bool(
         data.get("cover_upload") is not None or data.get("cover_media_id") or data.get("cover_url")
@@ -348,6 +408,9 @@ def create_product(store: Store, data: dict[str, Any]) -> dict[str, Any]:
         stock=stock,
         status=status,
         tone=str(tone)[:16],
+        subtitle=subtitle,
+        description=description,
+        is_featured=is_featured,
     )
     attach_product_cover(
         product,
@@ -395,6 +458,12 @@ def update_product(store: Store, product_id: int, data: dict[str, Any]) -> dict[
         product.stock = stock
     if "tone" in data:
         product.tone = (str(data["tone"]) if data["tone"] is not None else "")[:16]
+    if "subtitle" in data and data["subtitle"] is not None:
+        product.subtitle = str(data["subtitle"]).strip()[:255]
+    if "description" in data and data["description"] is not None:
+        product.description = str(data["description"]).strip()
+    if "is_featured" in data and data["is_featured"] is not None:
+        product.is_featured = bool(data["is_featured"])
 
     status_in = data["status"] if "status" in data else None
     if status_in is not None or "stock" in data:

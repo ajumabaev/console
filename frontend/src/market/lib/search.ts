@@ -3,7 +3,7 @@ import type { CatalogNav, NavCategory, ProductList } from "@/market/lib/catalog"
 import type { Locale } from "@/market/lib/i18n/locale";
 import { CATALOG_PAGE_SIZE } from "@/market/lib/load-catalog";
 
-export type SearchSort = "recommended" | "newest" | "price_asc" | "price_desc";
+export type SearchSort = "newest" | "price_asc" | "price_desc";
 
 export const TRENDING_KEYS = ["wallet", "speedy", "neverfull", "pochette", "crossbody"] as const;
 export type TrendingKey = (typeof TRENDING_KEYS)[number];
@@ -61,7 +61,7 @@ export function searchProductsPath({
     page_size: String(pageSize),
   });
   if (q) params.set("q", q);
-  if (sort && sort !== "recommended") params.set("sort", sort);
+  if (sort && sort !== "newest") params.set("sort", sort);
   if (category) params.set("category", category);
   if (color) params.set("color", color);
   if (size) params.set("size", size);

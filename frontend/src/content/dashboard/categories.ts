@@ -45,7 +45,7 @@ export type CategoriesPageCopy = {
 export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
   en: {
     searchPlaceholder: "Search by category name",
-    sortOrder: "Sort: Manual order",
+    sortOrder: "Sort: Newest",
     addCategory: "Add category",
     showing: "Showing {from}–{to} of {total}",
     showingTotal: "Showing {total}",
@@ -99,7 +99,7 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
   },
   ru: {
     searchPlaceholder: "Поиск по названию категории",
-    sortOrder: "Сортировка: По порядку",
+    sortOrder: "Сортировка: Новые",
     addCategory: "Добавить категорию",
     showing: "Показано {from}–{to} из {total}",
     showingTotal: "Показано {total}",
@@ -153,7 +153,7 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
   },
   uz: {
     searchPlaceholder: "Kategoriya nomi bo‘yicha qidirish",
-    sortOrder: "Saralash: Tartib bo‘yicha",
+    sortOrder: "Saralash: Yangilari",
     addCategory: "Kategoriya qo‘shish",
     showing: "{total} dan {from}–{to} ko‘rsatilmoqda",
     showingTotal: "Ko‘rsatilmoqda: {total}",

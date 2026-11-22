@@ -113,6 +113,8 @@ export function CategoryCreateView({ copy }: CategoryCreateViewProps) {
         name: name.trim(),
         is_active: mode === "draft" ? false : isActive,
         sort_order: Number(sortOrder || "0"),
+        description: description.trim(),
+        parent_id: parentId ? Number(parentId) : null,
       });
       markQueryCacheStale(QUERY_KEYS.categories);
       showToast(

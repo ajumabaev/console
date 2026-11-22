@@ -338,16 +338,21 @@ def ingest_public_activity_events(
     customer: StoreCustomer | None,
     ip: str,
     ua: str,
+    location: str = "",
 ) -> dict[str, Any]:
     if customer is None:
         return {"accepted": 0, "ok": True}
+
+    from .store_customer_access import enforce_customer_access
+
+    enforce_customer_access(customer, mode="mutate")
 
     if not events:
         open_or_ping_session(
             store,
             customer,
             client_session_id=client_session_id,
-            request_meta={"ip_address": ip, "user_agent": ua},
+            request_meta={"ip_address": ip, "user_agent": ua, "location": location},
         )
         return {"accepted": 0, "ok": True}
 
@@ -364,7 +369,7 @@ def ingest_public_activity_events(
     products_by_key = _resolve_products_by_keys(store.id, product_keys)
     categories_by_slug = _resolve_categories_by_slugs(store.id, category_slugs)
 
-    request_meta = {"ip_address": ip, "user_agent": ua}
+    request_meta = {"ip_address": ip, "user_agent": ua, "location": location}
     accepted = 0
 
     for row in events:

@@ -30,12 +30,40 @@ PAY_IDEM_TTL_SEC = 60 * 60 * 24
 
 
 def storefront_payment_methods_config(store: Store) -> list[dict[str, Any]]:
-    """Expose Click/Payme when platform InPay is configured (seller payout card optional)."""
-    _ = store
+    """Card from store payout; Click/Payme when platform inPAY is configured for the merchant."""
+    from .providers import inpay
+    from .store_setup_services import serialize_payment_method
+
+    card_available = serialize_payment_method(store) is not None
+    click_available = False
+    payme_available = False
+    click_degraded = False
+    payme_degraded = False
+
+    if inpay_configured():
+        merchant = inpay.fetch_merchant()
+        click_on, payme_on = inpay._methods_from_merchant(merchant)
+        click_available = click_on and method_available(METHOD_CLICK)
+        payme_available = payme_on and method_available(METHOD_PAYME)
+        probe = inpay.get_cached_probe()
+        if isinstance(probe, dict) and not probe.get("ok"):
+            if click_available:
+                click_degraded = True
+            if payme_available:
+                payme_degraded = True
+
     return [
-        {"id": "card", "available": False},
-        {"id": METHOD_CLICK, "available": method_available(METHOD_CLICK)},
-        {"id": METHOD_PAYME, "available": method_available(METHOD_PAYME)},
+        {"id": "card", "available": card_available},
+        {
+            "id": METHOD_CLICK,
+            "available": click_available,
+            "degraded": click_degraded,
+        },
+        {
+            "id": METHOD_PAYME,
+            "available": payme_available,
+            "degraded": payme_degraded,
+        },
     ]
 
 
@@ -95,6 +123,9 @@ def start_storefront_checkout_payment(
     telegram_init_data: str | None = None,
     currency: str | None = None,
 ) -> tuple[dict[str, Any], str]:
+    from .store_customer_access import gate_public_store_customer
+
+    gate_public_store_customer(slug, telegram_init_data, mode="mutate")
     store = resolve_public_store(slug)
     method_key = (method or "").strip().lower()
     if not method_available(method_key):

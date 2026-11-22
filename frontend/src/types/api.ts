@@ -521,10 +521,12 @@ export type CategoryListItem = {
   products_count: number;
   is_active: boolean;
   sort_order: number;
+  parent_id?: number | null;
 };
 
 export type CategoryDetail = CategoryListItem & {
   slug: string;
+  description?: string;
   created_at: string;
   updated_at: string;
 };
@@ -533,12 +535,16 @@ export type CategoryCreateRequest = {
   name: string;
   is_active?: boolean;
   sort_order?: number | null;
+  description?: string | null;
+  parent_id?: number | null;
 };
 
 export type CategoryPatchRequest = {
   name?: string;
   is_active?: boolean;
   sort_order?: number | null;
+  description?: string | null;
+  parent_id?: number | null;
 };
 
 export type CategoryDeleteResponse = {
@@ -557,6 +563,9 @@ export type ProductListItem = {
   stock: number;
   status: ProductStatus;
   tone: string | null;
+  subtitle?: string;
+  description?: string;
+  is_featured?: boolean;
   cover_url: string | null;
 };
 
@@ -578,6 +587,9 @@ export type ProductCreateRequest = {
   stock?: number;
   status?: ProductStatus | null;
   tone?: string | null;
+  subtitle?: string | null;
+  description?: string | null;
+  is_featured?: boolean | null;
   cover_media_id?: string | null;
 };
 
@@ -589,6 +601,9 @@ export type ProductPatchRequest = {
   stock?: number;
   status?: ProductStatus | null;
   tone?: string | null;
+  subtitle?: string | null;
+  description?: string | null;
+  is_featured?: boolean | null;
   cover_media_id?: string | null;
 };
 

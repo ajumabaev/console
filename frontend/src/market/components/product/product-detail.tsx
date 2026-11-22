@@ -15,6 +15,7 @@ import {
   trackAddToCart,
   trackProductView,
 } from "@/market/lib/analytics";
+import { useAuth } from "@/market/components/auth/auth-provider";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { useToast } from "@/market/components/toast/toast-provider";
 import type { ProductCard as ProductCardData, ProductDetail } from "@/market/lib/catalog";
@@ -50,6 +51,7 @@ export function ProductDetailView({
   const t = dictionaries[locale];
   const { currency, formatPrice } = useDisplayCurrency();
   const listPrice = productListPrice(product);
+  const { canShop } = useAuth();
   const { addItem, cart, setQuantity, loading: cartLoading, ready: cartReady } = useCart();
   const { toast } = useToast();
   const router = useLocalizedRouter();
@@ -153,6 +155,10 @@ export function ProductDetailView({
   };
 
   const onAdd = useCallback(async () => {
+    if (!canShop) {
+      toast("customerFrozen", "error");
+      return;
+    }
     // Guard touch+click double fire (mobile) — otherwise qty becomes 2.
     if (addLockRef.current || adding) return;
     const missing = requiredSlugs.find((axis) => !selectedOpts[axis.slug]);
@@ -186,10 +192,14 @@ export function ProductDetailView({
     } finally {
       setAdding(false);
     }
-  }, [adding, addItem, currency, product.name, product.slug, requiredSlugs, selectedOpts, t.outOfStock, t.selectSizeFirst, toast, variants]);
+  }, [adding, addItem, canShop, currency, product.name, product.slug, requiredSlugs, selectedOpts, t.outOfStock, t.selectSizeFirst, toast, variants]);
 
   const onQuantityChange = useCallback(
     async (quantity: number) => {
+      if (!canShop) {
+        toast("customerFrozen", "error");
+        return;
+      }
       if (!cartLine) return;
       setHint("");
       try {
@@ -203,7 +213,7 @@ export function ProductDetailView({
         toast("cartAddError", "error");
       }
     },
-    [cartLine, product.slug, setQuantity, toast],
+    [canShop, cartLine, product.slug, setQuantity, toast],
   );
 
   const goCart = useCallback(() => {
@@ -235,7 +245,7 @@ export function ProductDetailView({
 
   useBottomCta({
     label: unavailable ? t.outOfStock : cartLine ? t.viewBag : t.placeInCart,
-    disabled: unavailable || cartPending,
+    disabled: unavailable || cartPending || (!canShop && !cartLine),
     loading: adding || cartPending,
     onClick: onCtaClick,
     quantity: ctaQuantity,

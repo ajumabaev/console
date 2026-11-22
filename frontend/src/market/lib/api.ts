@@ -2,6 +2,7 @@ import { getCurrentLocale } from "@/market/lib/locale-preference";
 import { browserApiPath, normalizeApiPath } from "@/market/lib/api-path";
 import { DESIGN_MOCK_PASSTHROUGH, designMockFetch } from "@/market/lib/design-mock-api";
 import { isDesignMode } from "@/market/lib/design-mode";
+import { markCustomerBlocked } from "@/market/lib/customer-blocked-store";
 import { markSessionExpired } from "@/market/lib/session-expired-store";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
 import { getTelegramInitData } from "@/market/lib/telegram-webapp";
@@ -243,8 +244,12 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
     }
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
+      const code = data.code || "REQUEST_FAILED";
+      if (code === "CUSTOMER_BLOCKED") {
+        markCustomerBlocked();
+      }
       throw new ClientApiError(
-        data.code || "REQUEST_FAILED",
+        code,
         data.client_message || data.detail || "",
         res.status,
       );

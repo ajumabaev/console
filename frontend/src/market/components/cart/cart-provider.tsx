@@ -9,9 +9,16 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { usePathname } from "next/navigation";
+
+import { customerAccessCanShop, subscribeCustomerAccess } from "@/market/lib/customer-access-store";
+import { showToast } from "@/market/lib/toast-store";
+import { ClientApiError } from "@/market/lib/api";
+import { useClientLocale } from "@/market/lib/use-client-locale";
+import { dictionaries } from "@/market/lib/i18n";
 
 import { apiFetch } from "@/market/lib/api";
 import { getActiveAccountId, subscribeAccountScope } from "@/market/lib/account-local-state";
@@ -112,6 +119,17 @@ function withPendingOverlays(
  */
 export function CartProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const { locale } = useClientLocale();
+  const canShop = useSyncExternalStore(
+    subscribeCustomerAccess,
+    customerAccessCanShop,
+    () => true,
+  );
+  const refuseFrozenShop = useCallback(() => {
+    if (canShop) return false;
+    showToast(dictionaries[locale].customerFrozen, "error", 4000);
+    return true;
+  }, [canShop, locale]);
   const [cart, setCartState] = useState<CartPayload>(EMPTY_CART);
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
@@ -415,6 +433,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       currency: string,
       meta?: AddMeta,
     ) => {
+      if (refuseFrozenShop()) throw new Error("customer_frozen");
       const addQty = Math.max(1, Math.floor(quantity) || 1);
       const existing = cartRef.current.items.find((row) => row.variant_id === variantId);
 
@@ -474,11 +493,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
       scheduleFlush();
       return cartRef.current;
     },
-    [patchCart, scheduleFlush],
+    [patchCart, refuseFrozenShop, scheduleFlush],
   );
 
   const setQuantity = useCallback(
     async (itemId: number, quantity: number) => {
+      if (refuseFrozenShop()) throw new Error("customer_frozen");
       const qty = Math.floor(quantity);
       const line = cartRef.current.items.find((row) => row.id === itemId);
       const variantId = line?.variant_id;
@@ -504,7 +524,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       scheduleFlush();
       return cartRef.current;
     },
-    [clearIdleTimer, hasPendingWork, patchCart, scheduleFlush],
+    [clearIdleTimer, hasPendingWork, patchCart, refuseFrozenShop, scheduleFlush],
   );
 
   const value = useMemo(

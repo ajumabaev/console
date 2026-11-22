@@ -360,6 +360,7 @@ export function OrderDetailView({ order }: { order: Order }) {
                       label={t[method.labelKey] || method.id}
                       iconSrc={method.iconSrc}
                       iconSrcs={method.iconSrcs}
+                      iconPhosphor={method.iconPhosphor}
                       checked={paymentMethod === method.id}
                       degraded={method.degraded}
                       disabled={!method.available}

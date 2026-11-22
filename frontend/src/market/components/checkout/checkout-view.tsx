@@ -32,7 +32,6 @@ import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { useSiteConfig } from "@/market/components/site-config-provider";
 import { showToast } from "@/market/components/toast/toast-provider";
 import {
-  hasEnabledPaymentMethods,
   openExternalPayUrl,
   type PaymentMethodId,
 } from "@/market/lib/payment-methods";
@@ -155,14 +154,13 @@ export function CheckoutView() {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const pathname = usePathname() || "";
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, canShop } = useAuth();
   const { paymentMethods } = useSiteConfig();
   const checkoutPaymentMethods = useMemo(() => paymentMethods, [paymentMethods]);
   const availablePaymentMethods = useMemo(
     () => checkoutPaymentMethods.filter((m) => m.available),
     [checkoutPaymentMethods],
   );
-  const paymentsEnabled = hasEnabledPaymentMethods(checkoutPaymentMethods);
   const { cart, loading: cartLoading, refresh: refreshCart, flushPending } = useCart();
   const { currency, formatPrice } = useDisplayCurrency();
   const router = useLocalizedRouter();
@@ -201,6 +199,13 @@ export function CheckoutView() {
   const [pickup, setPickup] = useState<PickupSelection | null>(null);
   const [deliveryAddress, setDeliveryAddress] = useState<DeliveryAddressSelection | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("card");
+  const selectedMethodRow = useMemo(
+    () => checkoutPaymentMethods.find((m) => m.id === paymentMethod),
+    [checkoutPaymentMethods, paymentMethod],
+  );
+  const payViaInpay =
+    (paymentMethod === "click" || paymentMethod === "payme") &&
+    Boolean(selectedMethodRow?.available);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [errorFields, setErrorFields] = useState<ErrorField[]>([]);
@@ -514,6 +519,10 @@ export function CheckoutView() {
 
   const onPay = useCallback(async () => {
     if (busy || holdingCheckout) return;
+    if (!canShop) {
+      fail(t.customerFrozen);
+      return;
+    }
     clearErrors();
     if (!validateIdent() || !validateDelivery()) return;
 
@@ -528,8 +537,8 @@ export function CheckoutView() {
         phone: formatUzPhone(phone),
       });
 
-      // Seller has no payment methods — create the order immediately (no pay wall).
-      if (!paymentsEnabled) {
+      // Card (or no inPAY method selected) — place order; Click/Payme open inPAY checkout.
+      if (!payViaInpay) {
         beginHold();
         const order = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
           placeOrder({
@@ -545,7 +554,6 @@ export function CheckoutView() {
         setPendingPaymentId(null);
         paymentCartFingerprint.current = null;
         router.push(`/orders/${order.id}/success`);
-        // Defer cart refresh so checkout fields don't blank before the route change.
         window.setTimeout(() => {
           void refreshCart().catch(() => {});
         }, 600);
@@ -606,7 +614,8 @@ export function CheckoutView() {
     holdingCheckout,
     method,
     paymentMethod,
-    paymentsEnabled,
+    payViaInpay,
+    canShop,
     pendingPaymentId,
     phone,
     pickup,
@@ -678,8 +687,8 @@ export function CheckoutView() {
         Boolean(pendingPaymentId) ||
         holdingCheckout ||
         Boolean(holdSnapshot)),
-    label: paymentsEnabled ? t.checkoutPlaceOrder : t.checkoutContinue,
-    disabled: busy || holdingCheckout || (paymentsEnabled && availablePaymentMethods.length === 0),
+    label: payViaInpay ? t.checkoutProceedToPayment : t.checkoutPlaceOrder,
+    disabled: busy || holdingCheckout || !canShop,
     loading: busy || holdingCheckout,
     onClick: onPayClick,
     detail: t.amountDue,
@@ -841,36 +850,35 @@ export function CheckoutView() {
           </div>
         </section>
 
-        {paymentsEnabled ? (
-          <>
-            <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-            <section className="overflow-hidden rounded-card bg-cream">
-              <div className="px-4 py-6">
-                <div className="mx-auto w-full max-w-[48rem]">
-                  <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                    {t.paymentMethodSection}
-                  </h2>
-                  <div className="mt-4 space-y-3">
-                    {checkoutPaymentMethods.map((row) => (
-                      <PaymentMethodRow
-                        key={row.id}
-                        name="payment-method"
-                        value={row.id}
-                        label={t[row.labelKey] || row.id}
-                        iconSrc={row.iconSrc}
-                        iconSrcs={row.iconSrcs}
-                        checked={paymentMethod === row.id}
-                        degraded={row.degraded}
-                        disabled={!row.available}
-                        onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
-                      />
-                    ))}
-                  </div>
+        <>
+          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
+          <section className="overflow-hidden rounded-card bg-cream">
+            <div className="px-4 py-6">
+              <div className="mx-auto w-full max-w-[48rem]">
+                <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
+                  {t.paymentMethodSection}
+                </h2>
+                <div className="mt-4 space-y-3">
+                  {checkoutPaymentMethods.map((row) => (
+                    <PaymentMethodRow
+                      key={row.id}
+                      name="payment-method"
+                      value={row.id}
+                      label={t[row.labelKey] || row.id}
+                      iconSrc={row.iconSrc}
+                      iconSrcs={row.iconSrcs}
+                      iconPhosphor={row.iconPhosphor}
+                      checked={paymentMethod === row.id}
+                      degraded={row.degraded}
+                      disabled={!row.available}
+                      onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
+                    />
+                  ))}
                 </div>
               </div>
-            </section>
-          </>
-        ) : null}
+            </div>
+          </section>
+        </>
 
         <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
 

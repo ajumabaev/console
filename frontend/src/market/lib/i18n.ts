@@ -297,6 +297,9 @@ export const dictionaries: Record<"en" | "ru" | "uz", Record<string, string>> = 
     emailTaken: "This email is already registered. Sign in instead, or use Google / Apple if you signed up that way.",
     invalidCredentials: "Invalid login or password.",
     userBlocked: "This account is blocked.",
+    customerFrozen:
+      "Your account is frozen. You can browse the catalog, but purchases are unavailable.",
+    customerFrozenBanner: "Account frozen — browsing only, no purchases.",
     networkOffline: "No connection. Check your network.",
     requiredField: "Fill in this field.",
     registerError: "Could not create the account. Please try again.",
@@ -710,6 +713,9 @@ export const dictionaries: Record<"en" | "ru" | "uz", Record<string, string>> = 
     emailTaken: "Эта почта уже зарегистрирована. Войдите, или используйте Google / Apple, если регистрировались так.",
     invalidCredentials: "Неверный логин или пароль.",
     userBlocked: "Аккаунт заблокирован.",
+    customerFrozen:
+      "Аккаунт заморожен. Каталог доступен, покупки и заказы недоступны.",
+    customerFrozenBanner: "Аккаунт заморожен — только просмотр, без покупок.",
     networkOffline: "Нет соединения. Проверьте сеть.",
     requiredField: "Заполните это поле.",
     registerError: "Не удалось создать аккаунт. Попробуйте ещё раз.",
@@ -1123,6 +1129,9 @@ export const dictionaries: Record<"en" | "ru" | "uz", Record<string, string>> = 
     emailTaken: "Bu pochta allaqachon roʻyxatdan oʻtgan. Kirishni tanlang yoki Google / Apple orqali kiring.",
     invalidCredentials: "Login yoki parol notoʻgʻri.",
     userBlocked: "Hisob bloklangan.",
+    customerFrozen:
+      "Hisob muzlatilgan. Katalogni koʻrish mumkin, xaridlar va buyurtmalar yoq.",
+    customerFrozenBanner: "Hisob muzlatilgan — faqat koʻrish, xarid yoʻq.",
     networkOffline: "Aloqa yoʻq. Tarmoqni tekshiring.",
     requiredField: "Bu maydonni toʻldiring.",
     registerError: "Hisob ochib boʻlmadi. Qayta urinib koʻring.",

@@ -24,12 +24,16 @@ class CategoryCreateIn(Schema):
     name: str
     is_active: bool = True
     sort_order: int | None = None
+    description: str | None = None
+    parent_id: int | None = None
 
 
 class CategoryPatchIn(Schema):
     name: str | None = None
     is_active: bool | None = None
     sort_order: int | None = None
+    description: str | None = None
+    parent_id: int | None = None
 
 
 class ProductCreateIn(Schema):
@@ -40,6 +44,9 @@ class ProductCreateIn(Schema):
     stock: int = 0
     status: str | None = None
     tone: str | None = None
+    subtitle: str | None = None
+    description: str | None = None
+    is_featured: bool | None = None
     cover_media_id: str | None = None
 
 
@@ -51,6 +58,9 @@ class ProductPatchIn(Schema):
     stock: int | None = None
     status: str | None = None
     tone: str | None = None
+    subtitle: str | None = None
+    description: str | None = None
+    is_featured: bool | None = None
     cover_media_id: str | None = None
 
 
@@ -75,6 +85,8 @@ def categories_create(request, body: CategoryCreateIn):
             name=body.name,
             is_active=body.is_active,
             sort_order=body.sort_order,
+            description=body.description,
+            parent_id=body.parent_id,
         )
     )
 

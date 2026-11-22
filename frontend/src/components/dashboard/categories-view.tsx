@@ -92,7 +92,7 @@ export function CategoriesView({ copy, locale }: CategoriesViewProps) {
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState<CategorySortKey>("manual");
+  const [sort, setSort] = useState<CategorySortKey>("newest");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const [sortOpen, setSortOpen] = useState(false);
@@ -124,9 +124,9 @@ export function CategoriesView({ copy, locale }: CategoriesViewProps) {
           return b.row.name.localeCompare(a.row.name);
         case "productsDesc":
           return b.row.productsCount - a.row.productsCount;
-        case "manual":
+        case "newest":
         default:
-          return a.row.sortOrder - b.row.sortOrder || a.index - b.index;
+          return Number(b.row.id) - Number(a.row.id);
       }
     });
     return indexed.map((item) => item.row);

@@ -198,7 +198,7 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     const nextSku = data.sku || "";
     const nextPrice = data.price || "";
     const rawStock = data.stock ?? 0;
-    const nextLimited = !isUnlimitedProductStock(rawStock) && rawStock > 0;
+    const nextLimited = !isUnlimitedProductStock(rawStock);
     const nextStock = String(nextLimited ? rawStock : 0);
     const nextCategory =
       data.category_id != null ? String(data.category_id) : "";
@@ -214,10 +214,13 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     setLimitedStock(nextLimited);
     setCategoryId(nextCategory);
     setStatus(nextStatus);
-    setShortDescription("");
-    setFullDescription("");
+    const nextShort = data.subtitle || "";
+    const nextFull = data.description || "";
+    const nextFeatured = Boolean(data.is_featured);
+    setShortDescription(nextShort);
+    setFullDescription(nextFull);
     setImages(nextImages);
-    setRecommendations(false);
+    setRecommendations(nextFeatured);
     setNameError(undefined);
     setPriceError(undefined);
     setImagesError(undefined);
@@ -229,9 +232,9 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
       stock: nextStock,
       categoryId: nextCategory,
       status: nextStatus,
-      shortDescription: "",
-      fullDescription: "",
-      recommendations: false,
+      shortDescription: nextShort,
+      fullDescription: nextFull,
+      recommendations: nextFeatured,
       imageIds: nextImages.map((item) => item.id).join("|"),
     });
   }, [data]);
@@ -360,7 +363,9 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
         price: price.trim(),
         stock: limitedStock ? Number(stock || "0") : UNLIMITED_STOCK_SENTINEL,
         status,
-        tone: null,
+        subtitle: shortDescription.trim(),
+        description: fullDescription.trim(),
+        is_featured: recommendations,
         ...(coverMediaId ? { cover_media_id: coverMediaId } : {}),
       });
       markQueryCacheStale(QUERY_KEYS.products);

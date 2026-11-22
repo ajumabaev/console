@@ -13,7 +13,7 @@ import { colorSwatch } from "@/market/lib/product";
 import type { SearchSort } from "@/market/lib/search";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 
-const SORTS: SearchSort[] = ["recommended", "newest", "price_asc", "price_desc"];
+const SORTS: SearchSort[] = ["newest", "price_asc", "price_desc"];
 
 export type SearchRefineValue = {
   sort: SearchSort;
@@ -24,7 +24,7 @@ export type SearchRefineValue = {
 };
 
 const EMPTY: SearchRefineValue = {
-  sort: "recommended",
+  sort: "newest",
   categories: [],
   colors: [],
   sizes: [],
@@ -80,7 +80,6 @@ export function SearchRefineDrawer({
   };
 
   const sortLabel: Record<SearchSort, string> = {
-    recommended: t.sortRecommended,
     newest: t.sortNewest,
     price_asc: t.sortPriceAsc,
     price_desc: t.sortPriceDesc,

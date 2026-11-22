@@ -8,7 +8,7 @@ export type ProductSortKey =
   | "priceDesc"
   | "stockDesc";
 
-export type CategorySortKey = "manual" | "nameAsc" | "nameDesc" | "productsDesc";
+export type CategorySortKey = "newest" | "nameAsc" | "nameDesc" | "productsDesc";
 
 export const PERIOD_ORDER: PeriodKey[] = ["7d", "30d", "90d", "all"];
 
@@ -22,7 +22,7 @@ export const PRODUCT_SORT_ORDER: ProductSortKey[] = [
 ];
 
 export const CATEGORY_SORT_ORDER: CategorySortKey[] = [
-  "manual",
+  "newest",
   "nameAsc",
   "nameDesc",
   "productsDesc",

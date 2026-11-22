@@ -40,7 +40,7 @@ const filtersCopy: Record<Locale, FilterCopy> = {
       stockDesc: "Stock ↓",
     },
     categorySort: {
-      manual: "Manual order",
+      newest: "Newest",
       nameAsc: "Name A–Z",
       nameDesc: "Name Z–A",
       productsDesc: "Most products",
@@ -72,7 +72,7 @@ const filtersCopy: Record<Locale, FilterCopy> = {
       stockDesc: "Остаток ↓",
     },
     categorySort: {
-      manual: "По порядку",
+      newest: "Новые",
       nameAsc: "Имя А–Я",
       nameDesc: "Имя Я–А",
       productsDesc: "Больше товаров",
@@ -104,7 +104,7 @@ const filtersCopy: Record<Locale, FilterCopy> = {
       stockDesc: "Qoldiq ↓",
     },
     categorySort: {
-      manual: "Qo‘lda tartib",
+      newest: "Yangilari",
       nameAsc: "Nom A–Z",
       nameDesc: "Nom Z–A",
       productsDesc: "Ko‘proq mahsulot",

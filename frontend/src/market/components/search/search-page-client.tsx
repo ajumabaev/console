@@ -25,7 +25,7 @@ export function SearchPageClient() {
   const searchParams = useSearchParams();
   const initialQuery = (searchParams.get("q") || "").trim();
 
-  const desiredKey = `search:${locale}:recommended`;
+  const desiredKey = `search:${locale}:newest`;
   const cachedDesired = peekQueryCache<{ items: ProductList["items"]; total: number; page?: number }>(desiredKey);
 
   const { data: nav, loading: navLoading } = useCachedQuery<CatalogNav>(

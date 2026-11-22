@@ -377,6 +377,7 @@ def create_public_store_order(request: HttpRequest, slug: str, body: PublicOrder
 
 @router.get("/public/store/{slug}/orders/{number}")
 def get_public_store_order(request: HttpRequest, slug: str, number: str, phone: str | None = None):
+    _gate_store_customer(request, slug, mode="read")
     init_data = (request.headers.get("X-Telegram-Init-Data") or "").strip() or None
     return _no_store_json(
         get_public_order(slug, number, phone=phone, telegram_init_data=init_data)
@@ -392,6 +393,7 @@ def list_public_store_orders(
     page_size: int = 10,
     scope: str = "all",
 ):
+    _gate_store_customer(request, slug, mode="read")
     init_data = (request.headers.get("X-Telegram-Init-Data") or "").strip() or None
     # NikoVella market: Telegram identity (+ optional phone guest lookup) with page/scope.
     return _no_store_json(
@@ -441,16 +443,19 @@ def public_store_auth_telegram(request: HttpRequest, slug: str, body: PublicTele
 
 @router.get("/public/store/{slug}/catalog/nav")
 def public_catalog_nav(request: HttpRequest, slug: str):
+    _gate_store_customer(request, slug, mode="read")
     return _public_json(get_public_catalog_nav(slug), max_age=60)
 
 
 @router.get("/public/store/{slug}/catalog/search-meta")
 def public_catalog_search_meta(request: HttpRequest, slug: str):
+    _gate_store_customer(request, slug, mode="read")
     return _public_json(get_public_search_meta(slug), max_age=60)
 
 
 @router.get("/public/store/{slug}/catalog/banners")
 def public_catalog_banners(request: HttpRequest, slug: str, placement: str = ""):
+    _gate_store_customer(request, slug, mode="read")
     return _public_json({"items": list_public_banners(slug, placement=placement)}, max_age=60)
 
 
@@ -468,6 +473,7 @@ def public_catalog_products(
     page: int = 1,
     page_size: int = 24,
 ):
+    _gate_store_customer(request, slug, mode="read")
     return _public_json(
         list_public_catalog_products(
             slug,
@@ -493,6 +499,7 @@ def public_catalog_products_by_slugs(
     limit: int = 12,
 ):
     """Must stay above `/catalog/products/{key}` so `by-slugs` is not captured as a key."""
+    _gate_store_customer(request, slug, mode="read")
     slug_list = [part.strip() for part in (slugs or "").split(",") if part.strip()]
     return _public_json(
         list_public_products_by_slugs(slug, slugs=slug_list, limit=limit),
@@ -507,11 +514,13 @@ def public_catalog_product_related(
     key: str,
     limit: int = 4,
 ):
+    _gate_store_customer(request, slug, mode="read")
     return _public_json(list_public_related_products(slug, key, limit=limit), max_age=30)
 
 
 @router.get("/public/store/{slug}/catalog/products/{key}")
 def public_catalog_product(request: HttpRequest, slug: str, key: str):
+    _gate_store_customer(request, slug, mode="read")
     return _public_json(get_public_catalog_product(slug, key), max_age=30)
 
 
@@ -519,8 +528,22 @@ def _telegram_init_from_request(request: HttpRequest) -> str:
     return (request.headers.get("X-Telegram-Init-Data") or "").strip()
 
 
+def _gate_store_customer(
+    request: HttpRequest,
+    slug: str,
+    *,
+    mode: Literal["any", "read", "mutate"],
+) -> None:
+    from .store_customer_access import gate_public_store_customer
+
+    init = _telegram_init_from_request(request)
+    if init:
+        gate_public_store_customer(slug, init, mode=mode)
+
+
 @router.get("/public/store/{slug}/cart")
 def public_cart_get(request: HttpRequest, slug: str):
+    _gate_store_customer(request, slug, mode="read")
     store = resolve_public_store(slug)
     payload, session_key = get_public_cart(
         slug,
@@ -578,6 +601,8 @@ def public_activity_events(request: HttpRequest, slug: str, body: PublicActivity
         store,
         telegram_init_data=init_data or None,
     )
+    from .customer_geo import location_from_http_request
+
     payload = customer_tracking_services.ingest_public_activity_events(
         store,
         client_session_id=body.client_session_id,
@@ -585,6 +610,7 @@ def public_activity_events(request: HttpRequest, slug: str, body: PublicActivity
         customer=customer,
         ip=_client_ip_from_request(request),
         ua=str(request.META.get("HTTP_USER_AGENT") or "")[:512],
+        location=location_from_http_request(request),
     )
     return _no_store_json(payload)
 
@@ -626,6 +652,7 @@ def public_checkout_pay(request: HttpRequest, slug: str, body: PublicCheckoutPay
 
 @router.get("/public/store/{slug}/payments/{payment_id}")
 def public_payment_get(request: HttpRequest, slug: str, payment_id: str):
+    _gate_store_customer(request, slug, mode="read")
     from .storefront_payment_services import get_storefront_payment
 
     return _no_store_json(get_storefront_payment(slug, payment_id))

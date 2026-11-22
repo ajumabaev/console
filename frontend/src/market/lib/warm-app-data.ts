@@ -72,7 +72,7 @@ function warmSearch(locale: string) {
     fetchQueryCache(`search:meta:${locale}`, () => getJson<SearchMeta>(`/api/catalog/search-meta`, locale)),
     seedList(
       locale,
-      `search:${locale}:recommended`,
+      `search:${locale}:newest`,
       `/api/catalog/products?page=1&page_size=${MOST_DESIRED_COUNT}`,
     ),
   ]);
