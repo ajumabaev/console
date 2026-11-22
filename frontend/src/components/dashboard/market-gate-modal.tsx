@@ -17,6 +17,7 @@ import type { DashboardCopy } from "@/content/dashboard/messages";
 import { ApiError } from "@/lib/api-client";
 import { cn } from "@/lib/cn";
 import { useDashboardLayer } from "@/lib/dashboard-layer";
+import { prepareProductCoverFile } from "@/lib/image-square";
 import { formatUzs } from "@/lib/format";
 import type { MarketSetup } from "@/types/api";
 
