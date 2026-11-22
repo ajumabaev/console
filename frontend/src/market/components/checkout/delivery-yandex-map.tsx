@@ -15,13 +15,10 @@ import {
   type YmapsMap,
   type YmapsPlacemark,
 } from "@/market/lib/yandex-maps";
+import { TASHKENT_BOUNDED_BY, TASHKENT_CENTER } from "@/market/lib/tashkent-bounds";
 
-/** Soft Tashkent frame for courier delivery. */
-const TASHKENT_CENTER: number[] = [41.3111, 69.2797];
-const MAP_RESTRICT: number[][] = [
-  [25.0, 45.0],
-  [55.5, 95.0],
-];
+/** Pan/zoom cage — Tashkent only (same bbox as places API). */
+const MAP_RESTRICT: number[][] = TASHKENT_BOUNDED_BY;
 
 export type DeliveryMapPin = {
   lat: number;

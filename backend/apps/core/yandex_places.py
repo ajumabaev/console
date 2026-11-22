@@ -15,12 +15,23 @@ logger = logging.getLogger(__name__)
 _SUGGEST_URL = "https://suggest-maps.yandex.ru/v1/suggest"
 # Geocoder v1 supports separate `uri=` for Geosuggest URIs (ymapsbm1://…).
 _GEOCODE_URL = "https://geocode-maps.yandex.ru/v1/"
-# Soft bias over Uzbekistan (lon,lat for ll / ull; lon,lat~lon,lat for bbox).
-_UZ_LL = "69.24,41.31"
-_UZ_SPN = "8.5,5.5"
-_UZ_BBOX = "55.9,37.0~73.2,45.6"
+# Tashkent city + near outskirts (lon,lat). Keep in sync with frontend tashkent-bounds.ts.
+_TASHKENT_LL = "69.2797,41.3111"
+_TASHKENT_SPN = "0.42,0.34"
+_TASHKENT_BBOX = "69.10,41.15~69.48,41.48"
+_TASHKENT_LAT_MIN = 41.15
+_TASHKENT_LAT_MAX = 41.48
+_TASHKENT_LNG_MIN = 69.10
+_TASHKENT_LNG_MAX = 69.48
 _TIMEOUT = 8.0
 _USER_AGENT = "StoreBox/1.0"
+
+
+def _inside_tashkent(lat: float, lng: float) -> bool:
+    return (
+        _TASHKENT_LAT_MIN <= lat <= _TASHKENT_LAT_MAX
+        and _TASHKENT_LNG_MIN <= lng <= _TASHKENT_LNG_MAX
+    )
 
 
 def _suggest_key() -> str:
@@ -57,7 +68,7 @@ def suggest_places(
     ull_lat: float | None = None,
     ull_lng: float | None = None,
 ) -> list[dict[str, str]]:
-    """Return [{title, subtitle, uri, value}] for pickup search UI (UZ only)."""
+    """Return [{title, subtitle, uri, value}] for delivery/pickup search (Tashkent only)."""
     key = _suggest_key()
     if not key:
         raise ClientError("PLACES_UNAVAILABLE", "Geosuggest is not configured", 503)
@@ -72,9 +83,9 @@ def suggest_places(
         "results": str(max(1, min(int(results or 8), 10))),
         "print_address": "1",
         "attrs": "uri",
-        "ll": _UZ_LL,
-        "spn": _UZ_SPN,
-        "bbox": _UZ_BBOX,
+        "ll": _TASHKENT_LL,
+        "spn": _TASHKENT_SPN,
+        "bbox": _TASHKENT_BBOX,
         "strict_bounds": "1",
         "countries": "uz",
         "types": "geo",
@@ -85,7 +96,7 @@ def suggest_places(
             lng = float(ull_lng)
         except (TypeError, ValueError):
             lat = lng = None  # type: ignore[assignment]
-        if lat is not None and lng is not None and 37.0 <= lat <= 46.0 and 55.0 <= lng <= 74.0:
+        if lat is not None and lng is not None and _inside_tashkent(lat, lng):
             params["ull"] = f"{lng},{lat}"
     try:
         with httpx.Client(timeout=_TIMEOUT) as client:
@@ -160,9 +171,9 @@ def _parse_geocode_payload(
         label = str(meta.get("text") or geo.get("name") or label_fallback).strip()
     except (KeyError, TypeError, ValueError, IndexError):
         return None
-    if not (37.0 <= lat <= 46.0 and 55.0 <= lng <= 74.0):
+    if not _inside_tashkent(lat, lng):
         logger.info(
-            "yandex_geocoder_outside_uz lat=%s lng=%s label=%s",
+            "yandex_geocoder_outside_tashkent lat=%s lng=%s label=%s",
             lat,
             lng,
             (label or "")[:80],
@@ -243,7 +254,7 @@ def geocode_place(*, query: str = "", uri: str = "", locale: str = "ru") -> dict
         if not query_value or _is_suggest_uri(query_value):
             return None
 
-    # Soft UZ bias (ll/spn) — hard rspn/bbox often returns empty for valid addresses.
+    # Tashkent window: bbox + rspn=1; post-filter still rejects outside city.
     hit = _request(
         {
             "apikey": key,
@@ -251,8 +262,10 @@ def geocode_place(*, query: str = "", uri: str = "", locale: str = "ru") -> dict
             "format": "json",
             "lang": lang,
             "results": "1",
-            "ll": _UZ_LL,
-            "spn": _UZ_SPN,
+            "ll": _TASHKENT_LL,
+            "spn": _TASHKENT_SPN,
+            "bbox": _TASHKENT_BBOX,
+            "rspn": "1",
         }
     )
     if hit is None:

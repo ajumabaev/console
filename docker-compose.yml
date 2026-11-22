@@ -70,6 +70,10 @@ services:
       INPAY_MERCHANT_ID: ${INPAY_MERCHANT_ID:-}
       INPAY_MERCHANT_TOKEN: ${INPAY_MERCHANT_TOKEN:-}
       INPAY_WEBHOOK_SECRET: ${INPAY_WEBHOOK_SECRET:-}
+      # Yandex — maps JS key served via public config; geosuggest/geocoder stay server-side.
+      YANDEX_MAPS_API_KEY: ${YANDEX_MAPS_API_KEY:-}
+      YANDEX_GEOSUGGEST_API_KEY: ${YANDEX_GEOSUGGEST_API_KEY:-}
+      YANDEX_GEOCODER_API_KEY: ${YANDEX_GEOCODER_API_KEY:-}
     depends_on:
       db:
         condition: service_healthy

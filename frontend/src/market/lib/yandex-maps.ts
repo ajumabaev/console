@@ -1,5 +1,7 @@
 /** Yandex Maps JS API 2.1 loader (browser only) — cached + prefetchable. */
 
+import { isInsideTashkent, TASHKENT_BOUNDED_BY } from "@/market/lib/tashkent-bounds";
+
 export type YmapsPlacemark = {
   geometry: { getCoordinates: () => number[] };
   properties: { get: (key: string) => unknown; set: (key: string, value: unknown) => void };
@@ -210,12 +212,6 @@ export function loadYmaps(apiKey: string, locale: string): Promise<YmapsApi> {
   return loadPromise;
 }
 
-/** Soft UZ bounds for suggest/geocode bias. */
-const UZ_BOUNDED_BY: number[][] = [
-  [37.0, 55.5],
-  [45.8, 73.5],
-];
-
 export async function ymapsSuggest(
   apiKey: string,
   locale: string,
@@ -228,7 +224,7 @@ export async function ymapsSuggest(
   if (!ymaps.suggest) return [];
   const items = await ymaps.suggest(q, {
     results: opts?.results ?? 8,
-    boundedBy: UZ_BOUNDED_BY,
+    boundedBy: TASHKENT_BOUNDED_BY,
   });
   return Array.isArray(items) ? items : [];
 }
@@ -242,13 +238,14 @@ export async function ymapsGeocodeFirst(
   if (!q) return null;
   const ymaps = await loadYmaps(apiKey, locale);
   if (!ymaps.geocode) return null;
-  const res = await ymaps.geocode(q, { results: 1, boundedBy: UZ_BOUNDED_BY });
+  const res = await ymaps.geocode(q, { results: 1, boundedBy: TASHKENT_BOUNDED_BY });
   const first = res.geoObjects.get(0);
   if (!first) return null;
   const coords = first.geometry.getCoordinates();
   const lat = Number(coords[0]);
   const lng = Number(coords[1]);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (!isInsideTashkent(lat, lng)) return null;
   const label =
     (typeof first.getAddressLine === "function" ? first.getAddressLine() : "") ||
     String(first.properties?.get?.("text") || q);

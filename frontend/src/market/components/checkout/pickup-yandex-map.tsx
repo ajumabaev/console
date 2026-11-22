@@ -17,6 +17,7 @@ import {
   type YmapsMap,
   type YmapsPlacemark,
 } from "@/market/lib/yandex-maps";
+import { TASHKENT_BOUNDED_BY } from "@/market/lib/tashkent-bounds";
 
 function parseCoord(value: string | null | undefined): number | null {
   if (value == null || value === "") return null;
@@ -24,21 +25,9 @@ function parseCoord(value: string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Soft UZ frame for initial setBounds — whole country with a little padding. */
-const UZ_BOUNDS: number[][] = [
-  [37.0, 55.9],
-  [45.6, 73.2],
-];
-
-/**
- * Pan/zoom cage: wide enough that a phone can show all of Uzbekistan, but
- * still framed by Russia / Kazakhstan / China / India — not free-roam world.
- * Yandex format: [[swLat, swLng], [neLat, neLng]].
- */
-const MAP_RESTRICT: number[][] = [
-  [25.0, 45.0],
-  [55.5, 95.0],
-];
+/** Initial setBounds + pan cage — Tashkent only. */
+const TASHKENT_BOUNDS: number[][] = TASHKENT_BOUNDED_BY;
+const MAP_RESTRICT: number[][] = TASHKENT_BOUNDED_BY;
 
 export function PickupYandexMap({
   apiKey,
@@ -267,7 +256,7 @@ export function PickupYandexMap({
     branchMarksRef.current = marks;
 
     if (withCoords.length === 0) {
-      map.setBounds(UZ_BOUNDS, { checkZoomRange: true, zoomMargin: 16 });
+      map.setBounds(TASHKENT_BOUNDS, { checkZoomRange: true, zoomMargin: 16 });
       return;
     }
     // Skip auto-fit when a search focus is pending/applied for this session.
@@ -278,7 +267,7 @@ export function PickupYandexMap({
     }
     // Prefer UZ country frame when showing the full directory.
     if (fill && withCoords.length > 40) {
-      map.setBounds(UZ_BOUNDS, { checkZoomRange: true, zoomMargin: 20 });
+      map.setBounds(TASHKENT_BOUNDS, { checkZoomRange: true, zoomMargin: 20 });
     } else {
       const bounds = withCoords.map((b) => [parseCoord(b.lat)!, parseCoord(b.lng)!]);
       map.setBounds(bounds, { checkZoomRange: true, zoomMargin: fill ? 40 : 48 });
