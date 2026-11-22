@@ -1,6 +1,5 @@
 import { MetricDelta } from "@/components/dashboard/metric-delta";
 import type { DashboardCopy } from "@/content/dashboard/messages";
-import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import type { OverviewMetrics as OverviewMetricsData } from "@/types/api";
 
@@ -47,14 +46,7 @@ export function OverviewMetrics({ copy, metrics }: OverviewMetricsProps) {
           className="rounded-2xl bg-surface p-4 transition-colors duration-200"
         >
           <p className="text-xs font-medium text-muted">{item.label}</p>
-          <p
-            className={cn(
-              "mt-1 font-semibold tabular-nums tracking-tight text-ink",
-              item.key === "revenue"
-                ? "text-base sm:text-lg"
-                : "text-xl sm:text-2xl",
-            )}
-          >
+          <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">
             {item.value}
           </p>
           {item.delta != null ? <MetricDelta value={item.delta} /> : null}

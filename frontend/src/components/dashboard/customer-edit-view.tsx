@@ -453,13 +453,11 @@ export function CustomerEditView({
       key: "orders",
       label: copy.stats.orders,
       value: String(data.orders_count),
-      large: true,
     },
     {
       key: "spent",
       label: copy.stats.spent,
       value: `${formatUzs(data.total_spent)}${copy.currencySuffix}`,
-      large: false,
     },
     {
       key: "avg",
@@ -467,7 +465,6 @@ export function CustomerEditView({
       value: avg
         ? `${formatUzs(avg)}${copy.currencySuffix}`
         : copy.stats.empty,
-      large: false,
     },
     {
       key: "frequency",
@@ -476,7 +473,6 @@ export function CustomerEditView({
         frequency != null
           ? copy.stats.frequencyUnit.replace("{days}", String(frequency))
           : copy.stats.empty,
-      large: true,
     },
   ] as const;
 
@@ -495,12 +491,7 @@ export function CustomerEditView({
               className="rounded-2xl bg-surface p-4 transition-colors duration-200"
             >
               <p className="text-xs font-medium text-muted">{stat.label}</p>
-              <p
-                className={cn(
-                  "mt-1 font-semibold tabular-nums tracking-tight text-ink",
-                  stat.large ? "text-xl sm:text-2xl" : "text-base sm:text-lg",
-                )}
-              >
+              <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">
                 {stat.value}
               </p>
             </div>

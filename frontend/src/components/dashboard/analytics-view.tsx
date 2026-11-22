@@ -755,14 +755,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
             {overviewKpis.map((kpi) => (
               <div key={kpi.key} className="rounded-2xl bg-surface p-4">
                 <p className="text-xs font-medium text-muted">{kpi.label}</p>
-                <p
-                  className={cn(
-                    "mt-1 font-semibold tabular-nums tracking-tight text-ink",
-                    kpi.amount
-                      ? "text-base sm:text-lg"
-                      : "text-xl sm:text-2xl",
-                  )}
-                >
+                <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">
                   {kpi.amount
                     ? `${formatUzs(kpi.value)}${copy.currencySuffix}`
                     : formatUzs(kpi.value)}
@@ -986,14 +979,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
             {productKpis.map((kpi) => (
               <div key={kpi.key} className="rounded-2xl bg-surface p-4">
                 <p className="text-xs font-medium text-muted">{kpi.label}</p>
-                <p
-                  className={cn(
-                    "mt-1 font-semibold tabular-nums tracking-tight text-ink",
-                    kpi.amount
-                      ? "text-base sm:text-lg"
-                      : "text-xl sm:text-2xl",
-                  )}
-                >
+                <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">
                   {kpi.amount
                     ? `${formatUzs(kpi.value)}${copy.currencySuffix}`
                     : formatUzs(kpi.value)}
@@ -1280,14 +1266,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
             {customerKpis.map((kpi) => (
               <div key={kpi.key} className="rounded-2xl bg-surface p-4">
                 <p className="text-xs font-medium text-muted">{kpi.label}</p>
-                <p
-                  className={cn(
-                    "mt-1 font-semibold tabular-nums tracking-tight text-ink",
-                    kpi.amount || kpi.percent
-                      ? "text-base sm:text-lg"
-                      : "text-xl sm:text-2xl",
-                  )}
-                >
+                <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">
                   {kpi.amount
                     ? `${formatUzs(kpi.value)}${copy.currencySuffix}`
                     : kpi.percent
@@ -1541,14 +1520,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
             {salesKpis.map((kpi) => (
               <div key={kpi.key} className="rounded-2xl bg-surface p-4">
                 <p className="text-xs font-medium text-muted">{kpi.label}</p>
-                <p
-                  className={cn(
-                    "mt-1 font-semibold tabular-nums tracking-tight text-ink",
-                    kpi.amount || kpi.percent
-                      ? "text-base sm:text-lg"
-                      : "text-xl sm:text-2xl",
-                  )}
-                >
+                <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">
                   {kpi.amount
                     ? `${formatUzs(kpi.value)}${copy.currencySuffix}`
                     : kpi.percent
