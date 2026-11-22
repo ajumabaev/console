@@ -229,6 +229,15 @@ def _telegram_error_detail(exc: telegram_client.TelegramApiError) -> str:
     return (exc.description or "Telegram API error")[:500]
 
 
+def _is_transient_telegram_failure(exc: ClientError) -> bool:
+    detail = (exc.detail or "").lower()
+    if exc.code == "TELEGRAM_RATE_LIMITED":
+        return True
+    return exc.code == "TELEGRAM_WEBHOOK_FAILED" and (
+        "too many requests" in detail or "retry after" in detail
+    )
+
+
 def sync_telegram_critical(*, store: Store, bot: StoreBot, token: str) -> str | None:
     """Synchronous getMe + setWebhook + setChatMenuButton. Raises ClientError on failure."""
     if not (bot.webhook_secret or "").strip():
@@ -342,13 +351,14 @@ def apply_running_bot_telegram_sync(store: Store, bot: StoreBot, token: str) -> 
     try:
         username = sync_telegram_critical(store=store, bot=bot, token=token)
     except ClientError as exc:
+        transient = _is_transient_telegram_failure(exc)
         persist_bot_telegram_health(
             bot,
-            webhook_ok=False,
-            profile_ok=False,
+            webhook_ok=bot.webhook_ok if transient else False,
+            profile_ok=bot.profile_ok if transient else False,
             error_code=exc.code,
             error_detail=exc.detail,
-            is_running=False,
+            is_running=None if transient else False,
         )
         raise
 
@@ -363,5 +373,32 @@ def apply_running_bot_telegram_sync(store: Store, bot: StoreBot, token: str) -> 
         else "Failed to sync bot name, description, or commands",
         username=username,
         is_running=True,
+    )
+    return bot
+
+
+def apply_running_bot_profile_sync(store: Store, bot: StoreBot, token: str) -> StoreBot:
+    """
+    Best-effort profile/commands sync for Celery — does not call setWebhook again
+    (webhook is set synchronously in start_bot / token change / resync).
+    """
+    username: str | None = None
+    try:
+        me = telegram_client.get_me(token=token)
+        username = (me.get("username") or "").strip() or None
+    except telegram_client.TelegramApiError:
+        username = (bot.username or "").strip().lstrip("@") or None
+
+    profile_ok = sync_telegram_profile_only(store=store, bot=bot, token=token)
+    persist_bot_telegram_health(
+        bot,
+        webhook_ok=bool(bot.webhook_ok),
+        profile_ok=profile_ok,
+        error_code=None if profile_ok else "TELEGRAM_PROFILE_PARTIAL",
+        error_detail=None
+        if profile_ok
+        else "Failed to sync bot name, description, or commands",
+        username=username,
+        is_running=None,
     )
     return bot

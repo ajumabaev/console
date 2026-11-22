@@ -88,7 +88,8 @@ def reconcile_pending_storefront_payments() -> dict:
 @shared_task(bind=True, max_retries=3, default_retry_delay=20)
 def sync_bot_telegram_profile_task(self, store_id: int) -> dict:
     """Heavy Telegram profile/commands sync — keep HTTP handlers snappy."""
-    from .bot_services import apply_running_bot_telegram_sync, serialize_bot
+    from .bot_services import serialize_bot
+    from .webhook_services import apply_running_bot_profile_sync
     from .crypto import decrypt_text
     from .models import Store, StoreBot
 
@@ -102,7 +103,7 @@ def sync_bot_telegram_profile_task(self, store_id: int) -> dict:
     if not plain:
         return {"ok": False, "reason": "decrypt_failed"}
     try:
-        bot = apply_running_bot_telegram_sync(store, bot, plain)
+        bot = apply_running_bot_profile_sync(store, bot, plain)
     except Exception as exc:  # noqa: BLE001
         logger.exception("sync_bot_telegram_profile_failed store_id=%s", store_id)
         raise self.retry(exc=exc) from exc

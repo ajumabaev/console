@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import re
+import time
 from typing import Any
 
 import httpx
@@ -55,8 +57,44 @@ def _call(token: str, method: str, payload: dict[str, Any] | None = None) -> dic
     return result if isinstance(result, dict) else {"result": result}
 
 
+def _retry_after_seconds(description: str) -> float:
+    matched = re.search(r"retry after (\d+)", description or "", flags=re.IGNORECASE)
+    if not matched:
+        return 2.0
+    return max(1.0, float(matched.group(1)))
+
+
+def _call_retry_on_429(
+    token: str,
+    method: str,
+    payload: dict[str, Any] | None = None,
+    *,
+    max_attempts: int = 5,
+) -> dict[str, Any]:
+    last_exc: TelegramApiError | None = None
+    for attempt in range(max_attempts):
+        try:
+            return _call(token, method, payload)
+        except TelegramApiError as exc:
+            last_exc = exc
+            if exc.status_code == 429 and attempt < max_attempts - 1:
+                delay = _retry_after_seconds(exc.description)
+                logger.info(
+                    "telegram_rate_limited method=%s retry_in=%ss attempt=%s",
+                    method,
+                    delay,
+                    attempt + 1,
+                )
+                time.sleep(delay + 0.25)
+                continue
+            raise
+    if last_exc is not None:
+        raise last_exc
+    raise TelegramApiError(method, "Telegram API error")
+
+
 def set_webhook(*, token: str, url: str, secret_token: str) -> dict[str, Any]:
-    return _call(
+    return _call_retry_on_429(
         token,
         "setWebhook",
         {
