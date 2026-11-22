@@ -14,6 +14,9 @@ import { isLocale } from "@/market/lib/i18n/locale";
 import { resolvePaymentMethods } from "@/market/lib/payment-methods";
 import { setActiveStoreSlug } from "@/market/lib/store-slug";
 
+/** Per-store config from API (`cache: no-store`) — must not be SSG (app-static-to-dynamic). */
+export const dynamic = "force-dynamic";
+
 export default async function ShopLayout({
   children,
   search: _search,

@@ -1,11 +1,9 @@
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
-import { isLocale, LOCALES } from "@/market/lib/i18n/locale";
+import { isLocale } from "@/market/lib/i18n/locale";
 
-export function generateStaticParams() {
-  return LOCALES.map((lang) => ({ lang }));
-}
+export const dynamic = "force-dynamic";
 
 export default async function StoreLangLayout({
   children,
