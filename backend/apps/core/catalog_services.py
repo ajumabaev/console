@@ -363,9 +363,9 @@ def create_product(store: Store, data: dict[str, Any]) -> dict[str, Any]:
 
 @transaction.atomic
 def update_product(store: Store, product_id: int, data: dict[str, Any]) -> dict[str, Any]:
+    # Lock row only — PG rejects FOR UPDATE with nullable OUTER JOIN from select_related.
     product = (
         Product.objects.select_for_update()
-        .select_related("category", "cover")
         .filter(store_id=store.id, pk=product_id)
         .first()
     )

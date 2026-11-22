@@ -52,7 +52,10 @@ import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import type { ExportColumn, ExportRow } from "@/lib/export-download";
 import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
 import { formatEmptyCell, formatUzs } from "@/lib/format";
-import { formatProductStock } from "@/lib/product-stock";
+import {
+  formatProductStock,
+  isUnlimitedProductStock,
+} from "@/lib/product-stock";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { formatShowingLabel, paginateItems } from "@/lib/pagination";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
@@ -92,9 +95,33 @@ const StatusIcon = {
 
 function matchesTab(status: ProductStatusKey, stock: number, tab: ProductTabKey): boolean {
   if (tab === "all") return status !== "archived";
-  if (tab === "inStock") return status === "active" && stock > 0;
-  if (tab === "outOfStock") return status === "outOfStock" || stock === 0;
+  if (tab === "inStock") {
+    return (
+      status === "active" &&
+      (isUnlimitedProductStock(stock) || stock > 0)
+    );
+  }
+  if (tab === "outOfStock") {
+    return !isUnlimitedProductStock(stock) && (status === "outOfStock" || stock === 0);
+  }
   return status === "archived";
+}
+
+function ProductStockDisplay({
+  stock,
+  unlimitedLabel,
+}: {
+  stock: number;
+  unlimitedLabel: string;
+}) {
+  if (isUnlimitedProductStock(stock)) {
+    return (
+      <span className="inline-flex min-h-7 items-center rounded-full bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] px-2.5 text-[11px] font-semibold text-accent">
+        {unlimitedLabel}
+      </span>
+    );
+  }
+  return <span className="tabular-nums">{stock}</span>;
 }
 
 export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
@@ -486,9 +513,10 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                   <MobileTableDetailRow
                     label={copy.columns.stock}
                     value={
-                      <span className="tabular-nums">
-                        {formatProductStock(row.stock, copy.stockUnlimited)}
-                      </span>
+                      <ProductStockDisplay
+                        stock={row.stock}
+                        unlimitedLabel={copy.stockUnlimited}
+                      />
                     }
                   />
                   <MobileTableDetailRow
@@ -588,8 +616,11 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                           {formatUzs(row.price)}
                           {copy.currencySuffix}
                         </td>
-                        <td className="py-5 pr-3 align-middle text-sm tabular-nums text-ink">
-                          {formatProductStock(row.stock, copy.stockUnlimited)}
+                        <td className="py-5 pr-3 align-middle text-sm text-ink">
+                          <ProductStockDisplay
+                            stock={row.stock}
+                            unlimitedLabel={copy.stockUnlimited}
+                          />
                         </td>
                         <td className="py-5 pr-3 align-middle">
                           <span
