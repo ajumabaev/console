@@ -12,6 +12,14 @@ on:
         description: "Remove unused storebox-*:local images"
         type: boolean
         default: true
+      recreate_backend:
+        description: "Recreate backend/celery to pick up .env changes"
+        type: boolean
+        default: false
+      yandex_smoke:
+        description: "Run Yandex suggest/geocode smoke in backend container"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +56,55 @@ jobs:
           docker inspect storebox-backend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
           docker inspect storebox-frontend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
           echo GHCR_OK
+
+      - name: Recreate backend after .env change
+        if: ${{ inputs.recreate_backend }}
+        run: |
+          set -euo pipefail
+          cd /opt/apps/storebox
+          docker compose --env-file .env --env-file deploy/images.env \
+            -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
+            up -d --force-recreate --no-deps backend celery_worker celery_beat
+          docker compose --env-file .env --env-file deploy/images.env \
+            -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
+            exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=15)"
+          echo RECREATE_OK
+
+      - name: Yandex places smoke
+        if: ${{ inputs.yandex_smoke }}
+        run: |
+          set -euo pipefail
+          cd /opt/apps/storebox
+          docker compose --env-file .env --env-file deploy/images.env \
+            -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
+            exec -T backend python - <<'PY'
+          import os
+          os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+          import django
+
+          django.setup()
+          from apps.core.models import Store
+          from apps.core.yandex_places import geocode_place, places_configured, suggest_places
+
+          assert places_configured(), "yandex keys missing in backend env"
+          slugs = list(Store.objects.order_by("id").values_list("slug", flat=True)[:5])
+          print("store_slugs", slugs)
+          items = suggest_places(query="Чиланзар", locale="ru", results=5)
+          print("suggest_count", len(items))
+          assert items, "expected at least one Tashkent suggest hit"
+          outside = geocode_place(query="Самарканд, Узбекистан", locale="ru")
+          print("samarkand_rejected", outside is None)
+          assert outside is None, "Samarkand must be rejected outside Tashkent bbox"
+          sample = items[0]
+          hit = geocode_place(
+              query=sample.get("value") or sample.get("title") or "",
+              uri=sample.get("uri") or "",
+              locale="ru",
+          )
+          print("geocode_hit", bool(hit))
+          assert hit is not None, "geocode failed for suggest sample"
+          print("YANDEX_SMOKE_OK")
+          PY
 
       - name: Prune local storebox images
         if: ${{ inputs.prune_local_images }}
