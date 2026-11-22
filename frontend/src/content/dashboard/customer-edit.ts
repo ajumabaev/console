@@ -224,9 +224,9 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
       locationEmpty: "—",
     },
     statuses: {
-      regular: "Regular",
       active: "Active",
-      inactive: "Inactive",
+      frozen: "Frozen",
+      blocked: "Blocked",
     },
     orderStatuses: {
       new: "New",
@@ -370,9 +370,9 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
       locationEmpty: "—",
     },
     statuses: {
-      regular: "Постоянный",
-      active: "Активный",
-      inactive: "Неактивный",
+      active: "Активен",
+      frozen: "Заморожен",
+      blocked: "Заблокирован",
     },
     orderStatuses: {
       new: "Новый",
@@ -516,9 +516,9 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
       locationEmpty: "—",
     },
     statuses: {
-      regular: "Doimiy",
       active: "Faol",
-      inactive: "Nofaol",
+      frozen: "Muzlatilgan",
+      blocked: "Bloklangan",
     },
     orderStatuses: {
       new: "Yangi",

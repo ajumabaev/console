@@ -506,7 +506,7 @@ export type OrderStatus =
   | "delivering"
   | "completed"
   | "cancelled";
-export type CustomerStatus = "regular" | "active" | "inactive";
+export type CustomerStatus = "active" | "frozen" | "blocked";
 export type AnalyticsPeriod = "7d" | "30d" | "90d";
 export type OverviewPeriod = AnalyticsPeriod;
 export type OrdersPeriod = AnalyticsPeriod | "all";

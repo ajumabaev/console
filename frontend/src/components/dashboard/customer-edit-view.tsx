@@ -108,9 +108,9 @@ const OrderStatusIcon = {
 } as const;
 
 const statusTone: Record<CustomerStatusKey, string> = {
-  regular: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  active: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  inactive: "bg-inset text-muted",
+  active: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+  frozen: "bg-inset text-muted",
+  blocked: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
 };
 
 const TABS: CustomerEditTabKey[] = ["orders", "activity", "sessions"];

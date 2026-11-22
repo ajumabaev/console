@@ -121,6 +121,17 @@ export type CustomerRow = {
   lastSeenAt: string | null;
 };
 
+function resolveCustomerAccessStatus(
+  item: CustomerListItem,
+): CustomerStatusKey {
+  if (item.is_blocked) return "blocked";
+  if (item.is_frozen) return "frozen";
+  if (item.status === "active" || item.status === "frozen" || item.status === "blocked") {
+    return item.status;
+  }
+  return "active";
+}
+
 export function mapCustomerRow(item: CustomerListItem): CustomerRow {
   const last = item.last_order_at ? new Date(item.last_order_at) : null;
   const lastOrder =
@@ -137,7 +148,7 @@ export function mapCustomerRow(item: CustomerListItem): CustomerRow {
     orders: item.orders_count,
     spent: item.total_spent,
     lastOrder,
-    status: item.status,
+    status: resolveCustomerAccessStatus(item),
     lastOrderAt: item.last_order_at,
     createdAt: item.created_at ?? null,
     online: Boolean(item.presence?.online),

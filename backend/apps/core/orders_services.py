@@ -37,12 +37,13 @@ from .period import iso_dt, parse_period, pct_delta, utc_now
 from .public_refs import next_order_number, normalize_legacy_order_numbers
 
 
-def customer_status(*, orders_count: int, last_order_at) -> str:
-    if orders_count >= 10:
-        return "regular"
-    if last_order_at is not None and last_order_at >= utc_now() - timedelta(days=30):
-        return "active"
-    return "inactive"
+def customer_access_status(customer: StoreCustomer) -> str:
+    """Account moderation state for dashboard — not order activity segment."""
+    if customer.is_blocked:
+        return "blocked"
+    if customer.is_frozen:
+        return "frozen"
+    return "active"
 
 
 def _order_customer_name(order: Order) -> str:
@@ -547,7 +548,7 @@ def serialize_customer_list(customer: StoreCustomer, *, orders_count: int, total
         "total_spent": money_str(total_spent),
         "last_order_at": iso_dt(customer.last_order_at),
         "created_at": iso_dt(customer.created_at),
-        "status": customer_status(orders_count=orders_count, last_order_at=customer.last_order_at),
+        "status": customer_access_status(customer),
         "is_frozen": bool(customer.is_frozen),
         "is_blocked": bool(customer.is_blocked),
         "presence": tracking.customer_presence(customer),
@@ -568,7 +569,7 @@ def serialize_customer_detail(customer: StoreCustomer, *, orders_count: int, tot
         "orders_count": orders_count,
         "total_spent": money_str(total_spent),
         "last_order_at": iso_dt(customer.last_order_at),
-        "status": customer_status(orders_count=orders_count, last_order_at=customer.last_order_at),
+        "status": customer_access_status(customer),
         "is_frozen": bool(customer.is_frozen),
         "is_blocked": bool(customer.is_blocked),
         "created_at": iso_dt(customer.created_at),
@@ -605,7 +606,7 @@ def list_customers(
         )
 
     status_key = (status or "all").strip().lower()
-    if status_key not in {"", "all", "regular", "active", "inactive"}:
+    if status_key not in {"", "all", "active", "frozen", "blocked"}:
         raise ClientError("VALIDATION_ERROR", "Invalid status", 422)
 
     qs = qs.order_by("-last_order_at", "-id")
@@ -621,8 +622,7 @@ def list_customers(
         customer = customers_by_id.get(cid)
         if customer is None:
             continue
-        meta = aggs.get(cid, {"orders_count": 0, "total_spent": ZERO})
-        st = customer_status(orders_count=meta["orders_count"], last_order_at=customer.last_order_at)
+        st = customer_access_status(customer)
         if status_key in {"", "all"} or st == status_key:
             filtered.append(customer)
 

@@ -1,6 +1,6 @@
 import type { Locale } from "@/types/landing";
 
-export type CustomerStatusKey = "regular" | "active" | "inactive";
+export type CustomerStatusKey = "active" | "frozen" | "blocked";
 
 export type CustomersPageCopy = {
   searchPlaceholder: string;
@@ -64,9 +64,9 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
     onlineBadge: "Online",
     offlineBadge: "Offline",
     statuses: {
-      regular: "Regular",
       active: "Active",
-      inactive: "Inactive",
+      frozen: "Frozen",
+      blocked: "Blocked",
     },
     currencySuffix: " UZS",
     selectAll: "Select all",
@@ -80,7 +80,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 12,
         spent: "4850000",
         lastOrder: "Today, 14:32",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u2",
@@ -98,7 +98,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 8,
         spent: "3200000",
         lastOrder: "2 days ago",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u4",
@@ -116,7 +116,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 15,
         spent: "6700000",
         lastOrder: "Today, 09:05",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u6",
@@ -125,7 +125,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 0,
         spent: "0",
         lastOrder: "-",
-        status: "inactive",
+        status: "frozen",
       },
       {
         id: "u7",
@@ -143,7 +143,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 2,
         spent: "540000",
         lastOrder: "3 weeks ago",
-        status: "inactive",
+        status: "frozen",
       },
     ],
   },
@@ -171,9 +171,9 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
     onlineBadge: "Онлайн",
     offlineBadge: "Офлайн",
     statuses: {
-      regular: "Постоянный",
-      active: "Активный",
-      inactive: "Неактивный",
+      active: "Активен",
+      frozen: "Заморожен",
+      blocked: "Заблокирован",
     },
     currencySuffix: " сум",
     selectAll: "Выбрать все",
@@ -187,7 +187,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 12,
         spent: "4850000",
         lastOrder: "Сегодня, 14:32",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u2",
@@ -205,7 +205,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 8,
         spent: "3200000",
         lastOrder: "2 дня назад",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u4",
@@ -223,7 +223,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 15,
         spent: "6700000",
         lastOrder: "Сегодня, 09:05",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u6",
@@ -232,7 +232,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 0,
         spent: "0",
         lastOrder: "-",
-        status: "inactive",
+        status: "frozen",
       },
       {
         id: "u7",
@@ -250,7 +250,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 2,
         spent: "540000",
         lastOrder: "3 недели назад",
-        status: "inactive",
+        status: "frozen",
       },
     ],
   },
@@ -278,9 +278,9 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
     onlineBadge: "Onlayn",
     offlineBadge: "Oflayn",
     statuses: {
-      regular: "Doimiy",
       active: "Faol",
-      inactive: "Nofaol",
+      frozen: "Muzlatilgan",
+      blocked: "Bloklangan",
     },
     currencySuffix: " so‘m",
     selectAll: "Barchasini tanlash",
@@ -294,7 +294,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 12,
         spent: "4850000",
         lastOrder: "Bugun, 14:32",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u2",
@@ -312,7 +312,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 8,
         spent: "3200000",
         lastOrder: "2 kun oldin",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u4",
@@ -330,7 +330,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 15,
         spent: "6700000",
         lastOrder: "Bugun, 09:05",
-        status: "regular",
+        status: "active",
       },
       {
         id: "u6",
@@ -339,7 +339,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 0,
         spent: "0",
         lastOrder: "-",
-        status: "inactive",
+        status: "frozen",
       },
       {
         id: "u7",
@@ -357,7 +357,7 @@ export const customersPageCopy: Record<Locale, CustomersPageCopy> = {
         orders: 2,
         spent: "540000",
         lastOrder: "3 hafta oldin",
-        status: "inactive",
+        status: "frozen",
       },
     ],
   },

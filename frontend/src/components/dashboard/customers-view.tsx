@@ -62,9 +62,9 @@ type StatusFilter = "all" | CustomerStatusKey;
 type MenuKey = "period" | "status" | "store" | null;
 
 const statusTone: Record<CustomerStatusKey, string> = {
-  regular: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  active: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  inactive: "bg-inset text-muted",
+  active: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+  frozen: "bg-inset text-muted",
+  blocked: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
 };
 
 export function CustomersView({ copy, locale }: CustomersViewProps) {
@@ -108,7 +108,7 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
   const statusOptions = useMemo(
     () => [
       { value: "all", label: filters.customersAll },
-      ...(["regular", "active", "inactive"] as CustomerStatusKey[]).map((value) => ({
+      ...(["active", "frozen", "blocked"] as CustomerStatusKey[]).map((value) => ({
         value,
         label: copy.statuses[value],
       })),
