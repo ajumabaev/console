@@ -177,29 +177,41 @@ export function CategoriesView({ copy, locale }: CategoriesViewProps) {
   const runDelete = async (ids: string[]) => {
     if (deleting || ids.length === 0) return;
     setDeleting(true);
+    const deleted = new Set<string>();
+    let blocked = false;
     try {
       for (const id of ids) {
         try {
           await deleteCategory(Number(id));
+          deleted.add(id);
         } catch (error: unknown) {
-          setConfirm(null);
+          blocked = true;
           if (error instanceof ApiError && error.code === "CATEGORY_NOT_EMPTY") {
-            showToast(copy.toasts.notEmpty, "error");
+            showToast(
+              deleted.size > 0 ? copy.toasts.partialDelete : copy.toasts.notEmpty,
+              "error",
+            );
           } else {
             showToast(copy.toasts.deleteFailed, "error");
           }
-          return;
+          break;
         }
       }
-      markQueryCacheStale(QUERY_KEYS.categories);
-      setSelected((prev) => {
-        const next = new Set(prev);
-        for (const id of ids) next.delete(id);
-        return next;
-      });
-      setConfirm(null);
-      setMenuOpenId(null);
-      showToast(copy.toasts.deleted, "success");
+      if (deleted.size > 0) {
+        markQueryCacheStale(QUERY_KEYS.categories);
+        setSelected((prev) => {
+          const next = new Set(prev);
+          for (const id of deleted) next.delete(id);
+          return next;
+        });
+        if (!blocked) {
+          setConfirm(null);
+          setMenuOpenId(null);
+          showToast(copy.toasts.deleted, "success");
+        } else {
+          setConfirm(null);
+        }
+      }
       await reload();
     } finally {
       setDeleting(false);

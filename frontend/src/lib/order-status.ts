@@ -19,6 +19,12 @@ export const ORDER_STATUS_TONE: Record<OrderStatusKey, string> = {
 };
 
 /** Map API status onto the 5-step pipeline index (cancelled is a branch). */
+/** Visual highlight on the 5-step pipeline (new orders sit on «awaiting confirmation»). */
+export function orderTimelineActiveIndex(status: OrderStatusKey): number {
+  if (status === "new") return 1;
+  return orderTimelineIndex(status);
+}
+
 export function orderTimelineIndex(status: OrderStatusKey): number {
   switch (status) {
     case "new":

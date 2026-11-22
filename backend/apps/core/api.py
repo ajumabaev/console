@@ -631,6 +631,46 @@ def public_checkout(request: HttpRequest, slug: str, body: PublicCheckoutIn):
     return _cart_json(payload, store_id=store.id, session_key=session_key, status=201)
 
 
+@router.post("/public/store/{slug}/checkout/card")
+def public_checkout_card(request: HttpRequest, slug: str, body: PublicCheckoutIn):
+    from .storefront_payment_services import start_storefront_card_checkout
+
+    store = resolve_public_store(slug)
+    shipping = body.shipping.model_dump() if body.shipping is not None else None
+    init_data = (body.telegram_init_data or "").strip() or _telegram_init_from_request(request)
+    payload, session_key = start_storefront_card_checkout(
+        slug,
+        session_key=_cart_session_from_request(request, store.id),
+        shipping=shipping,
+        idempotency_key=body.idempotency_key,
+        telegram_init_data=init_data or None,
+        currency=body.currency,
+    )
+    return _cart_json(payload, store_id=store.id, session_key=session_key)
+
+
+@router.get("/public/store/{slug}/checkout/card/{payment_id}")
+def public_checkout_card_get(request: HttpRequest, slug: str, payment_id: str):
+    from .storefront_payment_services import get_storefront_card_checkout
+
+    return _no_store_json(get_storefront_card_checkout(slug, payment_id))
+
+
+@router.post("/public/store/{slug}/checkout/card/{payment_id}/confirm")
+def public_checkout_card_confirm(request: HttpRequest, slug: str, payment_id: str):
+    from .storefront_payment_services import confirm_storefront_card_checkout
+
+    init_data = _telegram_init_from_request(request)
+    upload = request.FILES.get("receipt")
+    payload = confirm_storefront_card_checkout(
+        slug,
+        payment_id,
+        receipt_upload=upload,
+        telegram_init_data=init_data or None,
+    )
+    return _no_store_json(payload, status=201)
+
+
 @router.post("/public/store/{slug}/checkout/pay")
 def public_checkout_pay(request: HttpRequest, slug: str, body: PublicCheckoutPayIn):
     from .storefront_payment_services import start_storefront_checkout_payment

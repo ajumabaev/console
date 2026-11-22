@@ -42,6 +42,7 @@ export type ProductsPageCopy = {
   toasts: {
     deleted: string;
     deleteFailed: string;
+    partialDelete: string;
   };
   rows: Array<{
     id: string;
@@ -112,6 +113,7 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     toasts: {
       deleted: "Product deleted",
       deleteFailed: "Could not delete product",
+      partialDelete: "Some products were deleted; others could not be removed",
     },
     rows: [
       {
@@ -252,6 +254,7 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     toasts: {
       deleted: "Товар удалён",
       deleteFailed: "Не удалось удалить товар",
+      partialDelete: "Часть товаров удалена; остальные не удалось убрать",
     },
     rows: [
       {
@@ -392,6 +395,7 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     toasts: {
       deleted: "Mahsulot o‘chirildi",
       deleteFailed: "Mahsulotni o‘chirib bo‘lmadi",
+      partialDelete: "Baʼzi mahsulotlar o‘chirildi; qolganlari o‘chirilmadi",
     },
     rows: [
       {

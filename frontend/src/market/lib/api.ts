@@ -192,7 +192,11 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
 
   const normalized = normalizeApiPath(path);
   const headers = new Headers(init.headers || {});
-  if (!headers.has("Content-Type") && init.body) {
+  if (
+    !headers.has("Content-Type") &&
+    init.body &&
+    !(typeof FormData !== "undefined" && init.body instanceof FormData)
+  ) {
     headers.set("Content-Type", "application/json");
   }
   if (typeof window !== "undefined") {
@@ -212,6 +216,7 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
     /\/me(?:\/|$|\?)/.test(normalized) ||
     /\/cart(?:\/|$|\?)/.test(normalized) ||
     /\/checkout(?:\/|$|\?)/.test(normalized) ||
+    /\/payments\/[^/]+\/confirm/.test(normalized) ||
     /\/orders(?:\/|$|\?)/.test(normalized) ||
     /\/activity(?:\/|$|\?)/.test(normalized);
   if (needsTelegram && typeof window !== "undefined") {

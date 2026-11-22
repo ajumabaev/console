@@ -21,6 +21,7 @@ import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { TablePagination } from "@/components/dashboard/table-pagination";
 import { showToast } from "@/components/toast/toast-provider";
 import { useLocalizedRouter } from "@/components/ui/localized-link";
+import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
 import { TableRowsSkeleton } from "@/components/ui/skeleton";
 import { getExportModalCopy } from "@/content/dashboard/export";
 import { getFilterCopy } from "@/content/dashboard/filters";
@@ -421,32 +422,20 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                           <div className="flex min-w-0 items-center gap-2">
                             {productLines > 0 ? (
                               <div className="flex shrink-0 -space-x-2">
-                                {visibleProducts.map((product, index) => {
-                                  const imageUrl = product.image_url;
-                                  const letter =
-                                    product.name.trim().slice(0, 1) || "?";
-                                  return imageUrl ? (
-                                    <img
-                                      key={`${row.id}-${product.name}-${index}`}
-                                      src={imageUrl}
-                                      alt=""
-                                      title={product.name}
-                                      className="h-8 w-8 rounded-full object-cover ring-2 ring-surface"
-                                      aria-hidden
+                                {visibleProducts.map((product, index) => (
+                                  <span
+                                    key={`${row.id}-${product.name}-${index}`}
+                                    title={product.name}
+                                    className="inline-block ring-2 ring-surface"
+                                  >
+                                    <ProductCoverThumb
+                                      name={product.name}
+                                      coverUrl={product.image_url}
+                                      tone={product.tone}
+                                      className="h-8 w-8"
                                     />
-                                  ) : (
-                                    <span
-                                      key={`${row.id}-${product.name}-${index}`}
-                                      title={product.name}
-                                      className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-surface"
-                                      style={{
-                                        backgroundColor: product.tone,
-                                      }}
-                                    >
-                                      {letter}
-                                    </span>
-                                  );
-                                })}
+                                  </span>
+                                ))}
                                 {productsOverflow > 0 ? (
                                   <span
                                     className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-inset text-xs font-semibold text-muted ring-2 ring-surface"

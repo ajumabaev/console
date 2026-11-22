@@ -8,6 +8,7 @@ import { CheckboxButton } from "@/market/components/ui/checkbox";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import type { CartItem } from "@/market/lib/cart";
 import { mediaUrl } from "@/market/lib/catalog";
+import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
 import { dictionaries } from "@/market/lib/i18n";
 import { formatLineItemOptions } from "@/market/lib/product";
@@ -23,6 +24,7 @@ export function CartItemCard({
   onQuantity,
   onDelete,
   showDivider = true,
+  commerceLocked = false,
 }: {
   item: CartItem;
   currency?: string;
@@ -33,6 +35,7 @@ export function CartItemCard({
   /** @deprecated Ignored — optimistic UI must not flash disabled on sync. */
   pending?: boolean;
   showDivider?: boolean;
+  commerceLocked?: boolean;
 }) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
@@ -64,6 +67,7 @@ export function CartItemCard({
         "py-5",
         showDivider && "border-b border-ink/10",
         unavailable && "opacity-45",
+        commerceLocked && COMMERCE_LOCKED_CLASS,
         canOpen && "cursor-pointer",
       )}
       onPointerEnter={warmProduct}

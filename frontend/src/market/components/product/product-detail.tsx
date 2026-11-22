@@ -20,6 +20,7 @@ import { useCart } from "@/market/components/cart/cart-provider";
 import { useToast } from "@/market/components/toast/toast-provider";
 import type { ProductCard as ProductCardData, ProductDetail } from "@/market/lib/catalog";
 import { findCartItem } from "@/market/lib/cart";
+import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { dictionaries } from "@/market/lib/i18n";
@@ -284,6 +285,7 @@ export function ProductDetailView({
                 {product.name}
               </h1>
 
+              <div className={cn(!canShop && COMMERCE_LOCKED_CLASS)}>
               {axes.map((axis) => {
                 const allValues = optionValues(variants, axis.slug, {});
                 const values = optionValues(variants, axis.slug, selectedOpts);
@@ -358,6 +360,7 @@ export function ProductDetailView({
                   </div>
                 );
               })}
+              </div>
 
               {hint ? (
                 <p className="mt-6 font-sans text-[12px] font-normal tracking-wide text-muted">{hint}</p>

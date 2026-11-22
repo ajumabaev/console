@@ -51,6 +51,12 @@ def orders_detail(request, order_id: int):
     return orders_services.get_order(store, order_id)
 
 
+@router.get("/orders/{order_id}/payment/receipt")
+def orders_payment_receipt(request, order_id: int):
+    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    return orders_services.get_order_payment_receipt(store, order_id)
+
+
 @router.patch("/orders/{order_id}")
 def orders_patch(request, order_id: int, body: OrderStatusPatchIn):
     user, store, _membership = require_store_user(request, require_active_plan=True)

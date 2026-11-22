@@ -183,6 +183,8 @@ export function warmRouteData(href: string, opts: WarmRouteOpts = {}): void {
 /** Seed order detail cache from a list row for instant order detail soft-nav. */
 export function seedOrderDetailCache(order: Order): void {
   if (!order?.id) return;
+  const subtotal = order.subtotal?.trim();
+  if (!subtotal) return;
   writeQueryCache(`order:detail:${order.id}`, order);
 }
 

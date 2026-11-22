@@ -39,10 +39,10 @@ import { useClientLocale } from "@/market/lib/use-client-locale";
 const STATUS_TONE: Record<string, string> = {
   pending_payment: "bg-gold-muted text-gold",
   paid: "bg-gold-muted text-ink",
-  new: "bg-stone text-ink",
-  confirmed: "bg-stone text-ink",
-  fulfilling: "bg-stone text-ink",
-  assembling: "bg-stone text-ink",
+  new: "bg-gold-muted text-gold",
+  confirmed: "bg-gold-muted text-gold",
+  fulfilling: "bg-gold-muted text-gold",
+  assembling: "bg-gold-muted text-gold",
   shipped: "bg-gold-muted text-gold",
   delivering: "bg-gold-muted text-gold",
   completed: "bg-gold-muted text-gold",
@@ -237,7 +237,10 @@ export function OrderDetailView({ order }: { order: Order }) {
   const pendingPayment = order.status === "pending_payment";
   const address = order.shipping_address;
   const addressFields = address ? shippingAddressFields(address, t) : [];
-  const hasAddress = addressFields.length > 0;
+  const hasAddress =
+    addressFields.length > 0 ||
+    Boolean(address?.line1?.trim()) ||
+    Boolean(address?.branch_address?.trim());
   const showDeliveryMeta = shouldShowOrderDelivery(liveOrder);
 
   return (

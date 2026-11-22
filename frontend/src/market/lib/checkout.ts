@@ -32,6 +32,21 @@ export type CheckoutPaymentSession = {
   currency?: string;
 };
 
+export type CardCheckoutSession = {
+  payment_id: string;
+  id: string;
+  amount: string;
+  currency: string;
+  status: string;
+  already_paid?: boolean;
+  order_id?: string;
+  card: {
+    number: string;
+    holder_name: string;
+    brand: string;
+  };
+};
+
 export type PaymentStatus = {
   id: string;
   status: string;
@@ -69,4 +84,38 @@ export async function startCheckoutPayment(payload: {
 
 export async function fetchPayment(paymentId: string): Promise<PaymentStatus> {
   return apiFetch<PaymentStatus>(`/payments/${encodeURIComponent(paymentId)}`);
+}
+
+export async function startCardCheckout(payload: {
+  idempotency_key: string;
+  currency: string;
+  shipping: ShippingAddress;
+}): Promise<CardCheckoutSession> {
+  return apiFetch<CardCheckoutSession>("/checkout/card", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function fetchCardCheckout(paymentId: string): Promise<CardCheckoutSession> {
+  return apiFetch<CardCheckoutSession>(
+    `/checkout/card/${encodeURIComponent(paymentId)}`,
+  );
+}
+
+export async function confirmCardCheckout(
+  paymentId: string,
+  receipt: File,
+): Promise<Order> {
+  const body = new FormData();
+  body.append("receipt", receipt);
+  return apiFetch<Order>(`/checkout/card/${encodeURIComponent(paymentId)}/confirm`, {
+    method: "POST",
+    body,
+  });
+}
+
+export function formatCardNumber(digits: string): string {
+  const clean = digits.replace(/\D/g, "");
+  return clean.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
 }

@@ -27,10 +27,10 @@ type Tab = "all" | "active";
 const STATUS_TONE: Record<string, string> = {
   pending_payment: "bg-gold-muted text-gold",
   paid: "bg-gold-muted text-ink",
-  new: "bg-stone text-ink",
-  confirmed: "bg-stone text-ink",
-  fulfilling: "bg-stone text-ink",
-  assembling: "bg-stone text-ink",
+  new: "bg-gold-muted text-gold",
+  confirmed: "bg-gold-muted text-gold",
+  fulfilling: "bg-gold-muted text-gold",
+  assembling: "bg-gold-muted text-gold",
   shipped: "bg-gold-muted text-gold",
   delivering: "bg-gold-muted text-gold",
   completed: "bg-gold-muted text-gold",
@@ -241,7 +241,7 @@ function OrderCard({ order: initial }: { order: Order }) {
                 {formatMoney(order.total, order.currency, null, locale)}
               </p>
             </div>
-            <span className="link-line pb-0.5 font-sans text-[10px] font-normal uppercase tracking-[0.22em] text-gold">
+            <span className="inline-flex h-10 shrink-0 items-center justify-center rounded-control border border-ink/15 bg-surface px-4 font-sans text-[12px] font-medium tracking-wide text-ink transition-colors group-hover:border-ink/25">
               {t.viewOrder}
             </span>
           </div>

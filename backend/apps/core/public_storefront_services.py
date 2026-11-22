@@ -431,6 +431,10 @@ def place_public_order(
     phone = _normalize_public_phone(customer.get("phone"), required=True)
     display_name = customer.get("display_name") or ""
     ship = shipping if isinstance(shipping, dict) else {}
+    checkout_recipient_name = (
+        str(display_name).strip()
+        or str(ship.get("full_name") or "").strip()
+    )[:200]
     customer_email = str(
         customer.get("email") or ship.get("email") or ""
     ).strip()[:254]
@@ -535,7 +539,9 @@ def place_public_order(
         status=Order.Status.NEW,
         currency=store.currency or "UZS",
         total=order_total,
-        customer_display_name=(store_customer.display_name or "")[:200],
+        customer_display_name=(
+            checkout_recipient_name or (store_customer.display_name or "")
+        )[:200],
         customer_username=(store_customer.username or "")[:64],
         customer_phone=(store_customer.phone or phone or "")[:32],
         customer_email=customer_email,
@@ -1607,6 +1613,13 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
     customer_name = (order.customer_display_name or order.customer.display_name or "").strip()
     customer_phone = (order.customer_phone or order.customer.phone or "").strip()
     terminal = order.status in {Order.Status.COMPLETED, Order.Status.CANCELLED}
+    delivery_method_key = (order.delivery_method or "").strip().lower()
+    delivery_address = (order.delivery_address or "").strip()
+    pickup_method = delivery_method_key in {"pickup", "self_pickup", "self-pickup"}
+    delivery_cost = order.delivery_cost or ZERO
+    subtotal = (order.total - delivery_cost).quantize(Decimal("0.01"))
+    if subtotal < ZERO:
+        subtotal = ZERO
     payload: dict[str, Any] = {
         "id": order.id,
         "number": order.number,
@@ -1621,7 +1634,7 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
             "eta_date": "",
             "hours_text": "",
             "rest_days": "",
-            "branch_name": "",
+            "branch_name": delivery_address[:120] if pickup_method else "",
             "landmark": "",
         },
         "pickup": {"ready": False, "barcode": "", "note": ""},
@@ -1634,24 +1647,17 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
             "telegram_id": order.customer.telegram_id,
         },
     }
-    if detail:
-        delivery_address = (order.delivery_address or "").strip()
-        delivery_cost = order.delivery_cost or ZERO
-        subtotal = (order.total - delivery_cost).quantize(Decimal("0.01"))
-        if subtotal < ZERO:
-            subtotal = ZERO
-        payload.update(
-            {
-                "subtotal": money_str(subtotal),
-                "shipping": money_str(delivery_cost),
-                "shipping_address": {
-                    "full_name": customer_name,
-                    "phone": customer_phone,
-                    "email": (order.customer_email or "").strip() or None,
-                    "line1": delivery_address or None,
-                },
-            }
-        )
+    shipping_address: dict[str, Any] = {
+        "full_name": customer_name,
+        "phone": customer_phone,
+        "email": (order.customer_email or "").strip() or None,
+        "line1": delivery_address or None,
+    }
+    if pickup_method:
+        shipping_address["branch_address"] = delivery_address or None
+    payload["subtotal"] = money_str(subtotal)
+    payload["shipping"] = money_str(delivery_cost)
+    payload["shipping_address"] = shipping_address
     return payload
 
 
@@ -1672,6 +1678,14 @@ def checkout_public_cart(
 
     gate_public_store_customer(slug, telegram_init_data, mode="mutate")
     store = resolve_public_store(slug)
+    from .store_setup_services import serialize_payment_method
+
+    if serialize_payment_method(store) is not None:
+        raise ClientError(
+            "CARD_TRANSFER_REQUIRED",
+            "Card transfer checkout is required for this store",
+            422,
+        )
     state, key, customer_id = _open_cart_state(
         store,
         session_key=session_key,

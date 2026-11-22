@@ -289,26 +289,38 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
   const runDelete = async (ids: string[]) => {
     if (deleting || ids.length === 0) return;
     setDeleting(true);
+    const deleted = new Set<string>();
+    let blocked = false;
     try {
       for (const id of ids) {
         try {
           await deleteProduct(Number(id));
+          deleted.add(id);
         } catch {
-          setConfirm(null);
-          showToast(copy.toasts.deleteFailed, "error");
-          return;
+          blocked = true;
+          showToast(
+            deleted.size > 0 ? copy.toasts.partialDelete : copy.toasts.deleteFailed,
+            "error",
+          );
+          break;
         }
       }
-      markQueryCacheStale(QUERY_KEYS.products);
-      markQueryCacheStale(QUERY_KEYS.categories);
-      setSelected((prev) => {
-        const next = new Set(prev);
-        for (const id of ids) next.delete(id);
-        return next;
-      });
-      setConfirm(null);
-      setMenuOpenId(null);
-      showToast(copy.toasts.deleted, "success");
+      if (deleted.size > 0) {
+        markQueryCacheStale(QUERY_KEYS.products);
+        markQueryCacheStale(QUERY_KEYS.categories);
+        setSelected((prev) => {
+          const next = new Set(prev);
+          for (const id of deleted) next.delete(id);
+          return next;
+        });
+        if (!blocked) {
+          setConfirm(null);
+          setMenuOpenId(null);
+          showToast(copy.toasts.deleted, "success");
+        } else {
+          setConfirm(null);
+        }
+      }
       await reload();
     } finally {
       setDeleting(false);

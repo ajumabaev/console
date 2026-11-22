@@ -689,6 +689,16 @@ export type OrderStatusEvent = {
   actor: OrderStatusEventActor | null;
 };
 
+export type OrderDetailPayment = {
+  status: string;
+  method: string | null;
+  amount: string;
+  currency: string;
+  paid_at: string;
+  reference: string;
+  has_receipt: boolean;
+};
+
 export type OrderDetail = {
   id: number;
   number: string;
@@ -702,6 +712,7 @@ export type OrderDetail = {
   items: OrderDetailItem[];
   /** Chronological status transitions; empty on legacy cached payloads. */
   status_events?: OrderStatusEvent[];
+  payment?: OrderDetailPayment | null;
 };
 
 export type OrdersListResponse = ListEnvelope<OrderListItem>;

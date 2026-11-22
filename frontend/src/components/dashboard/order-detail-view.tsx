@@ -13,6 +13,10 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ConfirmModal } from "@/components/dashboard/confirm-modal";
+import {
+  orderPaymentReceiptSrc,
+  ReceiptFloatingPreview,
+} from "@/components/dashboard/receipt-floating-preview";
 import { DetailPageActions } from "@/components/dashboard/detail-page-actions";
 import {
   formatMobileCardTitle,
@@ -49,6 +53,7 @@ import {
   ORDER_STATUS_TONE,
   ORDER_TIMELINE_STEPS,
   orderCancelAtIndex,
+  orderTimelineActiveIndex,
   orderTimelineIndex,
 } from "@/lib/order-status";
 import { invalidateQueryCache, QUERY_KEYS } from "@/lib/query-cache";
@@ -60,8 +65,7 @@ type PrimaryActionKey = "confirm" | "assemble" | "toCourier" | "complete";
 const NEXT_STATUS: Partial<
   Record<OrderStatusKey, { next: OrderStatus; action: PrimaryActionKey }>
 > = {
-  new: { next: "confirmed", action: "confirm" },
-  confirmed: { next: "assembling", action: "assemble" },
+  new: { next: "assembling", action: "confirm" },
   assembling: { next: "delivering", action: "toCourier" },
   delivering: { next: "completed", action: "complete" },
 };
@@ -109,6 +113,35 @@ function deliveryMetaValue(
 ): string {
   const trimmed = (value ?? "").trim();
   return trimmed || empty;
+}
+
+function formatDeliveryMethod(
+  value: string | null | undefined,
+  methods: Record<string, string>,
+  empty: string,
+): string {
+  const raw = (value ?? "").trim();
+  if (!raw) return empty;
+  const key = raw.toLowerCase();
+  return methods[key] || raw;
+}
+
+function formatPaymentMethod(
+  value: string | null | undefined,
+  methods: Record<string, string>,
+  empty: string,
+): string {
+  return formatDeliveryMethod(value, methods, empty);
+}
+
+function formatPaymentStatus(
+  value: string | null | undefined,
+  statuses: Record<string, string>,
+  empty: string,
+): string {
+  const raw = (value ?? "").trim().toLowerCase();
+  if (!raw) return empty;
+  return statuses[raw] || raw;
 }
 
 function Section({
@@ -174,6 +207,7 @@ export function OrderDetailView({
   );
   const [confirmKind, setConfirmKind] = useState<ConfirmKind | null>(null);
   const [saving, setSaving] = useState(false);
+  const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
   const headerTitle = data
     ? copy.titleWithNumber.replace(
         "{number}",
@@ -301,6 +335,9 @@ export function OrderDetailView({
   const pipelineIndex = cancelled
     ? orderCancelAtIndex(events)
     : orderTimelineIndex(status);
+  const activeStepIndex = cancelled
+    ? pipelineIndex
+    : orderTimelineActiveIndex(status);
 
   const formatStepDate = (step: OrderStatus | OrderTimelineStepKey) => {
     const at = statusAtByKey.get(step) ?? statusEventAt(events, step);
@@ -362,7 +399,11 @@ export function OrderDetailView({
     <div className="divide-y divide-border">
       <MetaRow
         label={copy.delivery.method}
-        value={deliveryMetaValue(data.delivery?.method, copy.delivery.empty)}
+        value={formatDeliveryMethod(
+          data.delivery?.method,
+          copy.delivery.methods,
+          copy.delivery.empty,
+        )}
       />
       <MetaRow
         label={copy.delivery.address}
@@ -375,26 +416,63 @@ export function OrderDetailView({
     </div>
   );
 
+  const payment = data.payment ?? null;
+  const paymentStatusValue = payment
+    ? formatPaymentStatus(payment.status, copy.payment.statuses, copy.payment.empty)
+    : copy.payment.empty;
+  const paymentMethodValue = payment
+    ? formatPaymentMethod(payment.method, copy.payment.methods, copy.payment.empty)
+    : copy.payment.empty;
+  const paymentSumValue = payment
+    ? `${formatUzs(payment.amount)}${copy.currencySuffix}`
+    : copy.payment.empty;
+  const paymentTxnValue = payment?.reference?.trim() || copy.payment.empty;
+  const paymentDateValue = payment?.paid_at
+    ? formatTimelineDateTime(payment.paid_at, locale) || copy.payment.empty
+    : copy.payment.empty;
+  const canOpenReceipt = Boolean(payment?.has_receipt);
+
   const renderPaymentSection = (className?: string) => (
-    <Section title={copy.payment.title} className={className}>
-      <div className="divide-y divide-border">
-        <MetaRow label={copy.payment.status} value={copy.payment.empty} />
-        <MetaRow label={copy.payment.method} value={copy.payment.empty} />
-        <MetaRow label={copy.payment.sum} value={copy.payment.empty} />
-        <MetaRow
-          label={copy.payment.txn}
-          value={
-            <button
-              type="button"
-              className="inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90"
-            >
-              {copy.payment.openTxn}
-            </button>
-          }
-        />
-        <MetaRow label={copy.payment.date} value={copy.payment.empty} />
-      </div>
-    </Section>
+    <>
+      <Section title={copy.payment.title} className={className}>
+        <div className="divide-y divide-border">
+          <MetaRow label={copy.payment.status} value={paymentStatusValue} />
+          <MetaRow label={copy.payment.method} value={paymentMethodValue} />
+          <MetaRow label={copy.payment.sum} value={paymentSumValue} />
+          <MetaRow
+            label={copy.payment.txn}
+            value={
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {paymentTxnValue !== copy.payment.empty ? (
+                  <span className="text-xs text-muted tabular-nums">{paymentTxnValue}</span>
+                ) : null}
+                <button
+                  type="button"
+                  disabled={!canOpenReceipt}
+                  className={cn(
+                    "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
+                    !canOpenReceipt && "cursor-not-allowed opacity-40",
+                  )}
+                  onClick={() => {
+                    if (!canOpenReceipt) return;
+                    setReceiptPreviewOpen(true);
+                  }}
+                >
+                  {copy.payment.openTxn}
+                </button>
+              </div>
+            }
+          />
+          <MetaRow label={copy.payment.date} value={paymentDateValue} />
+        </div>
+      </Section>
+      <ReceiptFloatingPreview
+        open={receiptPreviewOpen}
+        src={orderPaymentReceiptSrc(orderId)}
+        onClose={() => setReceiptPreviewOpen(false)}
+        closeLabel={copy.actions.cancel}
+      />
+    </>
   );
 
   const renderStatusSection = () => {
@@ -402,16 +480,19 @@ export function OrderDetailView({
       // Cancelled: only the stage where cancel happened → red X.
       // Earlier stages stay green ✓ (already passed).
       const cancelHere = cancelled && index === pipelineIndex;
+      const progressIndex = cancelled ? pipelineIndex : activeStepIndex;
       const done = cancelled
         ? index < pipelineIndex
-        : status === "completed" || index < pipelineIndex;
+        : status === "completed" || index < progressIndex;
       const current =
-        !cancelled && status !== "completed" && index === pipelineIndex;
+        !cancelled && status !== "completed" && index === progressIndex;
       const upcoming = !cancelHere && !done && !current;
       const dateLabel = formatStepDate(step);
       // Current step is in progress — never show its entered-at date.
       const metaLabel = current
-        ? copy.statusBox.awaiting
+        ? step === "confirmed" && status === "new"
+          ? copy.statusBox.awaitingConfirmation
+          : copy.statusBox.awaiting
         : done || cancelHere
           ? dateLabel
           : null;
@@ -427,9 +508,9 @@ export function OrderDetailView({
             : index === pipelineIndex
               ? LINE_DANGER
               : LINE_MUTED
-          : status === "completed" || index < pipelineIndex
+          : status === "completed" || index < progressIndex
             ? LINE_SUCCESS
-            : index === pipelineIndex
+            : index === progressIndex
               ? LINE_ACCENT
               : LINE_MUTED;
       const rightClass = isLast
@@ -438,14 +519,14 @@ export function OrderDetailView({
           ? index < pipelineIndex
             ? LINE_SUCCESS
             : LINE_MUTED
-          : status === "completed" || index < pipelineIndex
+          : status === "completed" || index < progressIndex
             ? LINE_SUCCESS
             : LINE_MUTED;
       const railClass = cancelled
         ? index < pipelineIndex
           ? LINE_SUCCESS
           : LINE_MUTED
-        : status === "completed" || index < pipelineIndex
+        : status === "completed" || index < progressIndex
           ? LINE_SUCCESS
           : LINE_MUTED;
       const iconBoxClass = cn(

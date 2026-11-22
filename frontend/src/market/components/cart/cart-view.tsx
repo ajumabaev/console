@@ -1,6 +1,7 @@
 "use client";
 
 import { BagSimple } from "@phosphor-icons/react";
+import { useAuth } from "@/market/components/auth/auth-provider";
 import { CartItemCard } from "@/market/components/cart/cart-item-card";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { CartSummary } from "@/market/components/cart/cart-summary";
@@ -12,6 +13,7 @@ import {
   cancelPendingCartTrack,
   trackAddToCart,
 } from "@/market/lib/analytics";
+import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { cartItemsLabel, dictionaries, t } from "@/market/lib/i18n";
@@ -25,7 +27,9 @@ export function CartView() {
   const copy = dictionaries[locale];
   const { formatPrice, currency } = useDisplayCurrency();
   const router = useLocalizedRouter();
+  const { canShop } = useAuth();
   const { cart, count, loading, setQuantity } = useCart();
+  const commerceLocked = !canShop;
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -120,7 +124,7 @@ export function CartView() {
     enabled: canCheckout,
     label: copy.proceedToCheckout,
     sublabel: cartItemsLabel(copy, locale, selectedQty),
-    disabled: !canCheckout,
+    disabled: !canCheckout || commerceLocked,
     loading: busy,
     onClick: onCheckoutClick,
     detail: copy.total,
@@ -139,7 +143,7 @@ export function CartView() {
         <div className={cn("flex flex-1 flex-col px-4 py-6", count === 0 && !loading && "min-h-0")}>
           <div className="mx-auto flex w-full max-w-[48rem] flex-1 flex-col">
             {!loading ? (
-              <div>
+              <div className={cn(commerceLocked && COMMERCE_LOCKED_CLASS)}>
                 <div className="flex items-center justify-between gap-4">
                   <button
                     type="button"
@@ -200,6 +204,7 @@ export function CartView() {
                   <CartItemCard
                     key={item.variant_id ? `v${item.variant_id}` : `i${item.id}`}
                     item={item}
+                    commerceLocked={commerceLocked}
                     selected={selected.includes(item.id)}
                     showDivider={index < cart.items.length - 1}
                     onToggle={() => {

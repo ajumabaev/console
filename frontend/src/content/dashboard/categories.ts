@@ -33,6 +33,7 @@ export type CategoriesPageCopy = {
     deleted: string;
     deleteFailed: string;
     notEmpty: string;
+    partialDelete: string;
   };
   rows: Array<{
     id: string;
@@ -85,6 +86,7 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
       deleted: "Category deleted",
       deleteFailed: "Could not delete category",
       notEmpty: "Remove products from this category before deleting",
+      partialDelete: "Some categories were deleted; others still have products",
     },
     rows: [
       { id: "c1", name: "Headphones", productsLabel: "6 products", status: "active" },
@@ -139,6 +141,7 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
       deleted: "Категория удалена",
       deleteFailed: "Не удалось удалить категорию",
       notEmpty: "Сначала удалите товары из этой категории",
+      partialDelete: "Часть категорий удалена; в остальных ещё есть товары",
     },
     rows: [
       { id: "c1", name: "Наушники", productsLabel: "6 товаров", status: "active" },
@@ -193,6 +196,7 @@ export const categoriesPageCopy: Record<Locale, CategoriesPageCopy> = {
       deleted: "Kategoriya o‘chirildi",
       deleteFailed: "Kategoriyani o‘chirib bo‘lmadi",
       notEmpty: "O‘chirishdan oldin mahsulotlarni kategoriyadan olib tashlang",
+      partialDelete: "Baʼzi kategoriyalar o‘chirildi; qolganlarida mahsulot bor",
     },
     rows: [
       { id: "c1", name: "Quloqchinlar", productsLabel: "6 ta mahsulot", status: "active" },

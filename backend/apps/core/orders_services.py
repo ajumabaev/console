@@ -28,6 +28,7 @@ from .models import (
     StoreBot,
     StoreCustomer,
     StoreMembership,
+    StorefrontPayment,
     User,
 )
 from .money import ZERO, money_str
@@ -105,6 +106,28 @@ def _membership_role(store: Store, user: User | None) -> str:
     return (membership.role if membership is not None else "")[:32]
 
 
+def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
+    payment = (
+        StorefrontPayment.objects.filter(order_id=order.id)
+        .order_by("-created_at")
+        .first()
+    )
+    if payment is None:
+        return None
+    meta = payment.metadata if isinstance(payment.metadata, dict) else {}
+    receipt_path = str(meta.get("receipt_path") or "").strip()
+    provider_ref = (payment.provider_ref or "").strip() or None
+    return {
+        "status": payment.status,
+        "method": (payment.method or "").strip() or None,
+        "amount": money_str(payment.amount),
+        "currency": payment.currency,
+        "paid_at": iso_dt(payment.updated_at),
+        "reference": provider_ref or str(payment.pk),
+        "has_receipt": bool(receipt_path),
+    }
+
+
 def serialize_order_detail(order: Order) -> dict[str, Any]:
     return {
         "id": order.id,
@@ -158,7 +181,30 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
             }
             for event in order.status_events.all()
         ],
+        "payment": _serialize_order_payment(order),
     }
+
+
+def get_order_payment_receipt(store: Store, order_id: int):
+    from django.core.files.storage import default_storage
+    from django.http import FileResponse
+
+    order = _orders_base_qs(store.id).filter(pk=order_id).first()
+    if order is None:
+        raise ClientError("ORDER_NOT_FOUND", "Order not found", 404)
+    payment = (
+        StorefrontPayment.objects.filter(store_id=store.id, order_id=order.id)
+        .order_by("-created_at")
+        .first()
+    )
+    if payment is None:
+        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
+    meta = payment.metadata if isinstance(payment.metadata, dict) else {}
+    receipt_path = str(meta.get("receipt_path") or "").strip()
+    if not receipt_path or not default_storage.exists(receipt_path):
+        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
+    handle = default_storage.open(receipt_path, "rb")
+    return FileResponse(handle, content_type="image/jpeg")
 
 
 def _record_status_event(
@@ -325,7 +371,9 @@ def get_order(store: Store, order_id: int) -> dict[str, Any]:
 
 _ORDER_STATUS_TRANSITIONS: dict[str, frozenset[str]] = {
     # Admin cancel: any active stage except completed / already cancelled.
-    Order.Status.NEW: frozenset({Order.Status.CONFIRMED, Order.Status.CANCELLED}),
+    Order.Status.NEW: frozenset(
+        {Order.Status.CONFIRMED, Order.Status.ASSEMBLING, Order.Status.CANCELLED}
+    ),
     Order.Status.CONFIRMED: frozenset({Order.Status.ASSEMBLING, Order.Status.CANCELLED}),
     Order.Status.ASSEMBLING: frozenset({Order.Status.DELIVERING, Order.Status.CANCELLED}),
     Order.Status.DELIVERING: frozenset({Order.Status.COMPLETED, Order.Status.CANCELLED}),

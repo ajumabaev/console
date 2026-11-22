@@ -19,10 +19,11 @@ import { ClientApiError } from "@/market/lib/api";
 import { mediaUrl } from "@/market/lib/catalog";
 import {
   fetchPayment,
-  placeOrder,
+  startCardCheckout,
   startCheckoutPayment,
   type ShippingAddress,
 } from "@/market/lib/checkout";
+import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
@@ -537,26 +538,34 @@ export function CheckoutView() {
         phone: formatUzPhone(phone),
       });
 
-      // Card (or no inPAY method selected) — place order; Click/Payme open inPAY checkout.
-      if (!payViaInpay) {
-        beginHold();
-        const order = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
-          placeOrder({
+      const payByCard =
+        paymentMethod === "card" &&
+        availablePaymentMethods.some((method) => method.id === "card");
+
+      if (payByCard) {
+        const session = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
+          startCardCheckout({
             idempotency_key: idempotency.current,
             currency,
             shipping: shippingPayload(),
           }),
         );
-        writeQueryCache(`order:detail:${order.id}`, order);
-        markQueryCacheStale("catalog:");
-        invalidateOrdersCaches();
-        markQueryCacheStale("cart:");
-        setPendingPaymentId(null);
-        paymentCartFingerprint.current = null;
-        router.push(`/orders/${order.id}/success`);
-        window.setTimeout(() => {
-          void refreshCart().catch(() => {});
-        }, 600);
+        const paymentId = session.payment_id || session.id;
+        if (session.already_paid && session.order_id) {
+          beginHold();
+          router.push(`/orders/${session.order_id}/success`);
+          return;
+        }
+        if (!paymentId) throw new Error("Missing payment id");
+        beginHold();
+        router.push(`/checkout/card?payment=${encodeURIComponent(paymentId)}`);
+        setBusy(false);
+        return;
+      }
+
+      if (!payViaInpay) {
+        fail(t.checkoutError);
+        setBusy(false);
         return;
       }
 
@@ -687,7 +696,7 @@ export function CheckoutView() {
         Boolean(pendingPaymentId) ||
         holdingCheckout ||
         Boolean(holdSnapshot)),
-    label: payViaInpay ? t.checkoutProceedToPayment : t.checkoutPlaceOrder,
+    label: t.checkoutPlaceOrder,
     disabled: busy || holdingCheckout || !canShop,
     loading: busy || holdingCheckout,
     onClick: onPayClick,
@@ -858,7 +867,12 @@ export function CheckoutView() {
                 <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
                   {t.paymentMethodSection}
                 </h2>
-                <div className="mt-4 space-y-3">
+                <div
+                  className={cn(
+                    "mt-4 space-y-3",
+                    !canShop && COMMERCE_LOCKED_CLASS,
+                  )}
+                >
                   {checkoutPaymentMethods.map((row) => (
                     <PaymentMethodRow
                       key={row.id}

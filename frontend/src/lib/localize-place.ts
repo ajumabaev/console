@@ -27,6 +27,17 @@ const PLACE_LABELS: Record<string, Partial<Record<Locale, string>>> = {
   guliston: { ru: "Гулистан", uz: "Guliston" },
 };
 
+const ISO_COUNTRY: Record<string, Partial<Record<Locale, string>>> = {
+  uz: { en: "Uzbekistan", ru: "Узбекистан", uz: "Oʻzbekiston" },
+  ru: { en: "Russia", ru: "Россия", uz: "Rossiya" },
+  kz: { en: "Kazakhstan", ru: "Казахстан", uz: "Qozogʻiston" },
+  us: { en: "United States", ru: "США", uz: "AQSh" },
+  gb: { en: "United Kingdom", ru: "Великобритания", uz: "Buyuk Britaniya" },
+  de: { en: "Germany", ru: "Германия", uz: "Germaniya" },
+  tr: { en: "Türkiye", ru: "Турция", uz: "Turkiya" },
+  ae: { en: "United Arab Emirates", ru: "ОАЭ", uz: "BAA" },
+};
+
 function placeKey(raw: string): string {
   return raw
     .trim()
@@ -37,6 +48,41 @@ function placeKey(raw: string): string {
     .replace(/\s+/g, " ");
 }
 
+function localizeCountryToken(token: string, locale: Locale): string {
+  const trimmed = token.trim();
+  if (trimmed.length === 2 && /^[A-Za-z]{2}$/.test(trimmed)) {
+    const iso = trimmed.toUpperCase();
+    const label = ISO_COUNTRY[iso.toLowerCase()]?.[locale];
+    if (label) return label;
+    return iso;
+  }
+  if (trimmed.length === 2 && trimmed.toUpperCase() === trimmed) {
+    const label = ISO_COUNTRY[trimmed.toLowerCase()]?.[locale];
+    if (label) return label;
+  }
+  return localizeSinglePlace(trimmed, locale);
+}
+
+function localizeSinglePlace(raw: string, locale: Locale): string {
+  if (!raw) return "";
+  if (locale === "en") return raw;
+  const mapped = PLACE_LABELS[placeKey(raw)]?.[locale];
+  return mapped || raw;
+}
+
+function localizeSegment(segment: string, locale: Locale): string {
+  const parts = segment.split(",").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) return "";
+  if (parts.length === 1) {
+    const only = parts[0]!;
+    if (/^[A-Za-z]{2}$/.test(only)) return localizeCountryToken(only, locale);
+    return localizeSinglePlace(only, locale);
+  }
+  const country = parts[parts.length - 1]!;
+  const head = parts.slice(0, -1).map((p) => localizeSinglePlace(p, locale));
+  return [...head, localizeCountryToken(country, locale)].join(", ");
+}
+
 /** Localize a stored place/city label when a known mapping exists. */
 export function localizePlace(
   value: string | null | undefined,
@@ -44,7 +90,7 @@ export function localizePlace(
 ): string {
   const raw = (value || "").trim();
   if (!raw) return "";
-  if (locale === "en") return raw;
-  const mapped = PLACE_LABELS[placeKey(raw)]?.[locale];
-  return mapped || raw;
+  if (/,/.test(raw)) return localizeSegment(raw, locale);
+  if (/^[A-Za-z]{2}$/.test(raw)) return localizeCountryToken(raw, locale);
+  return localizeSinglePlace(raw, locale);
 }

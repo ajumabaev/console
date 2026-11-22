@@ -277,7 +277,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         status: "Status",
       },
       statuses: {
-        new: "New",
+        new: "Awaiting confirmation",
         confirmed: "Confirmed",
         assembling: "Assembling",
         delivering: "Delivering",
@@ -474,7 +474,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         status: "Статус",
       },
       statuses: {
-        new: "Новый",
+        new: "Ожидание подтверждения",
         confirmed: "Подтверждён",
         assembling: "В сборке",
         delivering: "Доставляется",
@@ -671,7 +671,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         status: "Holat",
       },
       statuses: {
-        new: "Yangi",
+        new: "Tasdiqlash kutilmoqda",
         confirmed: "Tasdiqlangan",
         assembling: "Yig‘ilmoqda",
         delivering: "Yetkazilmoqda",
