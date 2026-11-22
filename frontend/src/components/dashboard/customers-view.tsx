@@ -119,7 +119,11 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
-      if (!withinPeriod(daysAgoFromIso(row.lastOrderAt), period)) return false;
+      const activityDays =
+        daysAgoFromIso(row.lastOrderAt) ??
+        daysAgoFromIso(row.createdAt) ??
+        (row.orders === 0 ? 0 : null);
+      if (!withinPeriod(activityDays, period)) return false;
       if (status !== "all" && row.status !== status) return false;
       if (!q) return true;
       return (

@@ -704,6 +704,7 @@ export type CustomerListItem = {
   orders_count: number;
   total_spent: string;
   last_order_at: string | null;
+  created_at: string;
   status: CustomerStatus;
   is_frozen?: boolean;
   is_blocked?: boolean;

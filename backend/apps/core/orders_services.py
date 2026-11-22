@@ -546,6 +546,7 @@ def serialize_customer_list(customer: StoreCustomer, *, orders_count: int, total
         "orders_count": orders_count,
         "total_spent": money_str(total_spent),
         "last_order_at": iso_dt(customer.last_order_at),
+        "created_at": iso_dt(customer.created_at),
         "status": customer_status(orders_count=orders_count, last_order_at=customer.last_order_at),
         "is_frozen": bool(customer.is_frozen),
         "is_blocked": bool(customer.is_blocked),

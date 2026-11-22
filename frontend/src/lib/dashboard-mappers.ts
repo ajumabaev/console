@@ -116,6 +116,7 @@ export type CustomerRow = {
   lastOrder: string;
   status: CustomerStatusKey;
   lastOrderAt: string | null;
+  createdAt: string | null;
   online: boolean;
   lastSeenAt: string | null;
 };
@@ -138,6 +139,7 @@ export function mapCustomerRow(item: CustomerListItem): CustomerRow {
     lastOrder,
     status: item.status,
     lastOrderAt: item.last_order_at,
+    createdAt: item.created_at ?? null,
     online: Boolean(item.presence?.online),
     lastSeenAt: item.presence?.last_seen_at ?? null,
   };
