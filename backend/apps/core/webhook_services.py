@@ -12,7 +12,7 @@ from django.conf import settings
 from django.db.models import F
 
 from . import telegram_client
-from .bot_services import webapp_cta_for_store
+from .telegram_webapp_labels import webapp_cta_for_store
 from .crypto import decrypt_text
 from .customer_telegram import sync_customer_from_telegram
 from .exceptions import ClientError
