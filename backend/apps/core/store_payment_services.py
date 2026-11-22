@@ -7,9 +7,10 @@ from typing import Any
 
 from django.db import transaction
 
-from .crypto import encrypt_text
+from .crypto import decrypt_text, encrypt_text
 from .exceptions import ClientError
-from .models import Store
+from .models import Store, StoreMembership
+from .rate_limit import allow_request
 from .store_setup_services import serialize_market_setup, serialize_payment_method
 
 _DIGITS_RE = re.compile(r"\D+")
@@ -34,6 +35,36 @@ def normalize_card_number(card_number: str) -> str:
     if not digits.isdigit():
         raise ClientError("VALIDATION_ERROR", "Card number must be digits only", 422)
     return digits
+
+
+def reveal_store_payment_method(
+    store: Store,
+    *,
+    user,
+    membership: StoreMembership | None,
+) -> dict[str, str]:
+    is_owner = membership is not None and membership.role == StoreMembership.Role.OWNER
+    if not is_owner and not getattr(user, "is_platform_admin", False):
+        raise ClientError(
+            "OWNER_REQUIRED",
+            "Only the store owner can reveal the payout card",
+            403,
+        )
+    if not allow_request(
+        key=f"payout_card_reveal:u:{user.id}",
+        max_requests=8,
+        window_seconds=60,
+        fail_closed=True,
+    ):
+        raise ClientError("RATE_LIMITED", "Too many reveal attempts", 429)
+
+    encrypted = (store.payout_card_encrypted or "").strip()
+    if not encrypted:
+        raise ClientError("NOT_FOUND", "No payment method on file", 404)
+    digits = decrypt_text(encrypted)
+    if not digits:
+        raise ClientError("DECRYPT_FAILED", "Unable to read saved card", 500)
+    return {"card_number": digits}
 
 
 def save_store_payment_method(

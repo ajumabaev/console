@@ -54,6 +54,7 @@ import type {
   PublicConfigResponse,
   MarketSetup,
   PaymentMethodPutRequest,
+  PaymentMethodRevealResponse,
   StoreDeliveryPutRequest,
   StoreDeliveryPutResponse,
   PaymentMethodPutResponse,
@@ -123,6 +124,13 @@ export function putPaymentMethod(
     method: "PUT",
     body,
   });
+}
+
+export function revealPaymentMethod(): Promise<PaymentMethodRevealResponse> {
+  return apiFetch<PaymentMethodRevealResponse>(
+    "/api/stores/payment-method/reveal",
+    { method: "POST", body: {} },
+  );
 }
 
 export function putStoreDelivery(

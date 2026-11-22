@@ -82,7 +82,7 @@ from .services import (
 )
 from .store_delivery_services import save_store_delivery_settings
 from .store_notify_services import update_store_notify_telegram, verify_store_notify_telegram
-from .store_payment_services import save_store_payment_method
+from .store_payment_services import reveal_store_payment_method, save_store_payment_method
 from .store_setup_services import complete_store_setup
 
 api = NinjaAPI(title="StoreBox API", csrf=False)
@@ -986,6 +986,14 @@ def stores_payment_method(request: HttpRequest, body: StorePaymentMethodIn):
             holder_first_name=body.holder_first_name,
             holder_last_name=body.holder_last_name,
         )
+    )
+
+
+@router.post("/stores/payment-method/reveal")
+def stores_payment_method_reveal(request: HttpRequest):
+    user, store, membership = require_store_user(request, require_active_plan=True)
+    return _no_store_json(
+        reveal_store_payment_method(store, user=user, membership=membership)
     )
 
 

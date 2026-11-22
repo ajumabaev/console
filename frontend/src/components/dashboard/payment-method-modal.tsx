@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/toast/toast-provider";
+import { revealPaymentMethod } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { useDashboardLayer } from "@/lib/dashboard-layer";
 import type { PaymentMethodPublic } from "@/types/api";
@@ -264,6 +265,8 @@ export function PaymentMethodModal({
 }: PaymentMethodModalProps) {
   const titleId = useId();
   const [cardNumber, setCardNumber] = useState("");
+  const [cardBaseline, setCardBaseline] = useState("");
+  const [cardLoading, setCardLoading] = useState(false);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -281,11 +284,40 @@ export function PaymentMethodModal({
 
   useEffect(() => {
     if (!open) return;
-    setCardNumber("");
+    let cancelled = false;
+
     setFirstName(baseline.firstName);
     setLastName(baseline.lastName);
     setErrors({});
-  }, [open, baseline.firstName, baseline.lastName]);
+
+    const loadCard = async () => {
+      if (mode === "settings" && baseline.last4) {
+        setCardLoading(true);
+        try {
+          const { card_number } = await revealPaymentMethod();
+          if (cancelled) return;
+          const digits = digitsOnly(card_number);
+          setCardNumber(digits);
+          setCardBaseline(digits);
+        } catch {
+          if (cancelled) return;
+          setCardNumber("");
+          setCardBaseline("");
+        } finally {
+          if (!cancelled) setCardLoading(false);
+        }
+        return;
+      }
+      setCardNumber("");
+      setCardBaseline("");
+      setCardLoading(false);
+    };
+
+    void loadCard();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, mode, baseline.firstName, baseline.lastName, baseline.last4]);
 
   useEffect(() => {
     if (!open) return;
@@ -306,7 +338,7 @@ export function PaymentMethodModal({
   const dirty =
     mode === "gate"
       ? true
-      : digitsOnly(cardNumber).length > 0 ||
+      : digitsOnly(cardNumber) !== cardBaseline ||
         firstName !== baseline.firstName ||
         lastName !== baseline.lastName;
 
@@ -372,18 +404,13 @@ export function PaymentMethodModal({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5">
-          {baseline.last4 && mode === "settings" ? (
-            <p className="mb-3 text-sm text-muted">
-              •••• {baseline.last4}
-            </p>
-          ) : null}
           <PaymentMethodBody
             copy={copy}
             cardNumber={cardNumber}
             firstName={firstName}
             lastName={lastName}
             errors={errors}
-            disabled={submitting}
+            disabled={submitting || cardLoading}
             onCardNumber={setCardNumber}
             onFirstName={setFirstName}
             onLastName={setLastName}
@@ -416,7 +443,9 @@ export function PaymentMethodModal({
               mode === "gate" ? "w-full" : "sm:min-w-[7rem]",
             )}
             loading={submitting}
-            disabled={submitting || (mode === "settings" && !dirty)}
+            disabled={
+              submitting || cardLoading || (mode === "settings" && !dirty)
+            }
             onClick={handleSubmit}
           >
             {copy.save}

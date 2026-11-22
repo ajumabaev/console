@@ -135,6 +135,10 @@ export type PaymentMethodPublic = {
   brand: PaymentMethodBrand;
 };
 
+export type PaymentMethodRevealResponse = {
+  card_number: string;
+};
+
 export type StoreDeliverySettings = {
   free: boolean;
   /** Whole UZS amount as decimal string (e.g. "25000.00"). */
