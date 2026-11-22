@@ -100,13 +100,9 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [parentId, setParentId] = useState("");
-  const [sortOrder, setSortOrder] = useState("0");
   const [isActive, setIsActive] = useState(true);
-  const [showInMenu, setShowInMenu] = useState(true);
-  const [showInCatalog, setShowInCatalog] = useState(false);
   const [baseline, setBaseline] = useState({
     name: "",
-    sortOrder: "0",
     isActive: true,
   });
   const [saving, setSaving] = useState(false);
@@ -117,20 +113,15 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
   useEffect(() => {
     if (!data) return;
     const nextName = data.name || "";
-    const nextSort = String(data.sort_order ?? 0);
     const nextActive = Boolean(data.is_active);
     setName(nextName);
     setBaseline({
       name: nextName,
-      sortOrder: nextSort,
       isActive: nextActive,
     });
-    setSortOrder(nextSort);
     setIsActive(nextActive);
     setDescription("");
     setParentId("");
-    setShowInMenu(true);
-    setShowInCatalog(false);
     setNameError(undefined);
     setConfirmDelete(false);
   }, [data]);
@@ -151,9 +142,7 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
 
   const busy = saving || deleting;
   const dirty =
-    name.trim() !== baseline.name.trim() ||
-    sortOrder !== baseline.sortOrder ||
-    isActive !== baseline.isActive;
+    name.trim() !== baseline.name.trim() || isActive !== baseline.isActive;
 
   const onCancel = () => {
     router.push("/dashboard/categories");
@@ -171,15 +160,12 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
       const next = await patchCategory(categoryId, {
         name: name.trim(),
         is_active: isActive,
-        sort_order: Number(sortOrder || "0"),
       });
       setBaseline({
         name: next.name || "",
-        sortOrder: String(next.sort_order ?? 0),
         isActive: Boolean(next.is_active),
       });
       setName(next.name || "");
-      setSortOrder(String(next.sort_order ?? 0));
       setIsActive(Boolean(next.is_active));
       markQueryCacheStale(QUERY_KEYS.categories);
       markQueryCacheStale(QUERY_KEYS.category(categoryId));
@@ -290,20 +276,6 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
                 options={parentOptions}
                 onChange={setParentId}
               />
-              <label className="block space-y-1.5">
-                <span className="text-xs font-medium text-muted">
-                  {copy.settings.sortOrder}
-                </span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  value={sortOrder}
-                  onChange={(e) =>
-                    setSortOrder(e.target.value.replace(/[^\d-]/g, ""))
-                  }
-                  className={fieldClass}
-                />
-              </label>
               {(
                 [
                   {
@@ -311,18 +283,6 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
                     label: copy.settings.isActive,
                     checked: isActive,
                     toggle: () => setIsActive((v) => !v),
-                  },
-                  {
-                    key: "menu",
-                    label: copy.settings.showInMenu,
-                    checked: showInMenu,
-                    toggle: () => setShowInMenu((v) => !v),
-                  },
-                  {
-                    key: "catalog",
-                    label: copy.settings.showInCatalog,
-                    checked: showInCatalog,
-                    toggle: () => setShowInCatalog((v) => !v),
                   },
                 ] as const
               ).map((row) => (

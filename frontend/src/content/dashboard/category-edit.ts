@@ -13,10 +13,7 @@ export type CategoryEditCopy = {
     title: string;
     parent: string;
     parentNone: string;
-    sortOrder: string;
     isActive: string;
-    showInMenu: string;
-    showInCatalog: string;
   };
   actions: {
     save: string;
@@ -57,10 +54,7 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
       title: "Settings",
       parent: "Parent category",
       parentNone: "No parent",
-      sortOrder: "Display order",
       isActive: "Category is active",
-      showInMenu: "Show in category menu",
-      showInCatalog: "Show in catalog",
     },
     actions: {
       save: "Save",
@@ -102,10 +96,7 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
       title: "Настройки",
       parent: "Родительская категория",
       parentNone: "Без родителя",
-      sortOrder: "Порядок отображения",
       isActive: "Категория активна",
-      showInMenu: "Показывать в меню категорий",
-      showInCatalog: "Показывать в каталоге",
     },
     actions: {
       save: "Сохранить",
@@ -147,10 +138,7 @@ export const categoryEditCopy: Record<Locale, CategoryEditCopy> = {
       title: "Sozlamalar",
       parent: "Ota kategoriya",
       parentNone: "Otasiz",
-      sortOrder: "Ko‘rsatish tartibi",
       isActive: "Kategoriya faol",
-      showInMenu: "Kategoriya menyusida ko‘rsatish",
-      showInCatalog: "Katalogda ko‘rsatish",
     },
     actions: {
       save: "Saqlash",
