@@ -34,6 +34,8 @@ first = (os.environ.get("ADMIN_FIRST_NAME") or "Platform").strip()[:150]
 last = (os.environ.get("ADMIN_LAST_NAME") or "Admin").strip()[:150]
 
 user = User.objects.filter(phone=phone).first()
+allow_promote = os.environ.get("ALLOW_PROMOTE", "").strip() == "1"
+
 if user is None:
     user = User.objects.create_superuser(
         phone=phone,
@@ -43,6 +45,11 @@ if user is None:
     )
     created = True
 else:
+    if not user.is_platform_admin and not allow_promote:
+        raise SystemExit(
+            "platform_admin_bootstrap_abort: user exists as merchant/owner. "
+            "Set ALLOW_PROMOTE=1 only to intentionally grant platform admin."
+        )
     user.set_password(password)
     user.is_platform_admin = True
     user.is_active = True

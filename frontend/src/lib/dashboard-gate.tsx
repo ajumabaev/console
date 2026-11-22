@@ -22,10 +22,16 @@ export function computeStoreQueriesEnabled(
   plan: MePlan | null | undefined,
   forcePlanModal: boolean,
   marketSetup: Pick<MarketSetup, "required"> | null | undefined,
+  isPlatformAdmin = false,
 ): boolean {
+  if (isPlatformAdmin) return false;
   if (isPlanLocked(plan) || forcePlanModal) return false;
   if (marketSetup?.required) return false;
   return true;
+}
+
+export function computePlatformQueriesEnabled(isPlatformAdmin: boolean): boolean {
+  return isPlatformAdmin;
 }
 
 /** Module flag for non-React warmers (hover prefetch, idle warmup). */

@@ -1,0 +1,9 @@
+"use client";
+
+import { QUERY_KEYS, peekQueryCache } from "@/lib/query-cache";
+import type { MeShellResponse } from "@/types/api";
+
+export function peekIsPlatformAdmin(): boolean {
+  const me = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+  return Boolean(me?.is_platform_admin);
+}

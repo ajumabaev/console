@@ -12,6 +12,7 @@ from .access import enforce_client_access
 from .api_analytics import router as analytics_router
 from .api_billing import router as billing_router
 from .api_bot import router as bot_router
+from .api_platform import router as platform_router
 from .api_catalog import router as catalog_router
 from .api_notifications import router as notifications_router
 from .api_orders import router as orders_router
@@ -1032,6 +1033,7 @@ api.add_router("", analytics_router)
 api.add_router("", billing_router)
 api.add_router("", notifications_router)
 api.add_router("", webhooks_router)
+api.add_router("", platform_router)
 
 
 @api.exception_handler(ClientError)

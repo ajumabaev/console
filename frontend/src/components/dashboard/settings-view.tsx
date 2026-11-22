@@ -68,6 +68,7 @@ import type {
   PlanCode,
 } from "@/types/api";
 import type { Locale } from "@/types/landing";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
 
 const INVOICE_PAGE_SIZE = 5;
 
@@ -168,6 +169,7 @@ function planUntilLine(
 }
 
 export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
+  const isPlatformAdmin = peekIsPlatformAdmin();
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const {
     data: me,
@@ -185,9 +187,13 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
     mutate: mutateBilling,
   } = useCachedQuery(QUERY_KEYS.billingSummary, fetchBillingSummary, {
     staleMs: 45_000,
+    enabled: !isPlatformAdmin,
   });
 
-  const [tab, setTab] = useDashboardTab(TAB_ORDER, "account", initialTab);
+  const tabOrder: readonly SettingsTabKey[] = isPlatformAdmin
+    ? TAB_ORDER.filter((k) => k !== "billing")
+    : TAB_ORDER;
+  const [tab, setTab] = useDashboardTab(tabOrder, "account", initialTab);
   const [profileBaseline, setProfileBaseline] = useState({
     firstName: "",
     lastName: "",
@@ -500,7 +506,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
-        {TAB_ORDER.map((key) => {
+        {tabOrder.map((key) => {
           const active = tab === key;
           return (
             <button
@@ -944,23 +950,25 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
         </div>
       ) : null}
 
-      <PlanGateModal
-        plan={activePlan}
-        open={planModalOpen}
-        blocking={false}
-        locale={locale}
-        selecting={selectingPlan}
-        successTitle={planSuccessCopy.successTitle}
-        successText={planSuccessCopy.successText}
-        successContinue={planSuccessCopy.successContinue}
-        paymentTitle={planSuccessCopy.paymentTitle}
-        paymentContinue={planSuccessCopy.paymentContinue}
-        paymentClick={planSuccessCopy.paymentClick}
-        paymentPayme={planSuccessCopy.paymentPayme}
-        onSelect={onSelectPlan}
-        onWaitPaid={onWaitPaid}
-        onClose={() => setPlanModalOpen(false)}
-      />
+      {!isPlatformAdmin ? (
+        <PlanGateModal
+          plan={activePlan}
+          open={planModalOpen}
+          blocking={false}
+          locale={locale}
+          selecting={selectingPlan}
+          successTitle={planSuccessCopy.successTitle}
+          successText={planSuccessCopy.successText}
+          successContinue={planSuccessCopy.successContinue}
+          paymentTitle={planSuccessCopy.paymentTitle}
+          paymentContinue={planSuccessCopy.paymentContinue}
+          paymentClick={planSuccessCopy.paymentClick}
+          paymentPayme={planSuccessCopy.paymentPayme}
+          onSelect={onSelectPlan}
+          onWaitPaid={onWaitPaid}
+          onClose={() => setPlanModalOpen(false)}
+        />
+      ) : null}
     </div>
   );
 }

@@ -97,7 +97,7 @@ export function DashboardTopbar({
   const hasUnread = unreadCount > 0;
   const avatarUrl = useProfileAvatar();
   const headerActions = useDashboardHeaderActions();
-  const showStoreSwitcher = stores.length > 1 || isPlatformAdmin;
+  const showStoreSwitcher = !isPlatformAdmin && stores.length > 1;
 
   const onMarkRead = (id: number) => {
     mutateNotifications((prev) => {

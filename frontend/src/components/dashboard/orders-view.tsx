@@ -30,7 +30,13 @@ import {
   type OrdersPageCopy,
   type OrdersStatusFilter,
 } from "@/content/dashboard/orders";
-import { fetchOrdersList } from "@/lib/api-queries";
+import {
+  fetchOrdersList,
+  fetchPlatformOrdersList,
+} from "@/lib/api-queries";
+import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import {
@@ -55,7 +61,7 @@ type OrdersViewProps = {
   locale: Locale;
 };
 
-type MenuKey = "period" | "status" | null;
+type MenuKey = "period" | "status" | "store" | null;
 
 const PAGE_SIZE = 6;
 
@@ -79,9 +85,21 @@ const StatusIcon = {
 
 export function OrdersView({ copy, locale }: OrdersViewProps) {
   const router = useLocalizedRouter();
+  const isPlatformAdmin = peekIsPlatformAdmin();
+  const { storeId: platformStoreId } = usePlatformStoreScope();
+  const ordersKey = isPlatformAdmin
+    ? `platform:orders:${platformStoreId ?? "all"}`
+    : QUERY_KEYS.orders;
   const { data, loading, error, reload } = useCachedQuery(
-    QUERY_KEYS.orders,
-    () => fetchOrdersList(),
+    ordersKey,
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformOrdersList({
+            store_id: platformStoreId ?? undefined,
+            page: 1,
+            page_size: 100,
+          })
+        : fetchOrdersList(),
     { staleMs: 45_000 },
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
@@ -205,6 +223,13 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
         }
         filters={
           <>
+            {isPlatformAdmin ? (
+              <StoreScopeFilter
+                locale={locale}
+                open={openMenu === "store"}
+                onOpenChange={(next) => setOpenMenu(next ? "store" : null)}
+              />
+            ) : null}
             <FilterMenu
               label={filters.periods[period]}
               sheetTitle={filters.sheetPeriod}

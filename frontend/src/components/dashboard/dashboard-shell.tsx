@@ -45,6 +45,7 @@ import {
   uploadMedia,
 } from "@/lib/api-queries";
 import {
+  computePlatformQueriesEnabled,
   computeStoreQueriesEnabled,
   isPlanLocked,
   setStoreDataEnabled,
@@ -338,21 +339,24 @@ function DashboardShellInner({
       resolvePageTitle(pathname, pathLocale, navKey, copy),
     [titleOverride, pathname, pathLocale, navKey, copy],
   );
-  const planLocked = isPlanLocked(plan) || forcePlanModal;
+  const planLocked =
+    !isPlatformAdmin && (isPlanLocked(plan) || forcePlanModal);
   const planModalOpen =
-    planLocked || manageOpen || holdPlanSuccess;
+    !isPlatformAdmin &&
+    (planLocked || manageOpen || holdPlanSuccess);
   const marketSetupRequired =
-    !planLocked && !holdPlanSuccess && marketSetup.required;
+    !isPlatformAdmin &&
+    !planLocked &&
+    !holdPlanSuccess &&
+    marketSetup.required;
   const marketModalOpen =
     marketSetupRequired ||
     (!planLocked && !holdPlanSuccess && holdMarketFirstProduct);
   const marketLocked = marketSetupRequired;
   const blockingModal = planLocked && !holdPlanSuccess;
-  const storeQueriesEnabled = computeStoreQueriesEnabled(
-    plan,
-    forcePlanModal,
-    marketSetup,
-  );
+  const storeQueriesEnabled = isPlatformAdmin
+    ? computePlatformQueriesEnabled(true)
+    : computeStoreQueriesEnabled(plan, forcePlanModal, marketSetup, false);
 
   useLayoutEffect(() => {
     setStoreDataEnabled(storeQueriesEnabled);
@@ -630,8 +634,11 @@ function DashboardShellInner({
           planLocked={planLocked || marketLocked}
           userTimezone={userTimezone}
           onManagePlan={
-            marketLocked ? undefined : () => setManageOpen(true)
+            isPlatformAdmin || marketLocked
+              ? undefined
+              : () => setManageOpen(true)
           }
+          isPlatformAdmin={isPlatformAdmin}
           onWidthChange={setSidebarWidth}
           onClose={() => setSidebarOpenSafe(false)}
         />
@@ -662,6 +669,7 @@ function DashboardShellInner({
           </div>
         </div>
 
+        {!isPlatformAdmin ? (
         <PlanGateModal
           plan={plan}
           open={planModalOpen}
@@ -679,7 +687,9 @@ function DashboardShellInner({
           onWaitPaid={onWaitPaid}
           onClose={onClosePlanModal}
         />
+        ) : null}
 
+        {!isPlatformAdmin ? (
         <MarketGateModal
           open={marketModalOpen}
           blocking={marketSetup.required}
@@ -694,6 +704,7 @@ function DashboardShellInner({
           onPublishProduct={onPublishFirstProduct}
           onClose={onCloseMarketModal}
         />
+        ) : null}
 
         {pathMatches(pathname, localizePath("/dashboard", pathLocale)) ? (
           <DashboardContactFab label={copy.header.contactSupport} />

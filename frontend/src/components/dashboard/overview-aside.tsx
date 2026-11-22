@@ -22,6 +22,8 @@ type OverviewAsideProps = {
   conversionPct?: string | null;
   conversionDeltaPct?: string | null;
   conversionFunnel?: OverviewConversionFunnelBar[] | null;
+  /** Platform admin: hide merchant bot card + quick actions. */
+  hideMerchantChrome?: boolean;
 };
 
 const ZERO_FUNNEL: OverviewConversionFunnelBar[] = [
@@ -38,6 +40,7 @@ export function OverviewAside({
   conversionPct,
   conversionDeltaPct,
   conversionFunnel,
+  hideMerchantChrome = false,
 }: OverviewAsideProps) {
   void _locale;
   const { telegramBot, quickActions, conversion } = copy;
@@ -195,10 +198,12 @@ export function OverviewAside({
         "grid grid-cols-1 items-stretch gap-3 sm:grid-cols-2 xl:flex xl:flex-col xl:sticky xl:top-4 xl:self-start",
       )}
     >
-      <div className="flex min-h-0 min-w-0 flex-col gap-3">
-        {botCard}
-        {actionsCard}
-      </div>
+      {hideMerchantChrome ? null : (
+        <div className="flex min-h-0 min-w-0 flex-col gap-3">
+          {botCard}
+          {actionsCard}
+        </div>
+      )}
       <div className="flex min-h-0 min-w-0 flex-col sm:h-full">
         <section className="flex h-full min-h-0 flex-1 flex-col rounded-2xl bg-surface p-4 sm:p-5">
           <div className="mb-4 flex items-end justify-between gap-2">

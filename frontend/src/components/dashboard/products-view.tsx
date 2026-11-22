@@ -38,7 +38,14 @@ import type {
   ProductTabKey,
   ProductsPageCopy,
 } from "@/content/dashboard/products";
-import { deleteProduct, fetchProductsList } from "@/lib/api-queries";
+import {
+  deleteProduct,
+  fetchPlatformProductsList,
+  fetchProductsList,
+} from "@/lib/api-queries";
+import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import { mapProductRow, type ProductRow } from "@/lib/dashboard-mappers";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
@@ -60,7 +67,7 @@ type ProductsViewProps = {
   initialTab?: string | null;
 };
 
-type MenuKey = "category" | "sort" | null;
+type MenuKey = "category" | "sort" | "store" | null;
 
 type ConfirmState =
   | { kind: "one"; id: string }
@@ -90,9 +97,21 @@ function matchesTab(status: ProductStatusKey, stock: number, tab: ProductTabKey)
 
 export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
   const router = useLocalizedRouter();
+  const isPlatformAdmin = peekIsPlatformAdmin();
+  const { storeId: platformStoreId } = usePlatformStoreScope();
+  const productsKey = isPlatformAdmin
+    ? `platform:products:${platformStoreId ?? "all"}`
+    : QUERY_KEYS.products;
   const { data, loading, error, reload } = useCachedQuery(
-    QUERY_KEYS.products,
-    () => fetchProductsList(),
+    productsKey,
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformProductsList({
+            store_id: platformStoreId ?? undefined,
+            page: 1,
+            page_size: 100,
+          })
+        : fetchProductsList(),
     { staleMs: 45_000 },
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
@@ -352,6 +371,13 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
         }
         filters={
           <>
+            {isPlatformAdmin ? (
+              <StoreScopeFilter
+                locale={locale}
+                open={openMenu === "store"}
+                onOpenChange={(next) => setOpenMenu(next ? "store" : null)}
+              />
+            ) : null}
             {showCategoryFilter ? (
               <FilterMenu
                 label={category === "all" ? filters.categoryAll : category}

@@ -28,6 +28,22 @@ on:
         description: "Password for platform admin (only used with platform_admin_phone)"
         required: false
         default: ""
+      platform_admin_allow_promote:
+        description: "Allow promoting an existing merchant user to platform admin (dangerous)"
+        type: boolean
+        default: false
+      store_owner_phone:
+        description: "Upsert merchant owner + store for this phone. Empty = skip."
+        required: false
+        default: ""
+      store_owner_password:
+        description: "Password for store owner (only with store_owner_phone)"
+        required: false
+        default: ""
+      store_owner_name:
+        description: "Store display name for new owner bootstrap"
+        required: false
+        default: "Demo Store"
 
 permissions:
   contents: read
@@ -38,7 +54,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        if: ${{ inputs.platform_admin_phone != '' && inputs.platform_admin_password != '' }}
+        if: ${{ (inputs.platform_admin_phone != '' && inputs.platform_admin_password != '') || (inputs.store_owner_phone != '' && inputs.store_owner_password != '') }}
 
       - name: Update UFW home SSH allowlist
         if: ${{ inputs.allow_ssh_ip != '' }}
@@ -62,11 +78,24 @@ jobs:
         env:
           ADMIN_PHONE: ${{ inputs.platform_admin_phone }}
           ADMIN_PASSWORD: ${{ inputs.platform_admin_password }}
+          ALLOW_PROMOTE: ${{ inputs.platform_admin_allow_promote && '1' || '' }}
         run: |
           set -euo pipefail
           cd /opt/apps/storebox
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/bootstrap-platform-admin.sh" deploy/bootstrap-platform-admin.sh
           bash deploy/bootstrap-platform-admin.sh
+
+      - name: Upsert store owner
+        if: ${{ inputs.store_owner_phone != '' && inputs.store_owner_password != '' }}
+        env:
+          OWNER_PHONE: ${{ inputs.store_owner_phone }}
+          OWNER_PASSWORD: ${{ inputs.store_owner_password }}
+          STORE_NAME: ${{ inputs.store_owner_name }}
+        run: |
+          set -euo pipefail
+          cd /opt/apps/storebox
+          install -m 0755 "${GITHUB_WORKSPACE}/deploy/bootstrap-store-owner.sh" deploy/bootstrap-store-owner.sh
+          bash deploy/bootstrap-store-owner.sh
 
       - name: Verify GHCR-only running stack
         run: |

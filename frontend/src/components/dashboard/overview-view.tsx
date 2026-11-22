@@ -9,7 +9,12 @@ import { RecentOrders } from "@/components/dashboard/recent-orders";
 import { SalesChart } from "@/components/dashboard/sales-chart";
 import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import type { DashboardCopy } from "@/content/dashboard/messages";
-import { fetchOverview } from "@/lib/api-queries";
+import {
+  fetchOverview,
+  fetchPlatformOverview,
+} from "@/lib/api-queries";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { useStoreQueriesEnabled } from "@/lib/dashboard-gate";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { QUERY_KEYS } from "@/lib/query-cache";
@@ -48,11 +53,19 @@ const EMPTY_OVERVIEW: OverviewResponse = {
 
 export function OverviewView({ copy, locale }: OverviewViewProps) {
   const storeQueriesEnabled = useStoreQueriesEnabled();
+  const isPlatformAdmin = peekIsPlatformAdmin();
+  const { storeId: platformStoreId } = usePlatformStoreScope();
   const [period, setPeriod] = useState<PeriodKey>("7d");
   const apiPeriod = period === "all" ? "90d" : period;
+  const overviewKey = isPlatformAdmin
+    ? `platform:overview:${apiPeriod}:${platformStoreId ?? "all"}`
+    : QUERY_KEYS.overview(apiPeriod);
   const { data, loading, error, reload } = useCachedQuery(
-    QUERY_KEYS.overview(apiPeriod),
-    () => fetchOverview(apiPeriod),
+    overviewKey,
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformOverview(apiPeriod, platformStoreId)
+        : fetchOverview(apiPeriod),
     { staleMs: 45_000 },
   );
 
@@ -70,6 +83,7 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
     <OverviewAside
       copy={copy}
       locale={locale}
+      hideMerchantChrome={isPlatformAdmin}
       bot={display?.bot ?? null}
       conversionPct={display?.conversion_pct ?? null}
       conversionDeltaPct={display?.conversion_delta_pct ?? null}

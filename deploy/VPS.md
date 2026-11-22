@@ -59,6 +59,20 @@ export GHCR_USER=... GHCR_TOKEN=...   # or docker login ghcr.io
 bash scripts/vps-deploy.sh
 ```
 
+## Bootstrap accounts (GitHub Actions → VPS ops)
+
+Two separate flows — **never** use the platform admin workflow for a merchant phone.
+
+| Input | Script | Result |
+|-------|--------|--------|
+| `platform_admin_phone` + password | `deploy/bootstrap-platform-admin.sh` | `is_platform_admin=True`, no store |
+| `store_owner_phone` + password + `store_owner_name` | `deploy/bootstrap-store-owner.sh` | Owner + store, `is_platform_admin=False` |
+
+- Platform admin **will abort** if the phone already exists as a merchant unless `platform_admin_allow_promote` is enabled.
+- After bootstrap, **change passwords** in the dashboard (passwords appear in workflow inputs).
+
+Example test merchant: phone `+998974888148`, store name `Demo Store` via `store_owner_*` inputs only.
+
 ## Memory
 
 Prod overlay caps the StoreBox stack ≈ 1.5G (db 256, redis 96, backend 400, celery 280+96, frontend 320, app-caddy 64) so OS + `caddy-proxy` + idle runner fit in 2G.

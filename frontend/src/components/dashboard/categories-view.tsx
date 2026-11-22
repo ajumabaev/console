@@ -36,7 +36,14 @@ import type {
 } from "@/content/dashboard/categories";
 import { ApiError } from "@/lib/api-client";
 import { apiErrorMessage } from "@/lib/api-error-message";
-import { deleteCategory, fetchCategoriesList } from "@/lib/api-queries";
+import {
+  deleteCategory,
+  fetchCategoriesList,
+  fetchPlatformCategoriesList,
+} from "@/lib/api-queries";
+import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import { mapCategoryRow, type CategoryRow } from "@/lib/dashboard-mappers";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -65,9 +72,22 @@ type ConfirmState =
 
 export function CategoriesView({ copy, locale }: CategoriesViewProps) {
   const router = useLocalizedRouter();
+  const isPlatformAdmin = peekIsPlatformAdmin();
+  const { storeId: platformStoreId } = usePlatformStoreScope();
+  const [storeMenuOpen, setStoreMenuOpen] = useState(false);
+  const categoriesKey = isPlatformAdmin
+    ? `platform:categories:${platformStoreId ?? "all"}`
+    : QUERY_KEYS.categories;
   const { data, loading, error, reload } = useCachedQuery(
-    QUERY_KEYS.categories,
-    () => fetchCategoriesList(),
+    categoriesKey,
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformCategoriesList({
+            store_id: platformStoreId ?? undefined,
+            page: 1,
+            page_size: 100,
+          })
+        : fetchCategoriesList(),
     { staleMs: 45_000 },
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
@@ -213,6 +233,14 @@ export function CategoriesView({ copy, locale }: CategoriesViewProps) {
           />
         }
         filters={
+          <>
+            {isPlatformAdmin ? (
+              <StoreScopeFilter
+                locale={locale}
+                open={storeMenuOpen}
+                onOpenChange={setStoreMenuOpen}
+              />
+            ) : null}
           <FilterMenu
             label={`${filters.sortLabel}: ${filters.categorySort[sort]}`}
             sheetTitle={filters.sheetSort}
@@ -222,6 +250,7 @@ export function CategoriesView({ copy, locale }: CategoriesViewProps) {
             onOpenChange={setSortOpen}
             onChange={(value) => setSort(value as CategorySortKey)}
           />
+          </>
         }
         primaryAction={
           <Button

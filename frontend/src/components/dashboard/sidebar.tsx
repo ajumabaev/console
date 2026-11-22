@@ -55,6 +55,7 @@ type DashboardSidebarProps = {
   planLocked?: boolean;
   userTimezone?: string | null;
   onManagePlan?: () => void;
+  isPlatformAdmin?: boolean;
   onWidthChange: (width: number) => void;
   onClose: () => void;
 };
@@ -104,6 +105,7 @@ export function DashboardSidebar({
   planLocked = false,
   userTimezone = null,
   onManagePlan,
+  isPlatformAdmin = false,
   onWidthChange,
   onClose,
 }: DashboardSidebarProps) {
@@ -314,6 +316,7 @@ export function DashboardSidebar({
   );
 
   const showPlanCard =
+    !isPlatformAdmin &&
     !iconMode &&
     plan != null &&
     plan.status !== "none" &&

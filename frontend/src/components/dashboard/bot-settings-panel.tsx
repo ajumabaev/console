@@ -124,7 +124,7 @@ export function BotSettingsPanel({
     setWelcome(bot.welcome_message || "");
     setTokenValue("");
     setTokenVisible(false);
-    setTokenEditing(false);
+    setTokenEditing(!bot.has_token);
     setTokenDraft("");
   }, [bot]);
 
@@ -137,13 +137,13 @@ export function BotSettingsPanel({
     });
   }, [meShell]);
 
+  const hasToken = Boolean(bot?.has_token);
+
   const dirty =
     name !== baseline.name ||
     description !== baseline.description ||
-    (tokenEditing && tokenDraft.trim().length > 0);
-
-  const masked = bot?.token_masked || copy.general.tokenMasked;
-  const hasToken = Boolean(bot?.has_token);
+    ((!hasToken || tokenEditing) && tokenDraft.trim().length > 0);
+  const masked = hasToken ? bot?.token_masked || "" : "";
   const botUsername = bot?.username || marketSetup.bot_username || "";
 
   const syncMarketSetup = (next: MarketSetup) => {
@@ -165,6 +165,11 @@ export function BotSettingsPanel({
   };
 
   const cancelTokenEdit = () => {
+    if (!hasToken) {
+      setTokenDraft("");
+      setTokenVisible(false);
+      return;
+    }
     setTokenEditing(false);
     setTokenDraft("");
     setTokenVisible(false);
@@ -299,9 +304,11 @@ export function BotSettingsPanel({
 
   const tokenFieldValue = tokenEditing
     ? tokenDraft
-    : tokenVisible
-      ? tokenValue || masked
-      : masked;
+    : hasToken
+      ? tokenVisible
+        ? tokenValue || masked
+        : masked
+      : tokenDraft;
 
   return (
     <>
@@ -468,7 +475,7 @@ function GeneralCard({
                 type="text"
                 readOnly
                 tabIndex={-1}
-                value={usernameDisplay || "—"}
+                value={usernameDisplay || ""}
                 className={cn(fieldClass, "cursor-default pr-11")}
                 onFocus={(e) => e.currentTarget.blur()}
                 aria-label={copy.general.username}
@@ -524,7 +531,7 @@ function GeneralCard({
                   tokenEditing && !tokenVisible ? "password" : "text"
                 }
                 value={tokenFieldValue}
-                readOnly={!tokenEditing}
+                readOnly={hasToken ? !tokenEditing : false}
                 autoComplete="new-password"
                 placeholder={tokenEditing ? copy.tokenPlaceholder : undefined}
                 onChange={(e) => {
@@ -543,28 +550,32 @@ function GeneralCard({
                   <Copy className="h-4 w-4" strokeWidth={1.75} />
                 </button>
               ) : null}
+              {hasToken ? (
+                <button
+                  type="button"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:text-ink"
+                  aria-label={
+                    tokenVisible ? copy.general.hideToken : copy.general.showToken
+                  }
+                  onClick={onToggleToken}
+                >
+                  {tokenVisible ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.75} />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.75} />
+                  )}
+                </button>
+              ) : null}
+            </div>
+            {hasToken ? (
               <button
                 type="button"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:text-ink"
-                aria-label={
-                  tokenVisible ? copy.general.hideToken : copy.general.showToken
-                }
-                onClick={onToggleToken}
+                className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-inset px-3 text-xs font-semibold text-ink transition-colors hover:opacity-90"
+                onClick={tokenEditing ? onCancelTokenEdit : onStartTokenEdit}
               >
-                {tokenVisible ? (
-                  <EyeOff className="h-4 w-4" strokeWidth={1.75} />
-                ) : (
-                  <Eye className="h-4 w-4" strokeWidth={1.75} />
-                )}
+                {tokenEditing ? copy.cancelToken : copy.changeToken}
               </button>
-            </div>
-            <button
-              type="button"
-              className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-inset px-3 text-xs font-semibold text-ink transition-colors hover:opacity-90"
-              onClick={tokenEditing ? onCancelTokenEdit : onStartTokenEdit}
-            >
-              {tokenEditing ? copy.cancelToken : copy.changeToken}
-            </button>
+            ) : null}
           </div>
         </div>
       </div>

@@ -333,7 +333,7 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
     );
   }
 
-  const tokenMasked = bot?.token_masked || copy.tokenMasked;
+  const tokenMasked = bot?.has_token ? bot.token_masked || "" : "";
   const botUsername = bot?.username?.replace(/^@/, "").trim() || "";
   const openBotHref = botUsername ? `https://t.me/${botUsername}` : null;
 
@@ -811,7 +811,7 @@ function OverviewBotCard({
               type="text"
               readOnly
               tabIndex={-1}
-              value={username || "—"}
+              value={username || ""}
               className="min-w-0 flex-1 cursor-default bg-transparent text-sm text-ink outline-none"
               onFocus={(e) => e.currentTarget.blur()}
               aria-label={copy.usernameLabel}

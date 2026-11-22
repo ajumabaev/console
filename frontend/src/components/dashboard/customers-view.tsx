@@ -28,7 +28,13 @@ import type {
 } from "@/content/dashboard/customers";
 import { getExportModalCopy } from "@/content/dashboard/export";
 import { getFilterCopy } from "@/content/dashboard/filters";
-import { fetchCustomersList } from "@/lib/api-queries";
+import {
+  fetchCustomersList,
+  fetchPlatformCustomersList,
+} from "@/lib/api-queries";
+import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import {
   daysAgoFromIso,
@@ -53,7 +59,7 @@ type CustomersViewProps = {
 };
 
 type StatusFilter = "all" | CustomerStatusKey;
-type MenuKey = "period" | "status" | null;
+type MenuKey = "period" | "status" | "store" | null;
 
 const statusTone: Record<CustomerStatusKey, string> = {
   regular: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
@@ -63,9 +69,21 @@ const statusTone: Record<CustomerStatusKey, string> = {
 
 export function CustomersView({ copy, locale }: CustomersViewProps) {
   const router = useLocalizedRouter();
+  const isPlatformAdmin = peekIsPlatformAdmin();
+  const { storeId: platformStoreId } = usePlatformStoreScope();
+  const customersKey = isPlatformAdmin
+    ? `platform:customers:${platformStoreId ?? "all"}`
+    : QUERY_KEYS.customers;
   const { data, loading, error, reload } = useCachedQuery(
-    QUERY_KEYS.customers,
-    () => fetchCustomersList(),
+    customersKey,
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformCustomersList({
+            store_id: platformStoreId ?? undefined,
+            page: 1,
+            page_size: 100,
+          })
+        : fetchCustomersList(),
     { staleMs: 45_000 },
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
@@ -169,6 +187,13 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
         }
         filters={
           <>
+            {isPlatformAdmin ? (
+              <StoreScopeFilter
+                locale={locale}
+                open={openMenu === "store"}
+                onOpenChange={(next) => setOpenMenu(next ? "store" : null)}
+              />
+            ) : null}
             <FilterMenu
               label={filters.periods[period]}
               sheetTitle={filters.sheetPeriod}

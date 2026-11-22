@@ -16,6 +16,8 @@ export type DashboardNavKey =
   | "customers"
   | "analytics"
   | "bot"
+  | "stores"
+  | "bots"
   | "settings";
 
 export type PlanLabelKey = "start" | "business" | "individual";
@@ -183,6 +185,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Customers",
       analytics: "Analytics",
       bot: "Telegram bot",
+      stores: "Stores",
+      bots: "Telegram bots",
       settings: "Settings",
     },
     navOrdersBadge: "12",
@@ -222,6 +226,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Customers",
       analytics: "Analytics",
       bot: "Telegram bot",
+      stores: "Stores",
+      bots: "Telegram bots",
       settings: "Account settings",
     },
     pageDescriptions: {
@@ -232,6 +238,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Customer list and order history.",
       analytics: "Sales, products and customers analytics.",
       bot: "Telegram bot overview, commands and settings.",
+      stores: "All stores on the platform.",
+      bots: "All Telegram bots across stores.",
       settings: "Account, notifications and billing.",
     },
     stub: {
@@ -374,6 +382,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Клиенты",
       analytics: "Аналитика",
       bot: "Телеграм-бот",
+      stores: "Магазины",
+      bots: "Телеграм-боты",
       settings: "Настройки",
     },
     navOrdersBadge: "12",
@@ -413,6 +423,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Клиенты",
       analytics: "Аналитика",
       bot: "Телеграм-бот",
+      stores: "Магазины",
+      bots: "Телеграм-боты",
       settings: "Настройки аккаунта",
     },
     pageDescriptions: {
@@ -423,6 +435,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Клиенты и история заказов.",
       analytics: "Аналитика продаж, товаров и клиентов.",
       bot: "Телеграм-бот: обзор, команды и настройки.",
+      stores: "Все магазины на платформе.",
+      bots: "Все Telegram-боты магазинов.",
       settings: "Аккаунт, уведомления и тариф.",
     },
     stub: {
@@ -565,6 +579,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Mijozlar",
       analytics: "Analitika",
       bot: "Telegram-bot",
+      stores: "Doʻkonlar",
+      bots: "Telegram-botlar",
       settings: "Sozlamalar",
     },
     navOrdersBadge: "12",
@@ -604,6 +620,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Mijozlar",
       analytics: "Analitika",
       bot: "Telegram-bot",
+      stores: "Doʻkonlar",
+      bots: "Telegram-botlar",
       settings: "Hisob sozlamalari",
     },
     pageDescriptions: {
@@ -614,6 +632,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       customers: "Mijozlar va buyurtmalar tarixi.",
       analytics: "Savdo, mahsulot va mijozlar analitikasi.",
       bot: "Telegram-bot: umumiy, buyruqlar va sozlamalar.",
+      stores: "Platformadagi barcha doʻkonlar.",
+      bots: "Barcha doʻkonlarning Telegram-botlari.",
       settings: "Hisob, bildirishnomalar va tarif.",
     },
     stub: {
@@ -761,9 +781,26 @@ export const DASHBOARD_NAV_ORDER: DashboardNavKey[] = [
   "customers",
   "analytics",
   "bot",
+  "stores",
+  "bots",
   "settings",
 ];
 
 export function dashboardNavHref(key: DashboardNavKey): string {
-  return key === "home" ? "/dashboard" : `/dashboard/${key}`;
+  if (key === "home") return "/dashboard";
+  if (key === "stores") return "/dashboard/stores";
+  if (key === "bots") return "/dashboard/bots";
+  return `/dashboard/${key}`;
 }
+
+export const PLATFORM_DASHBOARD_NAV_ORDER: DashboardNavKey[] = [
+  "home",
+  "orders",
+  "products",
+  "categories",
+  "customers",
+  "analytics",
+  "stores",
+  "bots",
+  "settings",
+];

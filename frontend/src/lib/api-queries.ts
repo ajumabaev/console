@@ -654,6 +654,67 @@ export function fetchAnalyticsCustomers(
   );
 }
 
+export type PlatformBotsListResponse = {
+  items: Array<{
+    store_id: number;
+    store_name: string;
+    store_slug: string;
+    display_name: string;
+    username: string;
+    has_token: boolean;
+    is_running: boolean;
+  }>;
+  total: number;
+  page: number;
+  page_size: number;
+};
+
+export function fetchPlatformOverview(
+  period: OverviewPeriod = "7d",
+  storeId?: number | null,
+): Promise<OverviewResponse> {
+  const qs = buildQuery({
+    period,
+    store_id: storeId ?? undefined,
+  });
+  return apiFetch<OverviewResponse>(`/api/platform/overview${qs}`);
+}
+
+export function fetchPlatformOrdersList(
+  query?: Record<string, string | number | undefined>,
+): Promise<OrdersListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return apiFetch<OrdersListResponse>(`/api/platform/orders${qs}`);
+}
+
+export function fetchPlatformProductsList(
+  query?: Record<string, string | number | undefined>,
+): Promise<ProductsListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return apiFetch<ProductsListResponse>(`/api/platform/products${qs}`);
+}
+
+export function fetchPlatformCustomersList(
+  query?: Record<string, string | number | undefined>,
+): Promise<CustomersListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return apiFetch<CustomersListResponse>(`/api/platform/customers${qs}`);
+}
+
+export function fetchPlatformCategoriesList(
+  query?: Record<string, string | number | undefined>,
+): Promise<CategoriesListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return apiFetch<CategoriesListResponse>(`/api/platform/categories${qs}`);
+}
+
+export function fetchPlatformBotsList(
+  query?: Record<string, string | number | undefined>,
+): Promise<PlatformBotsListResponse> {
+  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  return apiFetch<PlatformBotsListResponse>(`/api/platform/bots${qs}`);
+}
+
 function buildQuery(
   params: Record<string, string | number | undefined | null>,
 ): string {

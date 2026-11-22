@@ -7,6 +7,7 @@ import {
   Package,
   Settings,
   ShoppingBag,
+  Store,
   Users,
 } from "lucide-react";
 
@@ -20,5 +21,7 @@ export const DASHBOARD_NAV_ICONS: Record<DashboardNavKey, LucideIcon> = {
   customers: Users,
   analytics: BarChart3,
   bot: Bot,
+  stores: Store,
+  bots: Bot,
   settings: Settings,
 };
