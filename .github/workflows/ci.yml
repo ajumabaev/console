@@ -8,6 +8,20 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: storebox
+          POSTGRES_PASSWORD: storebox
+          POSTGRES_DB: storebox
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U storebox -d storebox"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,10 +39,12 @@ jobs:
           POSTGRES_USER: storebox
           POSTGRES_PASSWORD: storebox
           POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: 5432
           REDIS_PASSWORD: storebox
           PUBLIC_ORIGIN: http://127.0.0.1:3000
         run: |
           python manage.py check
+          python manage.py migrate --noinput
           python -m pytest apps/core/tests -q --tb=short
 
   frontend:
