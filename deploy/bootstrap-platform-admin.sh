@@ -15,7 +15,9 @@ export ADMIN_PHONE ADMIN_PASSWORD
 export ADMIN_FIRST_NAME="${ADMIN_FIRST_NAME:-Platform}"
 export ADMIN_LAST_NAME="${ADMIN_LAST_NAME:-Admin}"
 
-"${COMPOSE[@]}" exec -T backend python - <<'PY'
+"${COMPOSE[@]}" exec -T \
+  -e ADMIN_PHONE -e ADMIN_PASSWORD -e ADMIN_FIRST_NAME -e ADMIN_LAST_NAME \
+  backend python - <<'PY'
 import os
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
