@@ -23,6 +23,7 @@ from .models import (
 from .period import utc_now
 from .rate_limit import allow_request
 from .webhook_services import (
+    _is_transient_telegram_failure,
     apply_running_bot_telegram_sync,
     delete_telegram_webhook_sync,
     ensure_webhook_secret,
@@ -34,6 +35,24 @@ from .webhook_services import (
 )
 
 logger = logging.getLogger(__name__)
+
+_BOT_LIFECYCLE_MAX_PER_MINUTE = 4
+_BOT_LIFECYCLE_WINDOW_SEC = 60
+
+
+def _guard_bot_lifecycle_rate(store_id: int) -> None:
+    if not allow_request(
+        key=f"bot_lifecycle:s:{store_id}",
+        max_requests=_BOT_LIFECYCLE_MAX_PER_MINUTE,
+        window_seconds=_BOT_LIFECYCLE_WINDOW_SEC,
+        fail_closed=True,
+    ):
+        raise ClientError(
+            "RATE_LIMITED",
+            "Wait a moment before starting or stopping the bot again",
+            429,
+        )
+
 
 _LOCALIZED_DEFAULTS: dict[str, dict[str, str]] = {
     "en": {
@@ -329,11 +348,14 @@ def reveal_bot_token(*, store: Store, user, membership: StoreMembership | None) 
 
 
 def start_bot(store: Store) -> dict[str, Any]:
+    _guard_bot_lifecycle_rate(store.id)
     with transaction.atomic():
         bot = ensure_bot(store)
         bot = StoreBot.objects.select_for_update().get(pk=bot.pk)
         if not bot.token_encrypted:
             raise ClientError("TOKEN_MISSING", "Set a bot token before starting", 400)
+        if bot.is_running and bot.webhook_ok:
+            return serialize_bot(bot)
         if ensure_webhook_secret(bot):
             bot.save(update_fields=["webhook_secret", "updated_at"])
         bot_pk = bot.pk
@@ -351,15 +373,16 @@ def start_bot(store: Store) -> dict[str, Any]:
     try:
         username = sync_telegram_critical(store=store, bot=bot, token=plain)
     except ClientError as exc:
+        transient = _is_transient_telegram_failure(exc)
         with transaction.atomic():
             bot = StoreBot.objects.select_for_update().get(pk=bot_pk)
             persist_bot_telegram_health(
                 bot,
-                webhook_ok=False,
-                profile_ok=False,
+                webhook_ok=bot.webhook_ok if transient else False,
+                profile_ok=bot.profile_ok if transient else False,
                 error_code=exc.code,
                 error_detail=exc.detail,
-                is_running=False,
+                is_running=None if transient else False,
             )
         raise
 
@@ -372,7 +395,7 @@ def start_bot(store: Store) -> dict[str, Any]:
             persist_bot_telegram_health(
                 bot,
                 webhook_ok=True,
-                profile_ok=bot.profile_ok,
+                profile_ok=False,
                 error_code=None,
                 error_detail=None,
                 username=username,
@@ -398,9 +421,12 @@ def start_bot(store: Store) -> dict[str, Any]:
 
 
 def stop_bot(store: Store) -> dict[str, Any]:
+    _guard_bot_lifecycle_rate(store.id)
     with transaction.atomic():
         bot = ensure_bot(store)
         bot = StoreBot.objects.select_for_update().get(pk=bot.pk)
+        if not bot.is_running:
+            return serialize_bot(bot)
         plain = decrypt_text(bot.token_encrypted) if bot.token_encrypted else ""
         bot.is_running = False
         bot.save(update_fields=["is_running", "updated_at"])
@@ -447,6 +473,7 @@ def stop_bot(store: Store) -> dict[str, Any]:
 
 
 def resync_telegram(store: Store) -> dict[str, Any]:
+    _guard_bot_lifecycle_rate(store.id)
     with transaction.atomic():
         bot = ensure_bot(store)
         bot = StoreBot.objects.select_for_update().get(pk=bot.pk)

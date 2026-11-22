@@ -12,7 +12,7 @@ import {
   UserPlus,
   X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 
 import { BotBroadcastsPanel } from "@/components/dashboard/bot-broadcasts-panel";
 import { BotSettingsPanel } from "@/components/dashboard/bot-settings-panel";
@@ -47,6 +47,12 @@ import type {
 import { getFilterCopy } from "@/content/dashboard/filters";
 import { ApiError } from "@/lib/api-client";
 import { apiErrorMessage } from "@/lib/api-error-message";
+import {
+  BOT_TOGGLE_COOLDOWN_MS,
+  BOT_TOGGLE_RATE_LIMIT_COOLDOWN_MS,
+} from "@/lib/bot-telegram";
+import { useBotTelegramPoll } from "@/lib/hooks/use-bot-telegram-poll";
+import { useSilentCooldown } from "@/lib/hooks/use-silent-cooldown";
 import {
   fetchBot,
   fetchBotCommands,
@@ -88,9 +94,6 @@ function zeroDayLabels(days: number): string[] {
 }
 
 type BotUiStatus = "active" | "degraded" | "stopped";
-
-const TELEGRAM_POLL_MS = 2_500;
-const TELEGRAM_POLL_MAX_MS = 30_000;
 
 function resolveBotUiStatus(bot: Pick<BotResponse, "is_running" | "telegram">): BotUiStatus {
   if (!bot.is_running) return "stopped";
@@ -165,29 +168,12 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
   const [commandStatus, setCommandStatus] = useState<"all" | BotCommandStatusKey>("all");
   const [commandStatusOpen, setCommandStatusOpen] = useState(false);
   const [botBusy, setBotBusy] = useState(false);
+  const toggleCooldown = useSilentCooldown(BOT_TOGGLE_COOLDOWN_MS);
+
+  useBotTelegramPoll(bot, reload);
 
   const botUiStatus = bot ? resolveBotUiStatus(bot) : "stopped";
-  const botRunning = botUiStatus !== "stopped";
-
-  useEffect(() => {
-    if (bot?.telegram?.sync_status !== "pending") return;
-
-    let cancelled = false;
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => {
-      if (cancelled) return;
-      if (Date.now() - startedAt >= TELEGRAM_POLL_MAX_MS) {
-        window.clearInterval(timer);
-        return;
-      }
-      void reload();
-    }, TELEGRAM_POLL_MS);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(timer);
-    };
-  }, [bot?.telegram?.sync_status, reload]);
+  const botRunning = Boolean(bot?.is_running);
 
   const periodOptions = useMemo(
     () => PERIOD_ORDER.map((value) => ({ value, label: filters.periods[value] })),
@@ -289,12 +275,13 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
   };
 
   const toggleBotRunning = async () => {
-    if (botBusy) return;
+    if (botBusy || !toggleCooldown.isOpen()) return;
     const wasRunning = botRunning;
     setBotBusy(true);
     try {
       const next = wasRunning ? await stopBot() : await startBot();
       mutateBot(next);
+      toggleCooldown.arm();
       if (wasRunning) {
         showToast(copy.stoppedToast, "success");
         // stop returns 200 even if deleteWebhook failed — surface telegram error.
@@ -307,11 +294,18 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
       if (next.telegram?.profile_ok === false) {
         showToast(copy.profilePartial, "warning");
       }
+      void reload();
     } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 429) {
+        toggleCooldown.arm(BOT_TOGGLE_RATE_LIMIT_COOLDOWN_MS);
+        void reload();
+        return;
+      }
       showToast(
         apiErrorMessage(error, wasRunning ? copy.stopFailed : copy.startFailed),
         "error",
       );
+      toggleCooldown.arm();
       // BE may have persisted is_running/health before raising (e.g. start fail).
       void reload();
     } finally {
