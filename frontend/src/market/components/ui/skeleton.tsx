@@ -141,7 +141,7 @@ export function CatalogPageSkeleton({ flushTop: _flushTop = true }: { flushTop?:
       className="pt-[calc(env(safe-area-inset-top,0px)+var(--tg-safe-top,0px))] pb-[calc(var(--bottom-nav-h)+2rem)]"
       label="Loading catalog"
     >
-      <div className="sticky top-0 z-40 bg-cream">
+      <div className="bg-cream">
         <CatalogChipsSkeleton />
       </div>
       <div className={cn("site-wrap relative pt-6 pb-10", PRODUCT_GRID)}>
@@ -193,7 +193,7 @@ export function HomePageSkeleton() {
 /** Cart page — cream list only while loading (summary appears after load). */
 export function CartPageSkeleton() {
   return (
-    <main className="flex min-h-dvh flex-col bg-stone pt-[var(--header-h)]">
+    <main className="flex min-h-dvh flex-col bg-stone ">
       <section className="flex-1 rounded-b-card bg-cream pb-[var(--bottom-nav-h)]">
         <div className="px-4 py-6">
           <div className="mx-auto w-full max-w-[48rem]">
@@ -218,7 +218,7 @@ export function CartPageSkeleton() {
 /** Checkout shell — trenches + cards; pay CTA lives in bottom chrome. */
 export function CheckoutPageSkeleton() {
   return (
-    <main className="flex min-h-dvh flex-col bg-stone pt-[var(--header-h)]">
+    <main className="flex min-h-dvh flex-col bg-stone ">
       <SkeletonBlock className="flex flex-1 flex-col" label="Loading checkout">
         <div className="px-4 py-5">
           <div className="mx-auto flex w-full max-w-[48rem] items-baseline justify-between gap-4">
@@ -401,7 +401,7 @@ export function ProductPageSkeleton() {
 /** Account hub — mobile AccountMenu only. */
 export function ProfileHubSkeleton() {
   return (
-    <main className="bg-cream pt-[var(--header-h)] pb-[var(--bottom-nav-h)]">
+    <main className="bg-cream  pb-[var(--bottom-nav-h)]">
       <SkeletonBlock className="site-wrap py-8" label="Loading account">
         <Skeleton className="h-2.5 w-24" />
         <Skeleton className="mt-4 h-7 w-40" />
@@ -591,7 +591,7 @@ export function OrderSuccessPageSkeleton() {
 /** Terms / privacy / cookies / FAQ — matches LegalPage layout. */
 export function LegalPageSkeleton() {
   return (
-    <main className="min-h-dvh bg-cream pt-[var(--header-h)] pb-10">
+    <main className="min-h-dvh bg-cream  pb-10">
       <SkeletonBlock label="Loading">
         <div className="site-wrap py-8">
           <Skeleton className="h-3 w-24" />

@@ -53,7 +53,7 @@ export function CatalogView({
     key,
     pageSize: CATALOG_PAGE_SIZE,
     staleMs: 60_000,
-    refetchOnMount: true,
+    refetchOnMount: false,
     initialData:
       initial.items.length > 0 || Number(initial.total) > 0
         ? { items: initial.items, total: initial.total, page: initial.page || 1 }
@@ -102,7 +102,7 @@ export function CatalogView({
   return (
     <main className="flex min-h-[var(--app-height)] flex-col bg-cream pt-[calc(env(safe-area-inset-top,0px)+var(--tg-safe-top,0px))]">
       {showCategoryChips ? (
-        <div className="sticky top-0 z-40 shrink-0 bg-cream">
+        <div className="shrink-0 bg-cream">
           <nav
             ref={chipsRef}
             className="catalog-chips site-wrap flex flex-nowrap items-center gap-2.5 overflow-x-auto py-4"

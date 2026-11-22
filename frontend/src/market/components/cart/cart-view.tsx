@@ -125,7 +125,7 @@ export function CartView() {
   });
 
   return (
-    <main className="flex min-h-dvh flex-col bg-stone pt-[var(--header-h)]">
+    <main className="flex min-h-dvh flex-col bg-stone">
       <section
         className={cn(
           "rounded-b-card bg-cream",

@@ -22,8 +22,7 @@ export function AppHeader() {
   return (
     <header
       className={cn(
-        "fixed-frame fixed left-0 right-0 top-0 z-50 h-[var(--header-h)]",
-        "niko-header-flush bg-cream",
+        "niko-header-flush h-[var(--header-h)] w-full shrink-0 bg-cream",
         "pt-[env(safe-area-inset-top,0px)]",
       )}
     >

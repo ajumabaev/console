@@ -92,7 +92,6 @@ export function AccountFrame({ children }: { children: ReactNode }) {
     <ProfileBackContext.Provider value={backHref}>
       <main
         className={cn(
-          "pt-[var(--header-h)]",
           isOrderDetail || isOrderSuccess ? "min-h-dvh bg-stone" : "bg-cream",
         )}
       >
@@ -118,7 +117,7 @@ export function ProfileShell({
 }) {
   return (
     <ProfileBackContext.Provider value={backHref}>
-      <main className="bg-cream pt-[var(--header-h)]">
+      <main className="bg-cream">
         <div className="site-wrap py-6">{children}</div>
       </main>
     </ProfileBackContext.Provider>

@@ -14,7 +14,7 @@ export function OrdersPageLoading() {
   return (
     <>
       <nav
-        className="sticky top-[var(--header-h)] z-40 border-b border-ink/10 bg-cream/95 backdrop-blur-md"
+        className="border-b border-ink/10 bg-cream"
         role="tablist"
         aria-label={t.myOrders}
       >

@@ -38,7 +38,7 @@ function skeletonForPath(path: string): ReactNode {
   }
   if (path === "/catalog" || path.startsWith("/catalog/")) {
     return (
-      <main className="bg-cream pt-[var(--header-h)]">
+      <main className="bg-cream ">
         <CatalogPageSkeleton />
       </main>
     );
@@ -57,34 +57,34 @@ function skeletonForPath(path: string): ReactNode {
   }
   if (path === "/orders") {
     return (
-      <main className="bg-cream pt-[var(--header-h)] pb-[var(--bottom-nav-h)]">
+      <main className="bg-cream  pb-[var(--bottom-nav-h)]">
         <OrdersPageLoading />
       </main>
     );
   }
   if (/^\/orders\/[^/]+\/success$/.test(path)) {
     return (
-      <main className="bg-cream pt-[var(--header-h)]">
+      <main className="bg-cream ">
         <OrderSuccessPageSkeleton />
       </main>
     );
   }
   if (path.startsWith("/orders/")) {
     return (
-      <main className="bg-cream pt-[var(--header-h)]">
+      <main className="bg-cream ">
         <OrderDetailPageSkeleton />
       </main>
     );
   }
   if (path === "/settings" || path === "/profile/edit" || path === "/profile/settings") {
     return (
-      <main className="bg-cream pt-[var(--header-h)] pb-[var(--bottom-nav-h)]">
+      <main className="bg-cream  pb-[var(--bottom-nav-h)]">
         <ProfileSettingsLoading />
       </main>
     );
   }
   return (
-    <main className="bg-cream pt-[var(--header-h)]">
+    <main className="bg-cream ">
       <CatalogPageSkeleton />
     </main>
   );

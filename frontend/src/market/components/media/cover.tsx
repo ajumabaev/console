@@ -31,15 +31,24 @@ export function Cover({
 }) {
   const optimized = src ? toOptimizerSrc(src) : null;
   const paintSrc = optimized || src || "";
-  const [cached, setCached] = useState(() => Boolean(paintSrc && isMediaReady(paintSrc)));
-  const [painted, setPainted] = useState(false);
+  const sessionReady = Boolean(
+    paintSrc && (isMediaReady(paintSrc) || isMediaReady(src)),
+  );
+  const [cached, setCached] = useState(sessionReady);
+  const [painted, setPainted] = useState(sessionReady);
   const [optimizerFailed, setOptimizerFailed] = useState(false);
 
   useEffect(() => {
+    const ready = isMediaReady(paintSrc) || isMediaReady(src);
+    if (ready) {
+      setCached(true);
+      setPainted(true);
+      return;
+    }
     setPainted(false);
     setOptimizerFailed(false);
-    setCached(Boolean(paintSrc && isMediaReady(paintSrc)));
-  }, [paintSrc]);
+    setCached(false);
+  }, [paintSrc, src]);
 
   if (!src) {
     return <div className={cn("h-full w-full bg-surface", className)} aria-hidden />;
@@ -54,6 +63,26 @@ export function Cover({
 
   const visible = painted || cached;
   const photoClass = filtered ? "editorial-photo" : undefined;
+
+  /** Already decoded this session — skip Next optimizer (avoids new width URL on back-nav). */
+  if (sessionReady || (visible && cached && isMediaReady(src))) {
+    const direct = optimized || src;
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={direct}
+        alt={alt}
+        decoding="async"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : "auto"}
+        className={cn(
+          "absolute inset-0 h-full w-full object-cover",
+          photoClass,
+          className,
+        )}
+      />
+    );
+  }
 
   if (optimized && !optimizerFailed) {
     return (

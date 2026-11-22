@@ -704,7 +704,7 @@ export function CheckoutView() {
 
   return (
     <>
-      <main className="flex min-h-dvh flex-col bg-stone pt-[var(--header-h)]">
+      <main className="flex min-h-dvh flex-col bg-stone">
         <section className="overflow-hidden rounded-b-card bg-cream">
           <div className="px-4 py-6">
             <div className="mx-auto w-full max-w-[48rem]">

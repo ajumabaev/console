@@ -50,7 +50,10 @@ export function CatalogPageClient({ categorySlug }: { categorySlug: string | nul
   const cold = !cachedList && !nav && navLoading;
   if (cold) {
     return categorySlug ? (
-      <main className="bg-cream pt-[var(--header-h)]">
+      <main
+        className="bg-cream"
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--tg-safe-top, 0px))" }}
+      >
         <CatalogPageSkeleton />
       </main>
     ) : (

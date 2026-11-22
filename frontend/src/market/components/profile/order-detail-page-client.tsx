@@ -49,7 +49,7 @@ export function OrderDetailPageClient({ id: idProp }: { id?: string }) {
 
   if (missing || (loading && !order) || !order) {
     return (
-      <main className="bg-cream pt-[var(--header-h)]">
+      <main className="bg-cream">
         <OrderDetailPageSkeleton />
       </main>
     );
