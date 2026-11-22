@@ -30,6 +30,10 @@ import { QueryError } from "@/components/dashboard/query-error";
 import { showToast } from "@/components/toast/toast-provider";
 import { Button } from "@/components/ui/button";
 import { useLocalizedRouter } from "@/components/ui/localized-link";
+import {
+  UNLIMITED_STOCK_SENTINEL,
+  isUnlimitedProductStock,
+} from "@/lib/product-stock";
 import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import type { ProductEditCopy } from "@/content/dashboard/product-edit";
 import { ApiError } from "@/lib/api-client";
@@ -39,7 +43,7 @@ import {
   fetchCategoriesList,
   fetchProduct,
   patchProduct,
-  uploadMedia,
+  uploadProductMedia,
 } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
@@ -193,8 +197,7 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     const nextSku = data.sku || "";
     const nextPrice = data.price || "";
     const rawStock = data.stock ?? 0;
-    // High sentinel from create/edit "unlimited" toggle — treat as not limited.
-    const nextLimited = rawStock > 0 && rawStock < 999_999;
+    const nextLimited = !isUnlimitedProductStock(rawStock) && rawStock > 0;
     const nextStock = String(nextLimited ? rawStock : 0);
     const nextCategory =
       data.category_id != null ? String(data.category_id) : "";
@@ -284,29 +287,26 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
       const candidates = Array.from(files)
         .slice(0, 8)
         .filter((file) => file.type.startsWith("image/"));
+      const { cropImageFileToSquare } = await import("@/lib/image-square");
       const next: ProductImage[] = [];
-      let rejectedSquare = false;
-      const { assertSquareImageFile } = await import("@/lib/image-square");
       for (const [index, file] of candidates.entries()) {
-        const square = await assertSquareImageFile(file);
-        if (!square) {
-          rejectedSquare = true;
-          continue;
+        try {
+          const cropped = await cropImageFileToSquare(file);
+          next.push({
+            id:
+              typeof crypto !== "undefined" && "randomUUID" in crypto
+                ? crypto.randomUUID()
+                : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
+            url: URL.createObjectURL(cropped),
+            file: cropped,
+          });
+        } catch {
+          /* skip unreadable image */
         }
-        next.push({
-          id:
-            typeof crypto !== "undefined" && "randomUUID" in crypto
-              ? crypto.randomUUID()
-              : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
-          url: URL.createObjectURL(file),
-          file,
-        });
       }
       if (next.length) {
         setImages((prev) => [...prev, ...next].slice(0, 12));
         setImagesError(undefined);
-      } else if (rejectedSquare) {
-        setImagesError(copy.validation.imageSquare);
       }
     })();
   };
@@ -347,7 +347,7 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
       const cover = images[0];
       let coverMediaId: string | undefined;
       if (cover?.file) {
-        const media = await uploadMedia(cover.file);
+        const media = await uploadProductMedia(cover.file);
         coverMediaId = media.id;
       } else if (!cover) {
         setImagesError(copy.validation.imageRequired);
@@ -358,7 +358,7 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
         name: name.trim(),
         category_id: categoryId ? Number(categoryId) : null,
         price: price.trim(),
-        stock: limitedStock ? Number(stock || "0") : 999_999,
+        stock: limitedStock ? Number(stock || "0") : UNLIMITED_STOCK_SENTINEL,
         status,
         tone: null,
         ...(coverMediaId ? { cover_media_id: coverMediaId } : {}),

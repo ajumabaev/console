@@ -339,6 +339,16 @@ export function uploadMedia(file: File): Promise<MediaAssetResponse> {
   return apiFetch<MediaAssetResponse>("/api/media", { method: "POST", body });
 }
 
+/** Product cover uploads — server center-crops to 1:1. */
+export function uploadProductMedia(file: File): Promise<MediaAssetResponse> {
+  const body = new FormData();
+  body.append("file", file);
+  return apiFetch<MediaAssetResponse>("/api/media?scope=product_cover", {
+    method: "POST",
+    body,
+  });
+}
+
 export function createProduct(
   body: ProductCreateRequest,
 ): Promise<ProductDetail> {

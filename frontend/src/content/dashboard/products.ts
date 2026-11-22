@@ -13,12 +13,14 @@ export type ProductsPageCopy = {
   /** Mobile card header, e.g. "Товар №{id}". */
   cardTitle: string;
   columns: {
+    sku: string;
     product: string;
     category: string;
     price: string;
     stock: string;
     status: string;
   };
+  stockUnlimited: string;
   statuses: Record<ProductStatusKey, string>;
   currencySuffix: string;
   skuPrefix: string;
@@ -68,12 +70,14 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     },
     cardTitle: "Product №{id}",
     columns: {
+      sku: "SKU",
       product: "Product",
       category: "Category",
       price: "Price",
       stock: "In stock",
       status: "Status",
     },
+    stockUnlimited: "Unlimited",
     statuses: {
       active: "Active",
       outOfStock: "Out of stock",
@@ -206,12 +210,14 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     },
     cardTitle: "Товар №{id}",
     columns: {
+      sku: "Артикул",
       product: "Товар",
       category: "Категория",
       price: "Цена",
       stock: "В наличии",
       status: "Статус",
     },
+    stockUnlimited: "Не ограничено",
     statuses: {
       active: "Активен",
       outOfStock: "Нет в наличии",
@@ -344,12 +350,14 @@ export const productsPageCopy: Record<Locale, ProductsPageCopy> = {
     },
     cardTitle: "Mahsulot №{id}",
     columns: {
+      sku: "Artikul",
       product: "Mahsulot",
       category: "Kategoriya",
       price: "Narx",
       stock: "Omborda",
       status: "Holat",
     },
+    stockUnlimited: "Cheksiz",
     statuses: {
       active: "Faol",
       outOfStock: "Tugagan",

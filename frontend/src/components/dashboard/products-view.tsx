@@ -50,7 +50,9 @@ import { cn } from "@/lib/cn";
 import { mapProductRow, type ProductRow } from "@/lib/dashboard-mappers";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import type { ExportColumn, ExportRow } from "@/lib/export-download";
+import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
 import { formatEmptyCell, formatUzs } from "@/lib/format";
+import { formatProductStock } from "@/lib/product-stock";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { formatShowingLabel, paginateItems } from "@/lib/pagination";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
@@ -298,7 +300,7 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
   const exportColumns = useMemo<ExportColumn[]>(
     () => [
       { key: "name", label: copy.columns.product },
-      { key: "sku", label: "SKU" },
+      { key: "sku", label: copy.columns.sku },
       { key: "category", label: copy.columns.category },
       { key: "price", label: copy.columns.price },
       { key: "stock", label: copy.columns.stock },
@@ -314,7 +316,7 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
         sku: row.sku,
         category: row.category,
         price: row.price,
-        stock: row.stock,
+        stock: formatProductStock(row.stock, copy.stockUnlimited),
         status: copy.statuses[row.status],
       })),
     [copy.statuses, filtered],
@@ -452,14 +454,19 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                   onClick={() => router.push(`/dashboard/products/${row.id}`)}
                 >
                   <MobileTableDetailRow
+                    label={copy.columns.sku}
+                    value={formatEmptyCell(row.sku)}
+                  />
+                  <MobileTableDetailRow
                     label={copy.columns.product}
                     value={
-                      <span>
-                        {row.name}
-                        <span className="mt-0.5 block text-xs text-muted">
-                          {copy.skuPrefix}
-                          {row.sku}
-                        </span>
+                      <span className="flex items-center gap-2">
+                        <ProductCoverThumb
+                          name={row.name}
+                          coverUrl={row.coverUrl}
+                          tone={row.tone}
+                        />
+                        <span className="min-w-0 truncate">{row.name}</span>
                       </span>
                     }
                   />
@@ -478,7 +485,11 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                   />
                   <MobileTableDetailRow
                     label={copy.columns.stock}
-                    value={<span className="tabular-nums">{row.stock}</span>}
+                    value={
+                      <span className="tabular-nums">
+                        {formatProductStock(row.stock, copy.stockUnlimited)}
+                      </span>
+                    }
                   />
                   <MobileTableDetailRow
                     label={copy.columns.status}
@@ -516,6 +527,9 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                         />
                       </div>
                     </th>
+                    <th className="h-14 pr-3 align-middle font-medium">
+                      {copy.columns.sku}
+                    </th>
                     <th className="h-14 pr-3 align-middle font-medium">{copy.columns.product}</th>
                     <th className="h-14 pr-3 align-middle font-medium">{copy.columns.category}</th>
                     <th className="h-14 pr-3 align-middle font-medium">{copy.columns.price}</th>
@@ -552,22 +566,19 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                             />
                           </div>
                         </td>
+                        <td className="py-5 pr-3 align-middle text-sm tabular-nums text-ink">
+                          {formatEmptyCell(row.sku)}
+                        </td>
                         <td className="py-5 pr-3 align-middle">
                           <div className="flex items-center gap-3">
-                            <span
-                              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white"
-                              style={{ backgroundColor: row.tone }}
-                              aria-hidden
-                            >
-                              {row.name.slice(0, 1)}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-ink">{row.name}</p>
-                              <p className="truncate text-xs text-muted">
-                                {copy.skuPrefix}
-                                {row.sku}
-                              </p>
-                            </div>
+                            <ProductCoverThumb
+                              name={row.name}
+                              coverUrl={row.coverUrl}
+                              tone={row.tone}
+                            />
+                            <p className="min-w-0 truncate text-sm font-medium text-ink">
+                              {row.name}
+                            </p>
                           </div>
                         </td>
                         <td className="py-5 pr-3 align-middle text-sm text-ink">
@@ -578,7 +589,7 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                           {copy.currencySuffix}
                         </td>
                         <td className="py-5 pr-3 align-middle text-sm tabular-nums text-ink">
-                          {row.stock}
+                          {formatProductStock(row.stock, copy.stockUnlimited)}
                         </td>
                         <td className="py-5 pr-3 align-middle">
                           <span

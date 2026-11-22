@@ -14,8 +14,8 @@ from django.db import IntegrityError, transaction
 from .exceptions import ClientError
 from .models import MediaAsset, Product, Store, User
 
-# Product covers must be 1:1 (market grids + PDP are aspect-square).
-_SQUARE_TOLERANCE = 0.02
+# Product covers stored as 1:1 center crop (market grids + PDP are aspect-square).
+_MAX_COVER_EDGE = 2048
 
 
 def _read_upload_head(upload: UploadedFile, nbytes: int = 262_144) -> bytes:
@@ -52,28 +52,72 @@ def read_image_dimensions(upload: UploadedFile) -> tuple[int | None, int | None]
     return None, None
 
 
-def ensure_square_product_image(
-    *,
-    upload: UploadedFile | None = None,
-    asset: MediaAsset | None = None,
-) -> None:
-    """Reject non-square product photos (market UI is aspect-square everywhere)."""
-    width = height = None
-    if upload is not None:
-        width, height = read_image_dimensions(upload)
-    if (width is None or height is None) and asset is not None:
-        width = asset.width
-        height = asset.height
-    if width is None or height is None or width <= 0 or height <= 0:
-        # External URLs / unknown codecs — allow; FE still crops via object-cover.
-        return
-    longest = max(width, height)
-    if abs(width - height) / longest > _SQUARE_TOLERANCE:
-        raise ClientError(
-            "VALIDATION_ERROR",
-            "Product photo must be square (1:1 ratio)",
-            422,
-        )
+def _square_crop_upload(upload: UploadedFile) -> UploadedFile:
+    """Center-crop raster product uploads to 1:1 before storage."""
+    from io import BytesIO
+
+    from django.core.files.uploadedfile import InMemoryUploadedFile
+
+    try:
+        from PIL import Image
+    except ImportError:
+        return upload
+
+    if hasattr(upload, "seek"):
+        upload.seek(0)
+    raw = upload.read() if hasattr(upload, "read") else b""
+    if hasattr(upload, "seek"):
+        upload.seek(0)
+    if not raw:
+        return upload
+
+    try:
+        with Image.open(BytesIO(raw)) as img:
+            img = img.convert("RGBA") if img.mode in ("RGBA", "P") else img.convert("RGB")
+            w, h = img.size
+            side = min(w, h)
+            left = (w - side) // 2
+            top = (h - side) // 2
+            cropped = img.crop((left, top, left + side, top + side))
+            if max(cropped.size) > _MAX_COVER_EDGE:
+                cropped = cropped.resize(
+                    (_MAX_COVER_EDGE, _MAX_COVER_EDGE),
+                    Image.Resampling.LANCZOS,
+                )
+
+            buf = BytesIO()
+            name = (getattr(upload, "name", "") or "product.jpg").strip()
+            ext = name.rsplit(".", 1)[-1].lower() if "." in name else "jpg"
+            if ext == "png":
+                if cropped.mode not in ("RGBA", "RGB"):
+                    cropped = cropped.convert("RGBA")
+                cropped.save(buf, format="PNG", optimize=True)
+                content_type = "image/png"
+                filename = name if "." in name else "product.png"
+            else:
+                if cropped.mode == "RGBA":
+                    cropped = cropped.convert("RGB")
+                cropped.save(buf, format="JPEG", quality=92, optimize=True)
+                content_type = "image/jpeg"
+                filename = (
+                    name
+                    if name.lower().endswith((".jpg", ".jpeg"))
+                    else f"{name.rsplit('.', 1)[0] if '.' in name else name}.jpg"
+                )
+
+            buf.seek(0)
+            return InMemoryUploadedFile(
+                buf,
+                upload.field_name if hasattr(upload, "field_name") else None,
+                filename,
+                content_type,
+                buf.getbuffer().nbytes,
+                None,
+            )
+    except Exception:
+        if hasattr(upload, "seek"):
+            upload.seek(0)
+        return upload
 
 
 def serialize_media_asset(asset: MediaAsset) -> dict[str, Any]:
@@ -197,14 +241,12 @@ def create_media_from_upload(
     """Store upload as MediaAsset; sha256 dedupe is per-store only."""
     _assert_safe_upload(upload)
     if require_square:
-        ensure_square_product_image(upload=upload)
+        upload = _square_crop_upload(upload)
     digest = _sha256_upload(upload)
     width, height = read_image_dimensions(upload)
     if digest and store is not None:
         duplicate = MediaAsset.objects.filter(store_id=store.id, sha256=digest).first()
         if duplicate is not None:
-            if require_square:
-                ensure_square_product_image(asset=duplicate, upload=upload)
             cleaned_title = (title or "").strip()
             if cleaned_title and duplicate.title != cleaned_title[:128]:
                 duplicate.title = cleaned_title[:128]
@@ -272,7 +314,6 @@ def attach_product_cover(
         )
     elif media_id:
         asset = _resolve_media_for_store(store=store, media_id=str(media_id))
-        ensure_square_product_image(asset=asset)
     elif external_url:
         asset = create_media_from_external_url(
             external_url=external_url,

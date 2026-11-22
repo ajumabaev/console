@@ -28,6 +28,7 @@ export type ProductRow = {
   stock: number;
   status: ProductStatusKey;
   tone: string;
+  coverUrl: string | null;
 };
 
 export function mapProductRow(item: ProductListItem): ProductRow {
@@ -40,6 +41,7 @@ export function mapProductRow(item: ProductListItem): ProductRow {
     stock: item.stock,
     status: mapProductStatus(item.status),
     tone: item.tone || DEFAULT_PRODUCT_TONE,
+    coverUrl: item.cover_url?.trim() || null,
   };
 }
 

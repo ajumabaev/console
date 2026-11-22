@@ -28,9 +28,14 @@ import { ProductPreviewGallery } from "@/components/dashboard/product-preview-ga
 import { showToast } from "@/components/toast/toast-provider";
 import { Button } from "@/components/ui/button";
 import { useLocalizedRouter } from "@/components/ui/localized-link";
+import { UNLIMITED_STOCK_SENTINEL } from "@/lib/product-stock";
 import type { ProductCreateCopy } from "@/content/dashboard/product-create";
 import { apiErrorMessage } from "@/lib/api-error-message";
-import { createProduct, fetchCategoriesList, uploadMedia } from "@/lib/api-queries";
+import {
+  createProduct,
+  fetchCategoriesList,
+  uploadProductMedia,
+} from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -170,29 +175,26 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
       const candidates = Array.from(files)
         .slice(0, 8)
         .filter((file) => file.type.startsWith("image/"));
+      const { cropImageFileToSquare } = await import("@/lib/image-square");
       const next: ProductImage[] = [];
-      let rejectedSquare = false;
-      const { assertSquareImageFile } = await import("@/lib/image-square");
       for (const [index, file] of candidates.entries()) {
-        const square = await assertSquareImageFile(file);
-        if (!square) {
-          rejectedSquare = true;
-          continue;
+        try {
+          const cropped = await cropImageFileToSquare(file);
+          next.push({
+            id:
+              typeof crypto !== "undefined" && "randomUUID" in crypto
+                ? crypto.randomUUID()
+                : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
+            url: URL.createObjectURL(cropped),
+            file: cropped,
+          });
+        } catch {
+          /* skip unreadable image */
         }
-        next.push({
-          id:
-            typeof crypto !== "undefined" && "randomUUID" in crypto
-              ? crypto.randomUUID()
-              : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
-          url: URL.createObjectURL(file),
-          file,
-        });
       }
       if (next.length) {
         setImages((prev) => [...prev, ...next].slice(0, 12));
         setImagesError(undefined);
-      } else if (rejectedSquare) {
-        setImagesError(copy.validation.imageSquare);
       }
     })();
   };
@@ -232,14 +234,14 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
         setSaving(null);
         return;
       }
-      const media = await uploadMedia(coverFile);
+      const media = await uploadProductMedia(coverFile);
       await createProduct({
         name: name.trim(),
         sku: sku.trim(),
         category_id: categoryId ? Number(categoryId) : null,
         price: price.trim(),
         // Unlimited → high cap (≥1). Limited → validated qty ≥ 1.
-        stock: limitedStock ? Number(stock || "0") : 999_999,
+        stock: limitedStock ? Number(stock || "0") : UNLIMITED_STOCK_SENTINEL,
         status: mode === "draft" ? "archived" : status,
         tone: null,
         cover_media_id: media.id,

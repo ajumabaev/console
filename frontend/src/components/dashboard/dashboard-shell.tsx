@@ -42,7 +42,7 @@ import {
   putPaymentMethod,
   fetchBillingInvoiceStatus,
   selectBillingPlan,
-  uploadMedia,
+  uploadProductMedia,
 } from "@/lib/api-queries";
 import {
   computePlatformQueriesEnabled,
@@ -588,7 +588,7 @@ function DashboardShellInner({
     try {
       let coverMediaId: string | null = null;
       if (payload.photo) {
-        const media = await uploadMedia(payload.photo);
+        const media = await uploadProductMedia(payload.photo);
         coverMediaId = media.id;
       }
       await createProduct({

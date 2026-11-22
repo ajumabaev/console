@@ -121,11 +121,17 @@ def products_list(
 
 
 @router.post("/media")
-def media_create(request, file: UploadedFile = File(...)):
+def media_create(request, file: UploadedFile = File(...), scope: str | None = None):
     user, store, _membership = require_store_user(request)
     if file is None:
         raise ClientError("VALIDATION_ERROR", "file is required", 422)
-    asset = create_media_from_upload(upload=file, store=store, uploaded_by=user)
+    require_square = (scope or "").strip().lower() == "product_cover"
+    asset = create_media_from_upload(
+        upload=file,
+        store=store,
+        uploaded_by=user,
+        require_square=require_square,
+    )
     return _created(serialize_media_asset(asset))
 
 
