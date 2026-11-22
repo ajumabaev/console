@@ -474,6 +474,7 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     startFailed: "Botni ishga tushirib bo‘lmadi",
     stopFailed: "Botni to‘xtatib bo‘lmadi",
     profilePartial: "Bot ishlayapti, lekin Telegram profili to‘liq sinxronlanmadi",
+    telegramIssueLabel: "Telegram",
     usernameLabel: "Username",
     tokenLabel: "Token",
     tokenMasked: "••••••••••••••••••••",
