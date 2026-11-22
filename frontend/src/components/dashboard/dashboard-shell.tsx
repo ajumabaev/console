@@ -48,9 +48,12 @@ import {
   computePlatformQueriesEnabled,
   computeStoreQueriesEnabled,
   isPlanLocked,
+  PlatformQueriesEnabledProvider,
+  setPlatformDataEnabled,
   setStoreDataEnabled,
   StoreQueriesEnabledProvider,
 } from "@/lib/dashboard-gate";
+import { DashboardIdentityProvider } from "@/lib/dashboard-identity";
 import { PLAN_REQUIRED_EVENT } from "@/lib/dashboard-query-error";
 import { filterDashboardNav } from "@/lib/dashboard-permissions";
 import {
@@ -354,14 +357,22 @@ function DashboardShellInner({
     (!planLocked && !holdPlanSuccess && holdMarketFirstProduct);
   const marketLocked = marketSetupRequired;
   const blockingModal = planLocked && !holdPlanSuccess;
-  const storeQueriesEnabled = isPlatformAdmin
-    ? computePlatformQueriesEnabled(true)
-    : computeStoreQueriesEnabled(plan, forcePlanModal, marketSetup, false);
+  const platformQueriesEnabled = computePlatformQueriesEnabled(isPlatformAdmin);
+  const storeQueriesEnabled = computeStoreQueriesEnabled(
+    plan,
+    forcePlanModal,
+    marketSetup,
+    isPlatformAdmin,
+  );
 
   useLayoutEffect(() => {
     setStoreDataEnabled(storeQueriesEnabled);
-    return () => setStoreDataEnabled(false);
-  }, [storeQueriesEnabled]);
+    setPlatformDataEnabled(platformQueriesEnabled);
+    return () => {
+      setStoreDataEnabled(false);
+      setPlatformDataEnabled(false);
+    };
+  }, [platformQueriesEnabled, storeQueriesEnabled]);
 
   useLayoutEffect(() => {
     /* Keep class in sync for soft-nav; first paint is locked by root head boot script. */
@@ -613,7 +624,9 @@ function DashboardShellInner({
     navKey === "home" || (!planLocked && !marketLocked);
 
   return (
-    <StoreQueriesEnabledProvider value={storeQueriesEnabled}>
+    <DashboardIdentityProvider isPlatformAdmin={isPlatformAdmin}>
+      <PlatformQueriesEnabledProvider value={platformQueriesEnabled}>
+        <StoreQueriesEnabledProvider value={storeQueriesEnabled}>
       <div className="flex h-dvh min-w-[380px] overflow-hidden bg-canvas text-ink">
         <PreferenceSync
           locale={pathLocale}
@@ -621,7 +634,9 @@ function DashboardShellInner({
           userLocale={userLocale}
           enabled
         />
-        <DashboardRouteWarmup enabled={storeQueriesEnabled} />
+        <DashboardRouteWarmup
+          enabled={storeQueriesEnabled || platformQueriesEnabled}
+        />
         <DashboardSidebar
           copy={copy}
           locale={pathLocale}
@@ -710,6 +725,8 @@ function DashboardShellInner({
           <DashboardContactFab label={copy.header.contactSupport} />
         ) : null}
       </div>
-    </StoreQueriesEnabledProvider>
+        </StoreQueriesEnabledProvider>
+      </PlatformQueriesEnabledProvider>
+    </DashboardIdentityProvider>
   );
 }

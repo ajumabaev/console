@@ -22,7 +22,7 @@ export function PlatformStoresView({ locale }: { locale: Locale }) {
   const { data, loading, error, reload } = useCachedQuery(
     QUERY_KEYS.stores,
     () => fetchStoresList(),
-    { staleMs: 120_000, bypassStoreGate: true },
+    { staleMs: 120_000, platformScope: true },
   );
 
   const allItems = data?.items ?? [];

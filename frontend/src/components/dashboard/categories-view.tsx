@@ -42,7 +42,7 @@ import {
   fetchPlatformCategoriesList,
 } from "@/lib/api-queries";
 import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
-import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import { mapCategoryRow, type CategoryRow } from "@/lib/dashboard-mappers";
@@ -72,7 +72,7 @@ type ConfirmState =
 
 export function CategoriesView({ copy, locale }: CategoriesViewProps) {
   const router = useLocalizedRouter();
-  const isPlatformAdmin = peekIsPlatformAdmin();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const categoriesKey = isPlatformAdmin
@@ -88,7 +88,7 @@ export function CategoriesView({ copy, locale }: CategoriesViewProps) {
             page_size: 100,
           })
         : fetchCategoriesList(),
-    { staleMs: 45_000 },
+    { staleMs: 45_000, platformScope: isPlatformAdmin },
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const [query, setQuery] = useState("");

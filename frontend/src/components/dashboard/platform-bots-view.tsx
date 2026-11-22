@@ -37,7 +37,7 @@ export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
         page: 1,
         page_size: 100,
       }),
-    { staleMs: 45_000 },
+    { staleMs: 45_000, platformScope: true },
   );
 
   const allItems = data?.items ?? [];

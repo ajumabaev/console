@@ -35,7 +35,7 @@ import {
   fetchPlatformOrdersList,
 } from "@/lib/api-queries";
 import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
-import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
@@ -85,7 +85,7 @@ const StatusIcon = {
 
 export function OrdersView({ copy, locale }: OrdersViewProps) {
   const router = useLocalizedRouter();
-  const isPlatformAdmin = peekIsPlatformAdmin();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const ordersKey = isPlatformAdmin
     ? `platform:orders:${platformStoreId ?? "all"}`
@@ -100,7 +100,7 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
             page_size: 100,
           })
         : fetchOrdersList(),
-    { staleMs: 45_000 },
+    { staleMs: 45_000, platformScope: isPlatformAdmin },
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const exportCopy = useMemo(() => getExportModalCopy(locale), [locale]);

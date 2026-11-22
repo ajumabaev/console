@@ -8,7 +8,10 @@ import {
   useState,
 } from "react";
 
-import { useStoreQueriesEnabled } from "@/lib/dashboard-gate";
+import {
+  usePlatformQueriesEnabled,
+  useStoreQueriesEnabled,
+} from "@/lib/dashboard-gate";
 import {
   fetchQueryCache,
   isQueryCacheFresh,
@@ -21,6 +24,8 @@ type UseCachedQueryOptions = {
   enabled?: boolean;
   /** Skip plan/market gate (shell/me/notifications that must run while gated). */
   bypassStoreGate?: boolean;
+  /** Use platform admin gate instead of merchant store gate. */
+  platformScope?: boolean;
 };
 
 /**
@@ -36,9 +41,14 @@ export function useCachedQuery<T>(
 ) {
   const staleMs = options.staleMs ?? 45_000;
   const storeQueriesEnabled = useStoreQueriesEnabled();
+  const platformQueriesEnabled = usePlatformQueriesEnabled();
   const enabled =
     (options.enabled ?? true) &&
-    (options.bypassStoreGate ? true : storeQueriesEnabled);
+    (options.bypassStoreGate
+      ? true
+      : options.platformScope
+        ? platformQueriesEnabled
+        : storeQueriesEnabled);
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
   const dataRef = useRef<T | undefined>(undefined);

@@ -26,7 +26,7 @@ import {
 } from "@/content/dashboard/bot-broadcasts";
 import { getFilterCopy } from "@/content/dashboard/filters";
 import { fetchBotBroadcasts } from "@/lib/api-queries";
-import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import { cn } from "@/lib/cn";
 import { formatLocaleDate } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -54,7 +54,7 @@ const StatusIcon = {
 } as const;
 
 export function BotBroadcastsPanel({ locale }: BotBroadcastsPanelProps) {
-  const isPlatformAdmin = peekIsPlatformAdmin();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const copy = useMemo(() => getBotBroadcastsCopy(locale), [locale]);
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const {

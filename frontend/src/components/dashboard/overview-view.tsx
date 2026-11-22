@@ -13,7 +13,8 @@ import {
   fetchOverview,
   fetchPlatformOverview,
 } from "@/lib/api-queries";
-import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
+import { usePlatformQueriesEnabled } from "@/lib/dashboard-gate";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { useStoreQueriesEnabled } from "@/lib/dashboard-gate";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -53,7 +54,8 @@ const EMPTY_OVERVIEW: OverviewResponse = {
 
 export function OverviewView({ copy, locale }: OverviewViewProps) {
   const storeQueriesEnabled = useStoreQueriesEnabled();
-  const isPlatformAdmin = peekIsPlatformAdmin();
+  const platformQueriesEnabled = usePlatformQueriesEnabled();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const [period, setPeriod] = useState<PeriodKey>("7d");
   const apiPeriod = period === "all" ? "90d" : period;
@@ -66,10 +68,13 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
       isPlatformAdmin
         ? fetchPlatformOverview(apiPeriod, platformStoreId)
         : fetchOverview(apiPeriod),
-    { staleMs: 45_000 },
+    { staleMs: 45_000, platformScope: isPlatformAdmin },
   );
 
-  const display = data ?? (!storeQueriesEnabled ? EMPTY_OVERVIEW : undefined);
+  const queriesReady = isPlatformAdmin
+    ? platformQueriesEnabled
+    : storeQueriesEnabled;
+  const display = data ?? (!queriesReady ? EMPTY_OVERVIEW : undefined);
 
   if (loading && !display) {
     return <DashboardPageSkeleton label="Loading overview" />;

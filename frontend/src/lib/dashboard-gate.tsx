@@ -36,6 +36,7 @@ export function computePlatformQueriesEnabled(isPlatformAdmin: boolean): boolean
 
 /** Module flag for non-React warmers (hover prefetch, idle warmup). */
 let storeDataEnabled = false;
+let platformDataEnabled = false;
 
 export function setStoreDataEnabled(next: boolean): void {
   storeDataEnabled = next;
@@ -45,7 +46,16 @@ export function isStoreDataEnabled(): boolean {
   return storeDataEnabled;
 }
 
+export function setPlatformDataEnabled(next: boolean): void {
+  platformDataEnabled = next;
+}
+
+export function isPlatformDataEnabled(): boolean {
+  return platformDataEnabled;
+}
+
 const StoreQueriesEnabledContext = createContext(true);
+const PlatformQueriesEnabledContext = createContext(false);
 
 export function StoreQueriesEnabledProvider({
   value,
@@ -61,7 +71,26 @@ export function StoreQueriesEnabledProvider({
   );
 }
 
-/** React views: skip useCachedQuery until gates pass. */
+export function PlatformQueriesEnabledProvider({
+  value,
+  children,
+}: {
+  value: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <PlatformQueriesEnabledContext.Provider value={value}>
+      {children}
+    </PlatformQueriesEnabledContext.Provider>
+  );
+}
+
+/** React views: skip merchant useCachedQuery until gates pass. */
 export function useStoreQueriesEnabled(): boolean {
   return useContext(StoreQueriesEnabledContext);
+}
+
+/** Platform admin list APIs (/api/platform/*). */
+export function usePlatformQueriesEnabled(): boolean {
+  return useContext(PlatformQueriesEnabledContext);
 }

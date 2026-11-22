@@ -70,7 +70,7 @@ import {
   type PeriodKey,
 } from "@/lib/table-filters";
 import { useDashboardTab } from "@/lib/use-dashboard-tab";
-import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import type { BotEventKind, BotResponse } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
@@ -138,7 +138,7 @@ const eventIconTone: Record<BotEventKind, string> = {
 const BOT_EVENTS_LIMIT = 4;
 
 export function BotView({ copy, locale, initialTab }: BotViewProps) {
-  const isPlatformAdmin = peekIsPlatformAdmin();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const {
     data: bot,
     loading,

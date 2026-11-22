@@ -44,7 +44,7 @@ import {
   fetchProductsList,
 } from "@/lib/api-queries";
 import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
-import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import { mapProductRow, type ProductRow } from "@/lib/dashboard-mappers";
@@ -97,7 +97,7 @@ function matchesTab(status: ProductStatusKey, stock: number, tab: ProductTabKey)
 
 export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
   const router = useLocalizedRouter();
-  const isPlatformAdmin = peekIsPlatformAdmin();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const productsKey = isPlatformAdmin
     ? `platform:products:${platformStoreId ?? "all"}`
@@ -112,7 +112,7 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
             page_size: 100,
           })
         : fetchProductsList(),
-    { staleMs: 45_000 },
+    { staleMs: 45_000, platformScope: isPlatformAdmin },
   );
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const exportCopy = useMemo(() => getExportModalCopy(locale), [locale]);

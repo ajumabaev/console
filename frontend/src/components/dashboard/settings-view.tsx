@@ -68,7 +68,7 @@ import type {
   PlanCode,
 } from "@/types/api";
 import type { Locale } from "@/types/landing";
-import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 
 const INVOICE_PAGE_SIZE = 5;
 
@@ -169,7 +169,7 @@ function planUntilLine(
 }
 
 export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
-  const isPlatformAdmin = peekIsPlatformAdmin();
+  const isPlatformAdmin = useIsPlatformAdmin();
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const {
     data: me,

@@ -18,11 +18,17 @@ import {
   fetchOrder,
   fetchOrdersList,
   fetchOverview,
+  fetchPlatformCategoriesList,
+  fetchPlatformCustomersList,
+  fetchPlatformOrdersList,
+  fetchPlatformOverview,
+  fetchPlatformProductsList,
   fetchProduct,
   fetchProductsList,
 } from "@/lib/api-queries";
-import { isStoreDataEnabled } from "@/lib/dashboard-gate";
-import { fetchQueryCache, QUERY_KEYS } from "@/lib/query-cache";
+import { isPlatformDataEnabled, isStoreDataEnabled } from "@/lib/dashboard-gate";
+import { fetchQueryCache, QUERY_KEYS, peekQueryCache } from "@/lib/query-cache";
+import type { MeShellResponse } from "@/types/api";
 
 export const DASHBOARD_PRIMARY_ROUTES = [
   "/dashboard",
@@ -51,12 +57,60 @@ function bareDashboardPath(href: string): string {
  * Idle/hover prefetch for dashboard routes — seeds query-cache so soft-nav
  * paints from cache instead of skeleton spam (NikoVella warmRouteData pattern).
  */
+function peekPlatformAdmin(): boolean {
+  const me = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+  return Boolean(me?.is_platform_admin);
+}
+
 export function warmDashboardRoute(href: string): void {
   if (typeof window === "undefined") return;
+  const bare = bareDashboardPath(href);
+  const platformAdmin = peekPlatformAdmin();
+
+  if (platformAdmin) {
+    if (!isPlatformDataEnabled()) return;
+    if (bare === "/dashboard" || bare === "/dashboard/orders") {
+      run(() =>
+        fetchQueryCache(QUERY_KEYS.overview("7d"), () =>
+          fetchPlatformOverview("7d"),
+        ),
+      );
+    }
+    if (
+      bare === "/dashboard/products" ||
+      bare === "/dashboard/categories" ||
+      bare === "/dashboard/customers"
+    ) {
+      run(() =>
+        fetchQueryCache(`platform:products:all`, () =>
+          fetchPlatformProductsList(),
+        ),
+      );
+      run(() =>
+        fetchQueryCache(`platform:categories:all`, () =>
+          fetchPlatformCategoriesList(),
+        ),
+      );
+    }
+    if (bare === "/dashboard/orders") {
+      run(() =>
+        fetchQueryCache(`platform:orders:all`, () =>
+          fetchPlatformOrdersList(),
+        ),
+      );
+    }
+    if (bare === "/dashboard/customers") {
+      run(() =>
+        fetchQueryCache(`platform:customers:all`, () =>
+          fetchPlatformCustomersList(),
+        ),
+      );
+    }
+    return;
+  }
+
   // Plan / market gate — backend 403s these until setup is done.
   if (!isStoreDataEnabled()) return;
-
-  const bare = bareDashboardPath(href);
 
   if (bare === "/dashboard") {
     run(() =>
@@ -197,6 +251,13 @@ export function warmDashboardRoute(href: string): void {
 /** Boot idle layer: warm primary dashboard APIs in the background. */
 export function warmDashboardApp(): void {
   if (typeof window === "undefined") return;
+  if (peekPlatformAdmin()) {
+    if (!isPlatformDataEnabled()) return;
+    for (const href of DASHBOARD_PRIMARY_ROUTES) {
+      warmDashboardRoute(href);
+    }
+    return;
+  }
   if (!isStoreDataEnabled()) return;
   for (const href of DASHBOARD_PRIMARY_ROUTES) {
     warmDashboardRoute(href);
