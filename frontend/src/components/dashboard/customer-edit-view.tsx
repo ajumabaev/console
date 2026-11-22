@@ -58,10 +58,10 @@ import { formatShowingLabel, paginateItems } from "@/lib/pagination";
 import { invalidateQueryCache, QUERY_KEYS } from "@/lib/query-cache";
 import {
   PERIOD_ORDER,
-  withinPeriod,
+  withinPeriodInTimezone,
   type PeriodKey,
 } from "@/lib/table-filters";
-import { daysAgoFromIso } from "@/lib/dashboard-mappers";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import type { CustomerPatchRequest } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
@@ -173,6 +173,7 @@ export function CustomerEditView({
   locale,
 }: CustomerEditViewProps) {
   const router = useLocalizedRouter();
+  const reportingTz = useUserTimezone();
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
 
   const {
@@ -238,7 +239,7 @@ export function CustomerEditView({
     () =>
       orders.filter((order) => {
         if (
-          !withinPeriod(daysAgoFromIso(order.created_at) ?? 0, orderPeriod)
+          !withinPeriodInTimezone(order.created_at, orderPeriod, reportingTz)
         ) {
           return false;
         }
@@ -432,8 +433,11 @@ export function CustomerEditView({
   const isOnline = Boolean(data.presence?.online);
   const lastLogin = isOnline
     ? null
-    : formatLocaleDateTime(data.presence?.last_seen_at, locale) || "—";
-  const joinedAt = formatLocaleDate(data.created_at, locale) || "—";
+    : formatLocaleDateTime(data.presence?.last_seen_at, locale, {
+        timeZone: reportingTz,
+      }) || "—";
+  const joinedAt =
+    formatLocaleDate(data.created_at, locale, { timeZone: reportingTz }) || "—";
   const locationRaw = data.last_session?.location?.trim() || "";
   const location = locationRaw
     ? localizePlace(locationRaw, locale)
@@ -674,7 +678,9 @@ export function CustomerEditView({
                         <MobileTableDetailRow
                           label={copy.orders.columns.date}
                           value={
-                            formatLocaleDate(order.created_at, locale) || "—"
+                            formatLocaleDate(order.created_at, locale, {
+                              timeZone: reportingTz,
+                            }) || "—"
                           }
                         />
                         <MobileTableDetailRow
@@ -759,7 +765,9 @@ export function CustomerEditView({
                               {formatOrderRef(order.number)}
                             </td>
                             <td className="py-3.5 pr-3 text-sm text-muted">
-                              {formatLocaleDate(order.created_at, locale) ||
+                              {formatLocaleDate(order.created_at, locale, {
+                                timeZone: reportingTz,
+                              }) ||
                                 "—"}
                             </td>
                             <td className="py-3.5 pr-3 text-sm text-muted">

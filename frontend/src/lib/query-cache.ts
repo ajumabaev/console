@@ -184,7 +184,7 @@ export const QUERY_KEYS = {
   billingSummary: "billing:summary",
   /** @deprecated Prefer real Phase2–5 keys. */
   dashboardMock: (page: string) => `dashboard:mock:${page}`,
-  overview: (period = "7d") => `overview:${period}`,
+  overview: (period = "7d", tz = "UTC") => `overview:${period}:${tz}`,
   products: "products:list",
   product: (id: number | string) => `products:detail:${id}`,
   categories: "categories:list",
@@ -206,11 +206,12 @@ export const QUERY_KEYS = {
   botCommands: "bot:commands",
   botBroadcasts: "bot:broadcasts",
   botEvents: "bot:events",
-  analyticsOverview: (period: string) => `analytics:overview:${period}`,
-  analyticsSales: (period: string, granularity: string) =>
-    `analytics:sales:${period}:${granularity}`,
-  analyticsProducts: (period: string, table: string) =>
-    `analytics:products:${period}:${table}`,
-  analyticsCustomers: (period: string, series: string) =>
-    `analytics:customers:${period}:${series}`,
+  analyticsOverview: (period: string, tz = "UTC") =>
+    `analytics:overview:${period}:${tz}`,
+  analyticsSales: (period: string, granularity: string, tz = "UTC") =>
+    `analytics:sales:${period}:${granularity}:${tz}`,
+  analyticsProducts: (period: string, table: string, tz = "UTC") =>
+    `analytics:products:${period}:${table}:${tz}`,
+  analyticsCustomers: (period: string, series: string, tz = "UTC") =>
+    `analytics:customers:${period}:${series}:${tz}`,
 } as const;

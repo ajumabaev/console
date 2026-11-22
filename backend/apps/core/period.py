@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from decimal import Decimal
+from zoneinfo import ZoneInfo
 
 from .exceptions import ClientError
 
@@ -12,22 +13,72 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def parse_period(
+def normalize_period_key(
     period: str | None,
     *,
     allow_all: bool = False,
     default: str = "7d",
-) -> tuple[str, datetime | None]:
+) -> str:
     value = (period or default).strip().lower()
     allowed = {"7d", "30d", "90d"}
     if allow_all:
         allowed = allowed | {"all"}
     if value not in allowed:
         raise ClientError("VALIDATION_ERROR", "Invalid period", 422)
-    if value == "all":
-        return value, None
-    days = {"7d": 7, "30d": 30, "90d": 90}[value]
-    return value, utc_now() - timedelta(days=days)
+    return value
+
+
+def analytics_period_bounds(
+    period: str | None,
+    *,
+    tz: ZoneInfo,
+    default: str = "7d",
+) -> tuple[str, datetime, datetime, datetime, datetime, int, date]:
+    """
+    Rolling window ending **today** in `tz` (inclusive calendar days).
+    Returns UTC-aware (since, until) for queries and first_day for chart labels.
+    """
+    period_key = normalize_period_key(period, allow_all=False, default=default)
+    days = {"7d": 7, "30d": 30, "90d": 90}[period_key]
+    now_local = utc_now().astimezone(tz)
+    last_day = now_local.date()
+    first_day = last_day - timedelta(days=days - 1)
+    since = datetime.combine(first_day, time.min, tzinfo=tz).astimezone(timezone.utc)
+    until = datetime.combine(last_day + timedelta(days=1), time.min, tzinfo=tz).astimezone(
+        timezone.utc
+    )
+    prev_until = since
+    prev_since = since - timedelta(days=days)
+    return period_key, since, until, prev_since, prev_until, days, first_day
+
+
+def period_filter_bounds(
+    period: str | None,
+    *,
+    tz: ZoneInfo,
+    allow_all: bool = False,
+    default: str = "all",
+) -> tuple[str, datetime | None, datetime | None]:
+    """List filters: period key + optional UTC since/until for the calendar window."""
+    period_key = normalize_period_key(period, allow_all=allow_all, default=default)
+    if period_key == "all":
+        return period_key, None, None
+    _, since, until, _, _, _, _ = analytics_period_bounds(period, tz=tz, default=period_key)
+    return period_key, since, until
+
+
+def parse_period(
+    period: str | None,
+    *,
+    allow_all: bool = False,
+    default: str = "7d",
+) -> tuple[str, datetime | None]:
+    """Legacy helper — prefer period_filter_bounds with explicit tz."""
+    period_key = normalize_period_key(period, allow_all=allow_all, default=default)
+    if period_key == "all":
+        return period_key, None
+    days = {"7d": 7, "30d": 30, "90d": 90}[period_key]
+    return period_key, utc_now() - timedelta(days=days)
 
 
 def iso_dt(value: datetime | None) -> str | None:

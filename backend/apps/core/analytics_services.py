@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
 from django.db.models import Count, Max, Q, Sum
 from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncWeek
+from zoneinfo import ZoneInfo
 
 from .exceptions import ClientError
 from .models import Order, OrderItem, Product, Store, StoreCustomer
@@ -17,14 +18,19 @@ from .orders_services import (
     serialize_order_list,
     _orders_base_qs,
 )
-from .period import parse_period, pct_delta, utc_now
+from .period import analytics_period_bounds, pct_delta, utc_now
 
 
-def _period_window(period: str | None) -> tuple[str, Any, Any, int]:
-    period_key, since = parse_period(period, allow_all=False, default="7d")
-    days = {"7d": 7, "30d": 30, "90d": 90}[period_key]
-    prev_since = since - timedelta(days=days)
-    return period_key, since, prev_since, days
+def _period_window(
+    period: str | None,
+    *,
+    reporting_tz: ZoneInfo,
+) -> tuple[str, Any, Any, Any, Any, int, date]:
+    return analytics_period_bounds(period, tz=reporting_tz)
+
+
+def _reporting_meta(reporting_tz: ZoneInfo) -> dict[str, str]:
+    return {"reporting_timezone": str(reporting_tz.key)}
 
 
 def _kpi(key: str, value: str, delta: str, *, amount: bool | None = None) -> dict[str, Any]:
@@ -43,51 +49,80 @@ def _completed_qs(store_id: int, *, since=None, until=None):
     return qs
 
 
-def _series_daily(store_id: int, *, since, days: int) -> tuple[list[str], list[str]]:
-    start = since.date()
-    end = start + timedelta(days=days)
+def _series_daily(
+    store_id: int,
+    *,
+    since,
+    until,
+    first_day: date,
+    days: int,
+    reporting_tz: ZoneInfo,
+) -> tuple[list[str], list[str]]:
     rows = (
         _completed_qs(store_id, since=since)
-        .filter(created_at__date__lt=end)
-        .annotate(day=TruncDate("created_at"))
+        .filter(created_at__lt=until)
+        .annotate(day=TruncDate("created_at", tzinfo=reporting_tz))
         .values("day")
         .annotate(s=Coalesce(Sum("total"), Decimal("0")))
     )
-    by_day = {r["day"]: r["s"] or ZERO for r in rows}
+    by_day: dict[date, Decimal] = {}
+    for r in rows:
+        bucket = r["day"]
+        if hasattr(bucket, "date"):
+            bucket = bucket.date()
+        by_day[bucket] = r["s"] or ZERO
     labels: list[str] = []
     series: list[str] = []
     for i in range(days):
-        day = start + timedelta(days=i)
+        day = first_day + timedelta(days=i)
         labels.append(day.isoformat())
         series.append(money_str(by_day.get(day, ZERO)))
     return labels, series
 
 
-def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
+def analytics_overview(
+    store: Store,
+    *,
+    period: str | None = None,
+    reporting_tz: ZoneInfo,
+) -> dict[str, Any]:
     from .public_refs import normalize_legacy_order_numbers
 
     normalize_legacy_order_numbers(store)
-    period_key, since, prev_since, days = _period_window(period)
-    prev_until = since
+    period_key, since, until, prev_since, prev_until, days, first_day = _period_window(
+        period, reporting_tz=reporting_tz
+    )
 
-    revenue = _completed_qs(store.id, since=since).aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"] or ZERO
+    revenue = (
+        _completed_qs(store.id, since=since, until=until).aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"]
+        or ZERO
+    )
     prev_revenue = (
         _completed_qs(store.id, since=prev_since, until=prev_until).aggregate(
             s=Coalesce(Sum("total"), Decimal("0"))
         )["s"]
         or ZERO
     )
-    orders_n = Order.objects.filter(store_id=store.id, created_at__gte=since).count()
+    orders_n = Order.objects.filter(store_id=store.id, created_at__gte=since, created_at__lt=until).count()
     prev_orders = Order.objects.filter(
         store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
     ).count()
-    customers_n = StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since).count()
+    customers_n = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=since, created_at__lt=until
+    ).count()
     prev_customers = StoreCustomer.objects.filter(
         store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
     ).count()
     aov = (revenue / Decimal(orders_n)) if orders_n else ZERO
 
-    labels, series = _series_daily(store.id, since=since, days=days)
+    labels, series = _series_daily(
+        store.id,
+        since=since,
+        until=until,
+        first_day=first_day,
+        days=days,
+        reporting_tz=reporting_tz,
+    )
 
     # Category share from snapshotted order-item category (not live Product).
     item_rows = (
@@ -95,6 +130,7 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
         )
         .exclude(category_name="")
         .values("category_name")
@@ -118,6 +154,7 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
             product_id__isnull=False,
         )
         .values("product_id")
@@ -142,7 +179,7 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
 
     # Repeat buyers: customers with >1 completed order in period / customers with >=1
     buyer_counts = (
-        _completed_qs(store.id, since=since)
+        _completed_qs(store.id, since=since, until=until)
         .values("customer_id")
         .annotate(c=Count("id"))
     )
@@ -155,7 +192,7 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
 
     # Same formula as overview: unique completed buyers / unique product viewers.
     conversion, _conversion_num, _funnel = _conversion_funnel_window(
-        store.id, since=since
+        store.id, since=since, until=until
     )
 
     growth = pct_delta(revenue, prev_revenue)
@@ -178,6 +215,7 @@ def analytics_overview(store: Store, *, period: str | None = None) -> dict[str, 
         "conversion_pct": conversion,
         "categories": categories,
         "top_products": top_products,
+        **_reporting_meta(reporting_tz),
     }
 
 
@@ -186,21 +224,26 @@ def analytics_sales(
     *,
     period: str | None = None,
     granularity: str | None = None,
+    reporting_tz: ZoneInfo,
 ) -> dict[str, Any]:
-    period_key, since, prev_since, days = _period_window(period)
-    prev_until = since
+    period_key, since, until, prev_since, prev_until, days, first_day = _period_window(
+        period, reporting_tz=reporting_tz
+    )
     gran = (granularity or "day").strip().lower()
     if gran not in {"day", "week", "month"}:
         raise ClientError("VALIDATION_ERROR", "Invalid granularity", 422)
 
-    revenue = _completed_qs(store.id, since=since).aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"] or ZERO
+    revenue = (
+        _completed_qs(store.id, since=since, until=until).aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"]
+        or ZERO
+    )
     prev_revenue = (
         _completed_qs(store.id, since=prev_since, until=prev_until).aggregate(
             s=Coalesce(Sum("total"), Decimal("0"))
         )["s"]
         or ZERO
     )
-    orders_n = Order.objects.filter(store_id=store.id, created_at__gte=since).count()
+    orders_n = Order.objects.filter(store_id=store.id, created_at__gte=since, created_at__lt=until).count()
     prev_orders = Order.objects.filter(
         store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
     ).count()
@@ -208,12 +251,19 @@ def analytics_sales(
     # Continuous buckets for the whole window (zeros included) — same fill as overview,
     # so day/week/month never collapse to a single sparse point.
     if gran == "day":
-        labels, series = _series_daily(store.id, since=since, days=days)
+        labels, series = _series_daily(
+            store.id,
+            since=since,
+            until=until,
+            first_day=first_day,
+            days=days,
+            reporting_tz=reporting_tz,
+        )
     else:
         trunc = TruncWeek if gran == "week" else TruncMonth
         rows = (
-            _completed_qs(store.id, since=since)
-            .annotate(bucket=trunc("created_at"))
+            _completed_qs(store.id, since=since, until=until)
+            .annotate(bucket=trunc("created_at", tzinfo=reporting_tz))
             .values("bucket")
             .annotate(s=Coalesce(Sum("total"), Decimal("0")))
             .order_by("bucket")
@@ -225,8 +275,8 @@ def analytics_sales(
             by_bucket[key] = r["s"] or ZERO
         labels = []
         series = []
-        cursor = since.date()
-        end = cursor + timedelta(days=days)
+        cursor = first_day
+        end = first_day + timedelta(days=days)
         while cursor < end:
             if gran == "week":
                 # Align to Monday like TruncWeek (ISO).
@@ -244,10 +294,17 @@ def analytics_sales(
                 series.append(money_str(by_bucket.get(bucket_key, ZERO)))
             cursor = cursor + timedelta(days=max(step, 1))
         if not labels:
-            labels, series = _series_daily(store.id, since=since, days=min(days, 14))
+            labels, series = _series_daily(
+                store.id,
+                since=since,
+                until=until,
+                first_day=first_day,
+                days=min(days, 14),
+                reporting_tz=reporting_tz,
+            )
 
     status_rows = (
-        Order.objects.filter(store_id=store.id, created_at__gte=since)
+        Order.objects.filter(store_id=store.id, created_at__gte=since, created_at__lt=until)
         .values("status")
         .annotate(c=Count("id"))
     )
@@ -294,6 +351,7 @@ def analytics_sales(
         "statuses": statuses,
         "statuses_total": total_status,
         "recent_orders": [serialize_order_list(o) for o in recent],
+        **_reporting_meta(reporting_tz),
     }
 
 
@@ -302,9 +360,11 @@ def analytics_products(
     *,
     period: str | None = None,
     table: str | None = None,
+    reporting_tz: ZoneInfo,
 ) -> dict[str, Any]:
-    _period_key, since, prev_since, days = _period_window(period)
-    prev_until = since
+    _period_key, since, until, prev_since, prev_until, days, first_day = _period_window(
+        period, reporting_tz=reporting_tz
+    )
     table_key = (table or "profitable").strip().lower()
     if table_key not in {"profitable", "unpopular", "low_stock"}:
         raise ClientError("VALIDATION_ERROR", "Invalid table", 422)
@@ -314,6 +374,7 @@ def analytics_products(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
         ).aggregate(q=Coalesce(Sum("quantity"), 0))["q"]
         or 0
     )
@@ -331,32 +392,39 @@ def analytics_products(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
         ).aggregate(s=Coalesce(Sum("line_total"), Decimal("0")))["s"]
         or ZERO
     )
     products_n = Product.objects.filter(store_id=store.id).exclude(status=Product.Status.ARCHIVED).count()
     low_stock_n = Product.objects.filter(store_id=store.id, stock__lte=5).exclude(status=Product.Status.ARCHIVED).count()
 
-    start = since.date()
     sold_rows = (
         OrderItem.objects.filter(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
         )
-        .annotate(day=TruncDate("order__created_at"))
+        .annotate(day=TruncDate("order__created_at", tzinfo=reporting_tz))
         .values("day")
         .annotate(q=Coalesce(Sum("quantity"), 0))
     )
-    sold_by_day = {r["day"]: int(r["q"] or 0) for r in sold_rows}
-    dynamics_labels = [(start + timedelta(days=i)).isoformat() for i in range(days)]
-    dynamics_series = [str(sold_by_day.get(start + timedelta(days=i), 0)) for i in range(days)]
+    sold_by_day: dict[date, int] = {}
+    for r in sold_rows:
+        bucket = r["day"]
+        if hasattr(bucket, "date"):
+            bucket = bucket.date()
+        sold_by_day[bucket] = int(r["q"] or 0)
+    dynamics_labels = [(first_day + timedelta(days=i)).isoformat() for i in range(days)]
+    dynamics_series = [str(sold_by_day.get(first_day + timedelta(days=i), 0)) for i in range(days)]
 
     cat_rows = list(
         OrderItem.objects.filter(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
         )
         .exclude(category_name="")
         .values("category_name")
@@ -381,6 +449,7 @@ def analytics_products(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
         )
         .values("name", "tone")
         .annotate(sold=Coalesce(Sum("quantity"), 0))
@@ -394,6 +463,7 @@ def analytics_products(
             order__store_id=store.id,
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
+            order__created_at__lt=until,
             product_id__isnull=False,
         )
         .values("product_id")
@@ -486,6 +556,7 @@ def analytics_products(
         "categories_total": int(sold_n),
         "top": top,
         "table_rows": table_rows,
+        **_reporting_meta(reporting_tz),
     }
 
 
@@ -494,14 +565,18 @@ def analytics_customers(
     *,
     period: str | None = None,
     series: str | None = None,
+    reporting_tz: ZoneInfo,
 ) -> dict[str, Any]:
-    period_key, since, prev_since, days = _period_window(period)
-    prev_until = since
+    period_key, since, until, prev_since, prev_until, days, first_day = _period_window(
+        period, reporting_tz=reporting_tz
+    )
     series_key = (series or "new").strip().lower()
     if series_key not in {"new", "total", "active"}:
         raise ClientError("VALIDATION_ERROR", "Invalid series", 422)
 
-    new_n = StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since).count()
+    new_n = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=since, created_at__lt=until
+    ).count()
     prev_new = StoreCustomer.objects.filter(
         store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
     ).count()
@@ -510,48 +585,59 @@ def analytics_customers(
         store_id=store.id, last_order_at__gte=utc_now() - timedelta(days=30)
     ).count()
     spent = (
-        Order.objects.filter(store_id=store.id, status=Order.Status.COMPLETED, created_at__gte=since).aggregate(
-            s=Coalesce(Sum("total"), Decimal("0"))
-        )["s"]
+        Order.objects.filter(
+            store_id=store.id,
+            status=Order.Status.COMPLETED,
+            created_at__gte=since,
+            created_at__lt=until,
+        ).aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"]
         or ZERO
     )
 
-    start = since.date()
+    def _day_key(raw) -> date:
+        if hasattr(raw, "date"):
+            return raw.date()
+        return raw
+
     if series_key == "new":
         rows = (
-            StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since)
-            .annotate(day=TruncDate("created_at"))
+            StoreCustomer.objects.filter(
+                store_id=store.id, created_at__gte=since, created_at__lt=until
+            )
+            .annotate(day=TruncDate("created_at", tzinfo=reporting_tz))
             .values("day")
             .annotate(c=Count("id"))
         )
-        by_day = {r["day"]: int(r["c"]) for r in rows}
-        labels = [(start + timedelta(days=i)).isoformat() for i in range(days)]
-        values = [by_day.get(start + timedelta(days=i), 0) for i in range(days)]
+        by_day = {_day_key(r["day"]): int(r["c"]) for r in rows}
+        labels = [(first_day + timedelta(days=i)).isoformat() for i in range(days)]
+        values = [by_day.get(first_day + timedelta(days=i), 0) for i in range(days)]
     elif series_key == "active":
         rows = (
-            Order.objects.filter(store_id=store.id, created_at__gte=since)
-            .annotate(day=TruncDate("created_at"))
+            Order.objects.filter(store_id=store.id, created_at__gte=since, created_at__lt=until)
+            .annotate(day=TruncDate("created_at", tzinfo=reporting_tz))
             .values("day")
             .annotate(c=Count("customer_id", distinct=True))
         )
-        by_day = {r["day"]: int(r["c"]) for r in rows}
-        labels = [(start + timedelta(days=i)).isoformat() for i in range(days)]
-        values = [by_day.get(start + timedelta(days=i), 0) for i in range(days)]
+        by_day = {_day_key(r["day"]): int(r["c"]) for r in rows}
+        labels = [(first_day + timedelta(days=i)).isoformat() for i in range(days)]
+        values = [by_day.get(first_day + timedelta(days=i), 0) for i in range(days)]
     else:
         # cumulative total snapshot per day approx = total before period + new up to day
         before = StoreCustomer.objects.filter(store_id=store.id, created_at__lt=since).count()
         rows = (
-            StoreCustomer.objects.filter(store_id=store.id, created_at__gte=since)
-            .annotate(day=TruncDate("created_at"))
+            StoreCustomer.objects.filter(
+                store_id=store.id, created_at__gte=since, created_at__lt=until
+            )
+            .annotate(day=TruncDate("created_at", tzinfo=reporting_tz))
             .values("day")
             .annotate(c=Count("id"))
         )
-        by_day = {r["day"]: int(r["c"]) for r in rows}
+        by_day = {_day_key(r["day"]): int(r["c"]) for r in rows}
         labels = []
         values = []
         running = before
         for i in range(days):
-            day = start + timedelta(days=i)
+            day = first_day + timedelta(days=i)
             running += by_day.get(day, 0)
             labels.append(day.isoformat())
             values.append(running)
@@ -564,6 +650,7 @@ def analytics_customers(
     new_type_n = StoreCustomer.objects.filter(
         store_id=store.id,
         created_at__gte=since,
+        created_at__lt=until,
     ).exclude(Q(last_order_at__isnull=True) | Q(last_order_at__lt=cutoff)).count()
     new_type_n = min(new_type_n, active_pool)
     regular_n = max(0, active_pool - new_type_n)
@@ -592,6 +679,7 @@ def analytics_customers(
             store_id=store.id,
             status=Order.Status.COMPLETED,
             created_at__gte=since,
+            created_at__lt=until,
             customer_id__isnull=False,
         )
         .values("customer_id", "customer__display_name")
@@ -638,4 +726,5 @@ def analytics_customers(
         },
         "types": types,
         "top_customers": top_customers,
+        **_reporting_meta(reporting_tz),
     }

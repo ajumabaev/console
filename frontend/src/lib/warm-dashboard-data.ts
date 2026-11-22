@@ -1,5 +1,6 @@
 "use client";
 
+import { getReportingTimezone } from "@/lib/reporting-timezone";
 import {
   fetchAnalyticsCustomers,
   fetchAnalyticsOverview,
@@ -71,7 +72,7 @@ export function warmDashboardRoute(href: string): void {
     if (!isPlatformDataEnabled()) return;
     if (bare === "/dashboard" || bare === "/dashboard/orders") {
       run(() =>
-        fetchQueryCache(QUERY_KEYS.overview("7d"), () =>
+        fetchQueryCache(QUERY_KEYS.overview("7d", getReportingTimezone()), () =>
           fetchPlatformOverview("7d"),
         ),
       );
@@ -114,7 +115,9 @@ export function warmDashboardRoute(href: string): void {
 
   if (bare === "/dashboard") {
     run(() =>
-      fetchQueryCache(QUERY_KEYS.overview("7d"), () => fetchOverview("7d")),
+      fetchQueryCache(QUERY_KEYS.overview("7d", getReportingTimezone()), () =>
+        fetchOverview("7d"),
+      ),
     );
     return;
   }
@@ -199,28 +202,28 @@ export function warmDashboardRoute(href: string): void {
   if (bare === "/dashboard/analytics") {
     run(async () => {
       await Promise.allSettled([
-        fetchQueryCache(QUERY_KEYS.analyticsOverview("7d"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsOverview("7d", getReportingTimezone()), () =>
           fetchAnalyticsOverview("7d"),
         ),
-        fetchQueryCache(QUERY_KEYS.analyticsSales("7d", "day"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsSales("7d", "day", getReportingTimezone()), () =>
           fetchAnalyticsSales("7d", "day"),
         ),
-        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "profitable"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "profitable", getReportingTimezone()), () =>
           fetchAnalyticsProducts("7d", "profitable"),
         ),
-        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "unpopular"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "unpopular", getReportingTimezone()), () =>
           fetchAnalyticsProducts("7d", "unpopular"),
         ),
-        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "low_stock"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsProducts("7d", "low_stock", getReportingTimezone()), () =>
           fetchAnalyticsProducts("7d", "low_stock"),
         ),
-        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "new"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "new", getReportingTimezone()), () =>
           fetchAnalyticsCustomers("7d", "new"),
         ),
-        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "active"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "active", getReportingTimezone()), () =>
           fetchAnalyticsCustomers("7d", "active"),
         ),
-        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "total"), () =>
+        fetchQueryCache(QUERY_KEYS.analyticsCustomers("7d", "total", getReportingTimezone()), () =>
           fetchAnalyticsCustomers("7d", "total"),
         ),
       ]);

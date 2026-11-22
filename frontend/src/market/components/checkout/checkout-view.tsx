@@ -884,7 +884,9 @@ export function CheckoutView() {
                       iconPhosphor={row.iconPhosphor}
                       checked={paymentMethod === row.id}
                       degraded={row.degraded}
-                      disabled={!row.available}
+                      disabled={
+                        !row.available || row.id === "click" || row.id === "payme"
+                      }
                       onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
                     />
                   ))}

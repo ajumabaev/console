@@ -33,6 +33,7 @@ import {
 import { PanelEmptyState } from "@/components/dashboard/panel-empty-state";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TrendChart } from "@/components/dashboard/trend-chart";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import {
   LocalizedLink,
   useLocalizedRouter,
@@ -260,9 +261,13 @@ function productTableApiKey(key: AnalyticsProductTableKey): string {
   return key === "lowStock" ? "low_stock" : key;
 }
 
-function warmAnalyticsProductTable(period: string, key: AnalyticsProductTableKey): void {
+function warmAnalyticsProductTable(
+  period: string,
+  key: AnalyticsProductTableKey,
+  reportingTz: string,
+): void {
   const table = productTableApiKey(key);
-  const cacheKey = QUERY_KEYS.analyticsProducts(period, table);
+  const cacheKey = QUERY_KEYS.analyticsProducts(period, table, reportingTz);
   if (peekQueryCache(cacheKey) !== undefined) return;
   void fetchQueryCache(cacheKey, () => fetchAnalyticsProducts(period, table)).catch(
     () => undefined,
@@ -280,6 +285,13 @@ function toneFromName(name: string): string {
   return palette[hash % palette.length] ?? "#71717a";
 }
 
+function localYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function zeroDayLabels(days: number): string[] {
   const n = Math.max(1, days);
   const end = new Date();
@@ -288,7 +300,7 @@ function zeroDayLabels(days: number): string[] {
   for (let i = n - 1; i >= 0; i -= 1) {
     const d = new Date(end);
     d.setDate(end.getDate() - i);
-    labels.push(d.toISOString().slice(0, 10));
+    labels.push(localYmd(d));
   }
   return labels;
 }
@@ -307,16 +319,13 @@ function chartOrZeros(
   return { labels, values: labels.map(() => 0) };
 }
 
-function formatShortDate(iso: string, locale: Locale): string {
-  const date = new Date(iso);
+function formatShortDate(iso: string, locale: Locale, timeZone: string): string {
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  const date = ymd
+    ? new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]), 12, 0, 0, 0)
+    : new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   const localeTag = locale === "uz" ? "uz-UZ" : locale === "ru" ? "ru-RU" : "en-GB";
-  let timeZone: string | undefined;
-  try {
-    timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  } catch {
-    timeZone = undefined;
-  }
   return date.toLocaleDateString(localeTag, {
     day: "numeric",
     month: "short",
@@ -352,6 +361,7 @@ function resolveKpiLabel(
 
 export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) {
   const router = useLocalizedRouter();
+  const reportingTz = useUserTimezone();
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const [tab, setTab] = useDashboardTab(TAB_ORDER, "overview", initialTab);
   const [period, setPeriod] = useState<PeriodKey>("7d");
@@ -366,26 +376,26 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
   const apiPeriod = period === "all" ? "90d" : period;
 
   const overviewQuery = useCachedQuery(
-    tab === "overview" ? QUERY_KEYS.analyticsOverview(apiPeriod) : null,
+    tab === "overview" ? QUERY_KEYS.analyticsOverview(apiPeriod, reportingTz) : null,
     () => fetchAnalyticsOverview(apiPeriod),
     { staleMs: 45_000, enabled: tab === "overview" },
   );
   const salesQuery = useCachedQuery(
-    tab === "sales" ? QUERY_KEYS.analyticsSales(apiPeriod, granularity) : null,
+    tab === "sales" ? QUERY_KEYS.analyticsSales(apiPeriod, granularity, reportingTz) : null,
     () => fetchAnalyticsSales(apiPeriod, granularity),
     { staleMs: 45_000, enabled: tab === "sales" },
   );
   const productTableApi = productTableApiKey(productTable);
   const productsQuery = useCachedQuery(
     tab === "products"
-      ? QUERY_KEYS.analyticsProducts(apiPeriod, productTableApi)
+      ? QUERY_KEYS.analyticsProducts(apiPeriod, productTableApi, reportingTz)
       : null,
     () => fetchAnalyticsProducts(apiPeriod, productTableApi),
     { staleMs: 45_000, enabled: tab === "products" },
   );
   const customersQuery = useCachedQuery(
     tab === "customers"
-      ? QUERY_KEYS.analyticsCustomers(apiPeriod, customerSeries)
+      ? QUERY_KEYS.analyticsCustomers(apiPeriod, customerSeries, reportingTz)
       : null,
     () => fetchAnalyticsCustomers(apiPeriod, customerSeries),
     { staleMs: 45_000, enabled: tab === "customers" },
@@ -394,9 +404,9 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
   useEffect(() => {
     if (tab !== "products") return;
     for (const key of PRODUCT_TABLE_ORDER) {
-      warmAnalyticsProductTable(apiPeriod, key);
+      warmAnalyticsProductTable(apiPeriod, key, reportingTz);
     }
-  }, [tab, apiPeriod]);
+  }, [tab, apiPeriod, reportingTz]);
 
   const activeQuery =
     tab === "overview"
@@ -577,7 +587,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
       customer: row.customer_name,
       amount: row.total,
       status: normalizeOrderStatus(row.status),
-      date: formatShortDate(row.created_at, locale),
+      date: formatShortDate(row.created_at, locale, reportingTz),
     }));
   }, [apiSales, locale]);
 
@@ -1102,10 +1112,10 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                         aria-selected={active}
                         onClick={() => setProductTable(key)}
                         onPointerEnter={() =>
-                          warmAnalyticsProductTable(apiPeriod, key)
+                          warmAnalyticsProductTable(apiPeriod, key, reportingTz)
                         }
                         onFocus={() =>
-                          warmAnalyticsProductTable(apiPeriod, key)
+                          warmAnalyticsProductTable(apiPeriod, key, reportingTz)
                         }
                         className={cn(
                           "inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-medium transition-colors",

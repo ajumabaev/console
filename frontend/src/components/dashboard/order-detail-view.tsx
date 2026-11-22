@@ -17,6 +17,7 @@ import {
   orderPaymentReceiptSrc,
   ReceiptFloatingPreview,
 } from "@/components/dashboard/receipt-floating-preview";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import { DetailPageActions } from "@/components/dashboard/detail-page-actions";
 import {
   formatMobileCardTitle,
@@ -134,7 +135,17 @@ function formatPaymentMethod(
   return formatDeliveryMethod(value, methods, empty);
 }
 
-function formatPaymentStatus(
+const PAYMENT_STATUS_TONE: Record<string, string> = {
+  pending:
+    "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+  succeeded:
+    "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+  paid: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+  failed: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
+  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
+};
+
+function paymentStatusLabel(
   value: string | null | undefined,
   statuses: Record<string, string>,
   empty: string,
@@ -194,6 +205,7 @@ export function OrderDetailView({
   locale,
 }: OrderDetailViewProps) {
   const router = useLocalizedRouter();
+  const reportingTz = useUserTimezone();
   const {
     data,
     loading,
@@ -342,7 +354,7 @@ export function OrderDetailView({
   const formatStepDate = (step: OrderStatus | OrderTimelineStepKey) => {
     const at = statusAtByKey.get(step) ?? statusEventAt(events, step);
     if (!at) return null;
-    return formatTimelineDateTime(at, locale) || null;
+    return formatTimelineDateTime(at, locale, { timeZone: reportingTz }) || null;
   };
 
   const BadgeIcon = StatusBadgeIcon[status];
@@ -352,7 +364,8 @@ export function OrderDetailView({
   const showStatusBadge = stageTitle == null || statusLabel !== stageTitle;
 
   const deliveryDateValue = data.delivery?.date
-    ? formatLocaleDate(data.delivery.date, locale) || copy.delivery.empty
+    ? formatLocaleDate(data.delivery.date, locale, { timeZone: reportingTz }) ||
+        copy.delivery.empty
     : copy.delivery.empty;
   const deliveryCostValue = (() => {
     const cost = data.delivery?.cost?.trim() ?? "";
@@ -417,8 +430,9 @@ export function OrderDetailView({
   );
 
   const payment = data.payment ?? null;
-  const paymentStatusValue = payment
-    ? formatPaymentStatus(payment.status, copy.payment.statuses, copy.payment.empty)
+  const paymentStatusKey = (payment?.status ?? "").trim().toLowerCase();
+  const paymentStatusLabelText = payment
+    ? paymentStatusLabel(payment.status, copy.payment.statuses, copy.payment.empty)
     : copy.payment.empty;
   const paymentMethodValue = payment
     ? formatPaymentMethod(payment.method, copy.payment.methods, copy.payment.empty)
@@ -426,9 +440,9 @@ export function OrderDetailView({
   const paymentSumValue = payment
     ? `${formatUzs(payment.amount)}${copy.currencySuffix}`
     : copy.payment.empty;
-  const paymentTxnValue = payment?.reference?.trim() || copy.payment.empty;
   const paymentDateValue = payment?.paid_at
-    ? formatTimelineDateTime(payment.paid_at, locale) || copy.payment.empty
+    ? formatTimelineDateTime(payment.paid_at, locale, { timeZone: reportingTz }) ||
+        copy.payment.empty
     : copy.payment.empty;
   const canOpenReceipt = Boolean(payment?.has_receipt);
 
@@ -436,31 +450,43 @@ export function OrderDetailView({
     <>
       <Section title={copy.payment.title} className={className}>
         <div className="divide-y divide-border">
-          <MetaRow label={copy.payment.status} value={paymentStatusValue} />
+          <MetaRow
+            label={copy.payment.status}
+            value={
+              payment && paymentStatusLabelText !== copy.payment.empty ? (
+                <span
+                  className={cn(
+                    "inline-flex min-h-7 shrink-0 items-center rounded-full px-2.5 text-[11px] font-semibold",
+                    PAYMENT_STATUS_TONE[paymentStatusKey] ??
+                      "bg-inset text-muted",
+                  )}
+                >
+                  {paymentStatusLabelText}
+                </span>
+              ) : (
+                copy.payment.empty
+              )
+            }
+          />
           <MetaRow label={copy.payment.method} value={paymentMethodValue} />
           <MetaRow label={copy.payment.sum} value={paymentSumValue} />
           <MetaRow
             label={copy.payment.txn}
             value={
-              <div className="flex flex-wrap items-center justify-end gap-2">
-                {paymentTxnValue !== copy.payment.empty ? (
-                  <span className="text-xs text-muted tabular-nums">{paymentTxnValue}</span>
-                ) : null}
-                <button
-                  type="button"
-                  disabled={!canOpenReceipt}
-                  className={cn(
-                    "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
-                    !canOpenReceipt && "cursor-not-allowed opacity-40",
-                  )}
-                  onClick={() => {
-                    if (!canOpenReceipt) return;
-                    setReceiptPreviewOpen(true);
-                  }}
-                >
-                  {copy.payment.openTxn}
-                </button>
-              </div>
+              <button
+                type="button"
+                disabled={!canOpenReceipt}
+                className={cn(
+                  "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
+                  !canOpenReceipt && "cursor-not-allowed opacity-40",
+                )}
+                onClick={() => {
+                  if (!canOpenReceipt) return;
+                  setReceiptPreviewOpen(true);
+                }}
+              >
+                {copy.payment.openTxn}
+              </button>
             }
           />
           <MetaRow label={copy.payment.date} value={paymentDateValue} />

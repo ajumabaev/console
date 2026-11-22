@@ -42,7 +42,7 @@ export function ReceiptFloatingPreview({
       onClick={onClose}
     >
       <div
-        className="pointer-events-none absolute inset-0 bg-ink/55"
+        className="pointer-events-none absolute inset-0 bg-black/50"
         aria-hidden
       />
       <button

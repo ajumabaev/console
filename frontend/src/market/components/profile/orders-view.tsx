@@ -241,7 +241,7 @@ function OrderCard({ order: initial }: { order: Order }) {
                 {formatMoney(order.total, order.currency, null, locale)}
               </p>
             </div>
-            <span className="inline-flex h-10 shrink-0 items-center justify-center rounded-control border border-ink/15 bg-surface px-4 font-sans text-[12px] font-medium tracking-wide text-ink transition-colors group-hover:border-ink/25">
+            <span className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-accent px-4 font-sans text-[12px] font-semibold tracking-wide text-[var(--on-accent)]">
               {t.viewOrder}
             </span>
           </div>

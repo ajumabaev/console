@@ -1,6 +1,7 @@
 "use client";
 
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { reportingTimezoneQuery } from "@/lib/reporting-timezone";
 import type {
   AnalyticsCustomersResponse,
   AnalyticsOverviewResponse,
@@ -425,12 +426,15 @@ export function fetchOrdersList(
   },
 ): Promise<OrdersListResponse> {
   const { customerId, ...rest } = query ?? {};
-  const qs = buildQuery({
-    page: 1,
-    page_size: 100,
-    ...rest,
-    ...(customerId != null ? { customer_id: customerId } : {}),
-  });
+  const qs = buildQuery(
+    {
+      page: 1,
+      page_size: 100,
+      ...rest,
+      ...(customerId != null ? { customer_id: customerId } : {}),
+    },
+    { includeReportingTz: true },
+  );
   return fetchOrEmptyList(
     () => apiFetch<OrdersListResponse>(`/api/orders${qs}`),
     emptyList(100),
@@ -454,7 +458,7 @@ export function patchOrderStatus(
 export function fetchCustomersList(
   query?: Record<string, string | number | undefined>,
 ): Promise<CustomersListResponse> {
-  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  const qs = buildQuery({ page: 1, page_size: 100, ...query }, { includeReportingTz: true });
   return fetchOrEmptyList(
     () => apiFetch<CustomersListResponse>(`/api/customers${qs}`),
     emptyList(100),
@@ -474,12 +478,15 @@ export function fetchCustomerActivity(
     page_size?: number;
   },
 ): Promise<CustomerActivityListResponse> {
-  const qs = buildQuery({
-    page: query?.page ?? 1,
-    page_size: query?.page_size ?? 50,
-    kind: query?.kind === "all" ? undefined : query?.kind,
-    period: query?.period,
-  });
+  const qs = buildQuery(
+    {
+      page: query?.page ?? 1,
+      page_size: query?.page_size ?? 50,
+      kind: query?.kind === "all" ? undefined : query?.kind,
+      period: query?.period,
+    },
+    { includeReportingTz: true },
+  );
   return fetchOrEmptyList(
     () =>
       apiFetch<CustomerActivityListResponse>(
@@ -493,11 +500,14 @@ export function fetchCustomerSessions(
   id: number,
   query?: { page?: number; page_size?: number; period?: string },
 ): Promise<CustomerSessionsListResponse> {
-  const qs = buildQuery({
-    page: query?.page ?? 1,
-    page_size: query?.page_size ?? 20,
-    period: query?.period,
-  });
+  const qs = buildQuery(
+    {
+      page: query?.page ?? 1,
+      page_size: query?.page_size ?? 20,
+      period: query?.period,
+    },
+    { includeReportingTz: true },
+  );
   return fetchOrEmptyList(
     () =>
       apiFetch<CustomerSessionsListResponse>(
@@ -520,7 +530,7 @@ export function patchCustomer(
 export function fetchOverview(
   period: OverviewPeriod = "7d",
 ): Promise<OverviewResponse> {
-  const qs = buildQuery({ period });
+  const qs = buildQuery({ period }, { includeReportingTz: true });
   return fetchOrEmptyList(
     () => apiFetch<OverviewResponse>(`/api/overview${qs}`),
     {
@@ -605,7 +615,7 @@ export function fetchBotEvents(): Promise<BotEventsListResponse> {
 export function fetchAnalyticsOverview(
   period: string,
 ): Promise<AnalyticsOverviewResponse> {
-  const qs = buildQuery({ period });
+  const qs = buildQuery({ period }, { includeReportingTz: true });
   return fetchOrEmptyList(
     () => apiFetch<AnalyticsOverviewResponse>(`/api/analytics/overview${qs}`),
     {
@@ -624,7 +634,7 @@ export function fetchAnalyticsSales(
   period: string,
   granularity: string,
 ): Promise<AnalyticsSalesResponse> {
-  const qs = buildQuery({ period, granularity });
+  const qs = buildQuery({ period, granularity }, { includeReportingTz: true });
   return fetchOrEmptyList(
     () => apiFetch<AnalyticsSalesResponse>(`/api/analytics/sales${qs}`),
     {
@@ -641,7 +651,7 @@ export function fetchAnalyticsProducts(
   period: string,
   table: string,
 ): Promise<AnalyticsProductsResponse> {
-  const qs = buildQuery({ period, table });
+  const qs = buildQuery({ period, table }, { includeReportingTz: true });
   return fetchOrEmptyList(
     () => apiFetch<AnalyticsProductsResponse>(`/api/analytics/products${qs}`),
     {
@@ -659,7 +669,7 @@ export function fetchAnalyticsCustomers(
   period: string,
   series: string,
 ): Promise<AnalyticsCustomersResponse> {
-  const qs = buildQuery({ period, series });
+  const qs = buildQuery({ period, series }, { includeReportingTz: true });
   return fetchOrEmptyList(
     () => apiFetch<AnalyticsCustomersResponse>(`/api/analytics/customers${qs}`),
     {
@@ -691,17 +701,20 @@ export function fetchPlatformOverview(
   period: OverviewPeriod = "7d",
   storeId?: number | null,
 ): Promise<OverviewResponse> {
-  const qs = buildQuery({
-    period,
-    store_id: storeId ?? undefined,
-  });
+  const qs = buildQuery(
+    {
+      period,
+      store_id: storeId ?? undefined,
+    },
+    { includeReportingTz: true },
+  );
   return apiFetch<OverviewResponse>(`/api/platform/overview${qs}`);
 }
 
 export function fetchPlatformOrdersList(
   query?: Record<string, string | number | undefined>,
 ): Promise<OrdersListResponse> {
-  const qs = buildQuery({ page: 1, page_size: 100, ...query });
+  const qs = buildQuery({ page: 1, page_size: 100, ...query }, { includeReportingTz: true });
   return apiFetch<OrdersListResponse>(`/api/platform/orders${qs}`);
 }
 
@@ -735,9 +748,14 @@ export function fetchPlatformBotsList(
 
 function buildQuery(
   params: Record<string, string | number | undefined | null>,
+  opts?: { includeReportingTz?: boolean },
 ): string {
+  const merged = { ...params };
+  if (opts?.includeReportingTz) {
+    merged.timezone = merged.timezone ?? reportingTimezoneQuery();
+  }
   const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
+  for (const [key, value] of Object.entries(merged)) {
     if (value === undefined || value === null || value === "") continue;
     search.set(key, String(value));
   }

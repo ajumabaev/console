@@ -66,6 +66,49 @@ export function withinPeriod(daysAgo: number | null | undefined, period: PeriodK
   return max === null || daysAgo <= max;
 }
 
+function ymdInTimeZone(date: Date, timeZone: string): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function parseYmd(ymd: string): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd);
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+}
+
+/** Calendar days between ISO timestamp and today in the given IANA zone. */
+export function calendarDaysAgoInTimezone(
+  iso: string | null | undefined,
+  timeZone: string,
+): number | null {
+  if (!iso) return null;
+  const ts = Date.parse(iso);
+  if (Number.isNaN(ts)) return null;
+  const tz = timeZone.trim() || "UTC";
+  const eventDay = ymdInTimeZone(new Date(ts), tz);
+  const today = ymdInTimeZone(new Date(), tz);
+  const event = parseYmd(eventDay);
+  const now = parseYmd(today);
+  if (!event || !now) return null;
+  const diff = Math.floor((now.getTime() - event.getTime()) / 86_400_000);
+  return Math.max(0, diff);
+}
+
+export function withinPeriodInTimezone(
+  iso: string | null | undefined,
+  period: PeriodKey,
+  timeZone: string,
+): boolean {
+  if (period === "all") return true;
+  const daysAgo = calendarDaysAgoInTimezone(iso, timeZone);
+  return withinPeriod(daysAgo, period);
+}
+
 export function parseLeadingNumber(value: string): number {
   const match = value.match(/\d+/);
   return match ? Number(match[0]) : 0;

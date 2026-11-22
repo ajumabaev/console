@@ -5,7 +5,7 @@ from __future__ import annotations
 from ninja import Router, Schema
 
 from . import customer_tracking_services, orders_services
-from .api_helpers import require_store_user
+from .api_helpers import require_store_user, resolve_reporting_timezone
 
 router = Router(tags=["orders"])
 
@@ -29,17 +29,20 @@ def orders_list(
     q: str | None = None,
     status: str | None = None,
     period: str | None = None,
+    timezone: str | None = None,
     customer_id: int | None = None,
     page: int = 1,
     page_size: int = 20,
 ):
-    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    user, store, _membership = require_store_user(request, require_active_plan=True)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
     return orders_services.list_orders(
         store,
         q=q,
         status=status,
         period=period,
         customer_id=customer_id,
+        reporting_tz=tz,
         page=page,
         page_size=page_size,
     )
@@ -75,15 +78,18 @@ def customers_list(
     q: str | None = None,
     status: str | None = None,
     period: str | None = None,
+    timezone: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ):
-    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    user, store, _membership = require_store_user(request, require_active_plan=True)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
     return orders_services.list_customers(
         store,
         q=q,
         status=status,
         period=period,
+        reporting_tz=tz,
         page=page,
         page_size=page_size,
     )
@@ -100,14 +106,17 @@ def customers_sessions(
     request,
     customer_id: int,
     period: str | None = None,
+    timezone: str | None = None,
     page: int = 1,
     page_size: int = 20,
 ):
-    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    user, store, _membership = require_store_user(request, require_active_plan=True)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
     return customer_tracking_services.list_customer_sessions(
         store,
         customer_id,
         period=period,
+        reporting_tz=tz,
         page=page,
         page_size=page_size,
     )
@@ -119,15 +128,18 @@ def customers_activity(
     customer_id: int,
     kind: str | None = None,
     period: str | None = None,
+    timezone: str | None = None,
     page: int = 1,
     page_size: int = 50,
 ):
-    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    user, store, _membership = require_store_user(request, require_active_plan=True)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
     return orders_services.list_customer_activity(
         store,
         customer_id,
         kind=kind,
         period=period,
+        reporting_tz=tz,
         page=page,
         page_size=page_size,
     )
@@ -141,6 +153,7 @@ def customers_patch(request, customer_id: int, body: CustomerPatchIn):
 
 
 @router.get("/overview")
-def overview(request, period: str | None = None):
-    _user, store, _membership = require_store_user(request, require_active_plan=False)
-    return orders_services.get_overview(store, period=period)
+def overview(request, period: str | None = None, timezone: str | None = None):
+    user, store, _membership = require_store_user(request, require_active_plan=False)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
+    return orders_services.get_overview(store, period=period, reporting_tz=tz)

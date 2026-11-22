@@ -203,7 +203,7 @@ class User(AbstractUser):
     phone = models.CharField(max_length=16, unique=True, db_index=True)
     email = models.EmailField(_("email address"), unique=True, null=True, blank=True)
     locale = models.CharField(max_length=5, choices=Locale.choices, default=Locale.EN)
-    timezone = models.CharField(max_length=64, default="Asia/Tashkent")
+    timezone = models.CharField(max_length=64, default="UTC")
     photo_url = models.CharField(max_length=512, blank=True, default="")
     photo = models.ForeignKey(
         "MediaAsset",

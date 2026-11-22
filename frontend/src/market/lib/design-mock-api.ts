@@ -37,7 +37,7 @@ const MOCK_ME: AuthUser = {
   id: 9001,
   email: "dev@shop.local",
   locale: "ru",
-  timezone: "Asia/Tashkent",
+  timezone: "UTC",
   preferred_currency: "UZS",
   display_name: "Dev Client",
   phone: "+998901234567",
@@ -409,44 +409,7 @@ export function designMockFetch<T>(
   }
 
   if (pathname === "/checkout" && method === "POST") {
-    if (mockCartLines.length === 0) mockError("CART_EMPTY", 400, "Cart is empty");
-    const body = parseBody(init);
-    const shipping = (body.shipping || {}) as Record<string, unknown>;
-    const cart = serializeMockCart();
-    const orderId = mockOrderSeq++;
-    const order: Order = {
-      id: orderId,
-      number: `12394930-${String(orderId).padStart(4, "0")}`,
-      status: "new",
-      currency: "UZS",
-      subtotal: cart.subtotal ?? cart.subtotal_usd,
-      shipping: cart.shipping ?? cart.shipping_usd,
-      total: cart.total ?? cart.total_usd,
-      created_at: new Date().toISOString(),
-      expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
-      shipping_address: {
-        full_name: String(shipping.full_name || MOCK_ME.display_name),
-        phone: String(shipping.phone || MOCK_ME.phone),
-        email: String(shipping.email || MOCK_ME.email),
-        country: String(shipping.country || "UZ"),
-        city: String(shipping.city || ""),
-        line1: String(shipping.line1 || shipping.branch_address || shipping.branch_name || ""),
-      },
-      items: mockCartLines.map((row) => ({
-        sku: row.sku,
-        name: row.name,
-        quantity: row.quantity,
-        unit_price: row.unit_price ?? row.unit_price_usd,
-        line_total: row.line_total ?? row.line_total_usd,
-        snapshot: {
-          product_slug: row.product_slug,
-          cover: row.cover || undefined,
-        },
-      })),
-    };
-    MOCK_ORDERS.unshift(order);
-    mockCartLines = [];
-    return order as T;
+    mockError("PAYMENT_REQUIRED", 422, "Payment required");
   }
 
   const paymentGetMatch = pathname.match(/^\/payments\/([^/]+)$/);

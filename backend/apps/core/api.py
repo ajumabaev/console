@@ -42,7 +42,6 @@ from .public_storefront_services import (
     list_public_products_by_slugs,
     list_public_related_products,
     login_public_store_telegram,
-    place_public_order,
     resolve_public_store,
     set_public_cart_item_quantity,
 )
@@ -366,13 +365,13 @@ def list_public_store_products(
 
 @router.post("/public/store/{slug}/orders")
 def create_public_store_order(request: HttpRequest, slug: str, body: PublicOrderCreateIn):
-    payload = place_public_order(
-        slug,
-        customer=body.customer.model_dump(),
-        items=[item.model_dump() for item in body.items],
-        telegram_init_data=body.telegram_init_data,
+    from .exceptions import ClientError
+
+    raise ClientError(
+        "PAYMENT_REQUIRED",
+        "Order cannot be created without completed payment",
+        422,
     )
-    return _no_store_json(payload, status=201)
 
 
 @router.get("/public/store/{slug}/orders/{number}")

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy } from "@phosphor-icons/react";
+import { Copy, ImagePlus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -12,7 +12,7 @@ import { showToast } from "@/market/components/toast/toast-provider";
 import {
   confirmCardCheckout,
   fetchCardCheckout,
-  formatCardNumber,
+  maskCardNumberForDisplay,
   type CardCheckoutSession,
 } from "@/market/lib/checkout";
 import { cn } from "@/market/lib/cn";
@@ -68,14 +68,14 @@ function CopyIconButton({
       type="button"
       aria-label={label}
       title={copied ? copiedLabel : label}
-      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-ink/12 bg-surface text-ink transition-colors hover:border-ink/20"
+      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink transition-opacity hover:opacity-80"
       onClick={() => {
         onCopy();
         setCopied(true);
         window.setTimeout(() => setCopied(false), 1800);
       }}
     >
-      <Copy size={18} weight="bold" className={cn(copied && "text-gold")} />
+      <Copy className={cn("h-[18px] w-[18px]", copied && "text-gold")} strokeWidth={2} />
     </button>
   );
 }
@@ -138,7 +138,7 @@ export function CardTransferView() {
   }, [currency, locale, session]);
 
   const cardDigits = session?.card?.number?.replace(/\D/g, "") || "";
-  const cardFormatted = formatCardNumber(cardDigits);
+  const cardDisplay = maskCardNumberForDisplay(cardDigits);
   const holderName = (session?.card?.holder_name || "").trim();
 
   const load = useCallback(async () => {
@@ -249,7 +249,7 @@ export function CardTransferView() {
               <div className="h-px bg-ink/10" aria-hidden />
               <TransferRow
                 label={t.cardTransferCardNumber}
-                value={cardFormatted || "—"}
+                value={cardDisplay}
                 copyValue={cardDigits}
                 copyLabel={t.cardTransferCopy}
                 copiedLabel={t.cardTransferCopied}
@@ -257,10 +257,13 @@ export function CardTransferView() {
               {holderName ? (
                 <>
                   <div className="h-px bg-ink/10" aria-hidden />
-                  <p className="font-sans text-[12px] font-normal tracking-wide text-muted">
-                    {t.cardTransferHolder}
-                  </p>
-                  <p className="font-sans text-[15px] font-medium tracking-wide text-ink">{holderName}</p>
+                  <TransferRow
+                    label={t.cardTransferHolder}
+                    value={holderName}
+                    copyValue={holderName}
+                    copyLabel={t.cardTransferCopy}
+                    copiedLabel={t.cardTransferCopied}
+                  />
                 </>
               ) : null}
             </div>
@@ -279,20 +282,18 @@ export function CardTransferView() {
         fill
         maxHeight="min(88dvh, var(--app-height, 100dvh))"
         footer={
-          <div className="border-t border-ink/10 bg-cream px-4 py-4">
-            <Button
-              type="button"
-              className="w-full"
-              loading={confirming}
-              disabled={!receiptFile || confirming}
-              onClick={() => void onConfirm()}
-            >
-              {t.cardTransferConfirmCta}
-            </Button>
-          </div>
+          <Button
+            type="button"
+            className="w-full"
+            loading={confirming}
+            disabled={!receiptFile || confirming}
+            onClick={() => void onConfirm()}
+          >
+            {t.cardTransferConfirmCta}
+          </Button>
         }
       >
-        <div className="space-y-3 pb-4">
+        <div className="space-y-4 pb-4">
           <p className="font-sans text-[13px] font-normal tracking-wide text-muted">
             {t.cardTransferReceiptHint}
           </p>
@@ -307,7 +308,7 @@ export function CardTransferView() {
             type="button"
             disabled={confirming}
             className={cn(
-              "flex w-full flex-col items-center justify-center gap-3 rounded-card border border-dashed border-ink/20 bg-surface px-4 py-10 transition-colors",
+              "relative mx-auto flex aspect-square w-full max-w-[11.5rem] flex-col items-center justify-center gap-2 overflow-hidden rounded-card border border-dashed border-ink/20 bg-surface transition-colors",
               "hover:border-ink/30",
             )}
             onClick={() => fileRef.current?.click()}
@@ -317,17 +318,17 @@ export function CardTransferView() {
               <img
                 src={receiptPreview}
                 alt=""
-                className="max-h-48 w-full rounded-card object-contain"
+                className="absolute inset-0 h-full w-full object-cover"
               />
             ) : (
-              <span className="font-sans text-[13px] font-medium tracking-wide text-ink">
-                {t.cardTransferReceiptAdd}
-              </span>
+              <>
+                <ImagePlus className="h-6 w-6 text-ink" strokeWidth={1.75} />
+                <span className="font-sans text-[13px] font-medium tracking-wide text-ink">
+                  {t.cardTransferReceiptAdd}
+                </span>
+              </>
             )}
           </button>
-          <p className="text-center font-sans text-[12px] tracking-wide text-muted">
-            {t.cardTransferReceiptLabel}
-          </p>
         </div>
       </ActionSheet>
     </>

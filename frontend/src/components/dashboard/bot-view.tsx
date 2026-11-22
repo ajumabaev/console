@@ -82,6 +82,13 @@ import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import type { BotEventKind, BotResponse, BotTelegramStatus } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
+function localYmd(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 function zeroDayLabels(days: number): string[] {
   const n = Math.max(1, days);
   const end = new Date();
@@ -90,7 +97,7 @@ function zeroDayLabels(days: number): string[] {
   for (let i = n - 1; i >= 0; i -= 1) {
     const d = new Date(end);
     d.setDate(end.getDate() - i);
-    labels.push(d.toISOString().slice(0, 10));
+    labels.push(localYmd(d));
   }
   return labels;
 }

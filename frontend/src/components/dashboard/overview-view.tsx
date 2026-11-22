@@ -18,6 +18,7 @@ import { usePlatformQueriesEnabled } from "@/lib/dashboard-gate";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { useStoreQueriesEnabled } from "@/lib/dashboard-gate";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import { QUERY_KEYS } from "@/lib/query-cache";
 import type { PeriodKey } from "@/lib/table-filters";
 import type { OverviewResponse } from "@/types/api";
@@ -58,10 +59,11 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
   const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const [period, setPeriod] = useState<PeriodKey>("7d");
+  const reportingTz = useUserTimezone();
   const apiPeriod = period === "all" ? "90d" : period;
   const overviewKey = isPlatformAdmin
-    ? `platform:overview:${apiPeriod}:${platformStoreId ?? "all"}`
-    : QUERY_KEYS.overview(apiPeriod);
+    ? `platform:overview:${apiPeriod}:${platformStoreId ?? "all"}:${reportingTz}`
+    : QUERY_KEYS.overview(apiPeriod, reportingTz);
   const { data, loading, error, reload } = useCachedQuery(
     overviewKey,
     () =>

@@ -23,7 +23,9 @@ from .orders_services import (
     serialize_order_list,
 )
 from .pagination import list_envelope, paginate_queryset
-from .period import parse_period
+from zoneinfo import ZoneInfo
+
+from .period import analytics_period_bounds, period_filter_bounds
 from .services import list_stores_for_user
 
 
@@ -57,12 +59,17 @@ def _apply_order_list_filters(
     status: str | None,
     period: str | None,
     customer_id: int | None,
+    reporting_tz: ZoneInfo,
 ):
     from .models import Order as OrderModel
 
-    _period_key, since = parse_period(period, allow_all=True, default="all")
+    _period_key, since, until = period_filter_bounds(
+        period, tz=reporting_tz, allow_all=True, default="all"
+    )
     if since is not None:
         qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
 
     status_key = (status or "all").strip().lower()
     allowed_status = {choice for choice, _label in OrderModel.Status.choices}
@@ -137,6 +144,7 @@ def platform_list_orders(
     status: str | None = None,
     period: str | None = None,
     customer_id: int | None = None,
+    reporting_tz: ZoneInfo,
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
@@ -151,6 +159,7 @@ def platform_list_orders(
             status=status,
             period=period,
             customer_id=customer_id,
+            reporting_tz=reporting_tz,
             page=page,
             page_size=page_size,
         )
@@ -161,7 +170,12 @@ def platform_list_orders(
 
     qs = _orders_platform_qs()
     qs = _apply_order_list_filters(
-        qs, q=q, status=status, period=period, customer_id=customer_id
+        qs,
+        q=q,
+        status=status,
+        period=period,
+        customer_id=customer_id,
+        reporting_tz=reporting_tz,
     )
     qs = qs.order_by("-created_at", "-id")
     items_raw, total, page, page_size = paginate_queryset(
@@ -346,15 +360,21 @@ def platform_list_categories(
     return list_envelope(items, total=total, page=page, page_size=page_size)
 
 
-def platform_overview(*, store_id: int | None = None, period: str | None = None) -> dict[str, Any]:
+def platform_overview(
+    *,
+    store_id: int | None = None,
+    period: str | None = None,
+    reporting_tz: ZoneInfo,
+) -> dict[str, Any]:
     if store_id is not None:
         store = Store.objects.filter(pk=store_id).first()
         if store is None:
             raise ClientError("STORE_NOT_FOUND", "Store not found", 404)
-        return get_overview(store, period=period)
+        return get_overview(store, period=period, reporting_tz=reporting_tz)
 
-    period_key, since = parse_period(period, allow_all=False, default="7d")
-    days = {"7d": 7, "30d": 30, "90d": 90}[period_key]
+    period_key, since, until, _prev_since, _prev_until, days, first_day = analytics_period_bounds(
+        period, tz=reporting_tz
+    )
 
     store_ids = list(Store.objects.filter(status=Store.Status.ACTIVE).values_list("id", flat=True))
     if not store_ids:
@@ -379,12 +399,12 @@ def platform_overview(*, store_id: int | None = None, period: str | None = None)
                 {"key": "ordered", "percent": 0},
                 {"key": "completed", "percent": 0},
             ],
+            "reporting_timezone": str(reporting_tz.key),
         }
 
-    orders_count = Order.objects.filter(store_id__in=store_ids)
-    if since is not None:
-        orders_count = orders_count.filter(created_at__gte=since)
-    orders_n = orders_count.count()
+    orders_n = Order.objects.filter(
+        store_id__in=store_ids, created_at__gte=since, created_at__lt=until
+    ).count()
 
     revenue = (
         Order.objects.filter(store_id__in=store_ids, status=Order.Status.COMPLETED)
@@ -399,10 +419,9 @@ def platform_overview(*, store_id: int | None = None, period: str | None = None)
 
     from .models import StoreCustomer
 
-    customers_n = StoreCustomer.objects.filter(store_id__in=store_ids)
-    if since is not None:
-        customers_n = customers_n.filter(created_at__gte=since)
-    customers_n = customers_n.count()
+    customers_n = StoreCustomer.objects.filter(
+        store_id__in=store_ids, created_at__gte=since, created_at__lt=until
+    ).count()
 
     recent_qs = _orders_platform_qs().filter(store_id__in=store_ids).order_by(
         "-created_at", "-id"
@@ -411,17 +430,11 @@ def platform_overview(*, store_id: int | None = None, period: str | None = None)
 
     bots_running = StoreBot.objects.filter(store_id__in=store_ids, is_running=True).count()
 
-    # Reuse first store chart shape — merged revenue by day (simplified zeros).
+    # Reuse chart window — merged revenue by day (simplified zeros for platform).
     from datetime import timedelta
-    from .period import utc_now
 
-    labels = []
-    values = []
-    start = (since or utc_now() - timedelta(days=days)).date()
-    for i in range(days):
-        day = start + timedelta(days=i)
-        labels.append(day.isoformat())
-        values.append("0")
+    labels = [(first_day + timedelta(days=i)).isoformat() for i in range(days)]
+    values = ["0" for _ in range(days)]
 
     return {
         "metrics": {
@@ -447,4 +460,5 @@ def platform_overview(*, store_id: int | None = None, period: str | None = None)
             {"key": "ordered", "percent": 0},
             {"key": "completed", "percent": 0},
         ],
+        "reporting_timezone": str(reporting_tz.key),
     }

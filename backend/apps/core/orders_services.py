@@ -7,7 +7,8 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q, Sum
+from zoneinfo import ZoneInfo
+from django.db.models import Count, Exists, Max, OuterRef, Prefetch, Q, Sum
 from django.db.models.functions import Coalesce
 
 from .customer_telegram import (
@@ -31,10 +32,15 @@ from .models import (
     StorefrontPayment,
     User,
 )
+
+# Customer LTV: paid storefront checkouts, or legacy rows without payment session.
+_CUSTOMER_LEGACY_PURCHASE_STATUSES = frozenset(
+    {Order.Status.COMPLETED, Order.Status.PAID}
+)
 from .money import ZERO, money_str
 from .notification_services import notify_new_customer, notify_new_order
 from .pagination import list_envelope, paginate_queryset
-from .period import iso_dt, parse_period, pct_delta, utc_now
+from .period import analytics_period_bounds, iso_dt, period_filter_bounds, pct_delta, utc_now
 from .public_refs import next_order_number, normalize_legacy_order_numbers
 
 
@@ -268,6 +274,7 @@ def list_customer_activity(
     *,
     kind: str | None = None,
     period: str | None = None,
+    reporting_tz: ZoneInfo,
     page: int = 1,
     page_size: int = 50,
 ) -> dict[str, Any]:
@@ -276,9 +283,13 @@ def list_customer_activity(
         raise ClientError("CUSTOMER_NOT_FOUND", "Customer not found", 404)
 
     qs = CustomerActivity.objects.filter(store_id=store.id, customer_id=customer.id)
-    _period_key, since = parse_period(period, allow_all=True, default="all")
+    _period_key, since, until = period_filter_bounds(
+        period, tz=reporting_tz, allow_all=True, default="all"
+    )
     if since is not None:
         qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
 
     kind_key = (kind or "all").strip().lower()
     allowed = {choice for choice, _label in CustomerActivity.Kind.choices}
@@ -318,14 +329,19 @@ def list_orders(
     status: str | None = None,
     period: str | None = None,
     customer_id: int | None = None,
+    reporting_tz: ZoneInfo,
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
     normalize_legacy_order_numbers(store)
     qs = _orders_base_qs(store.id)
-    _period_key, since = parse_period(period, allow_all=True, default="all")
+    _period_key, since, until = period_filter_bounds(
+        period, tz=reporting_tz, allow_all=True, default="all"
+    )
     if since is not None:
         qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
 
     status_key = (status or "all").strip().lower()
     allowed_status = {choice for choice, _label in Order.Status.choices}
@@ -565,27 +581,52 @@ def create_customer(
     return get_customer(store, customer.id)
 
 
+def _customer_purchase_orders_q(store_id: int, customer_ids: list[int]):
+    """Orders that count toward customer spend (settled payment or legacy completed)."""
+    payment_for_order = StorefrontPayment.objects.filter(order_id=OuterRef("pk"))
+    settled = StorefrontPayment.objects.filter(
+        order_id=OuterRef("pk"),
+        status=StorefrontPayment.Status.SUCCEEDED,
+    )
+    legacy_paid = Q(
+        ~Exists(payment_for_order),
+        status__in=_CUSTOMER_LEGACY_PURCHASE_STATUSES,
+    )
+    return Order.objects.filter(
+        store_id=store_id,
+        customer_id__in=customer_ids,
+    ).filter(Q(Exists(settled)) | legacy_paid)
+
+
 def _customer_aggregates(store_id: int, customer_ids: list[int]) -> dict[int, dict[str, Any]]:
     if not customer_ids:
         return {}
     rows = (
-        Order.objects.filter(store_id=store_id, customer_id__in=customer_ids)
+        _customer_purchase_orders_q(store_id, customer_ids)
         .values("customer_id")
         .annotate(
             orders_count=Count("id"),
             total_spent=Coalesce(Sum("total"), Decimal("0")),
+            last_purchase_at=Max("created_at"),
         )
     )
     return {
         int(r["customer_id"]): {
             "orders_count": int(r["orders_count"]),
             "total_spent": r["total_spent"] or ZERO,
+            "last_purchase_at": r["last_purchase_at"],
         }
         for r in rows
     }
 
 
-def serialize_customer_list(customer: StoreCustomer, *, orders_count: int, total_spent: Decimal) -> dict[str, Any]:
+def serialize_customer_list(
+    customer: StoreCustomer,
+    *,
+    orders_count: int,
+    total_spent: Decimal,
+    last_order_at=None,
+) -> dict[str, Any]:
     from . import customer_tracking_services as tracking
 
     return {
@@ -594,7 +635,7 @@ def serialize_customer_list(customer: StoreCustomer, *, orders_count: int, total
         "username": customer.username or "",
         "orders_count": orders_count,
         "total_spent": money_str(total_spent),
-        "last_order_at": iso_dt(customer.last_order_at),
+        "last_order_at": iso_dt(last_order_at if last_order_at is not None else customer.last_order_at),
         "created_at": iso_dt(customer.created_at),
         "status": customer_access_status(customer),
         "is_frozen": bool(customer.is_frozen),
@@ -603,7 +644,13 @@ def serialize_customer_list(customer: StoreCustomer, *, orders_count: int, total
     }
 
 
-def serialize_customer_detail(customer: StoreCustomer, *, orders_count: int, total_spent: Decimal) -> dict[str, Any]:
+def serialize_customer_detail(
+    customer: StoreCustomer,
+    *,
+    orders_count: int,
+    total_spent: Decimal,
+    last_order_at=None,
+) -> dict[str, Any]:
     from . import customer_tracking_services as tracking
 
     return {
@@ -616,7 +663,7 @@ def serialize_customer_detail(customer: StoreCustomer, *, orders_count: int, tot
         "telegram_id": customer.telegram_id,
         "orders_count": orders_count,
         "total_spent": money_str(total_spent),
-        "last_order_at": iso_dt(customer.last_order_at),
+        "last_order_at": iso_dt(last_order_at if last_order_at is not None else customer.last_order_at),
         "status": customer_access_status(customer),
         "is_frozen": bool(customer.is_frozen),
         "is_blocked": bool(customer.is_blocked),
@@ -635,13 +682,19 @@ def list_customers(
     q: str | None = None,
     status: str | None = None,
     period: str | None = None,
+    reporting_tz: ZoneInfo,
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
     qs = StoreCustomer.objects.filter(store_id=store.id)
-    _period_key, since = parse_period(period, allow_all=True, default="all")
+    _period_key, since, until = period_filter_bounds(
+        period, tz=reporting_tz, allow_all=True, default="all"
+    )
     if since is not None:
-        qs = qs.filter(Q(last_order_at__gte=since) | Q(created_at__gte=since))
+        qs = qs.filter(
+            Q(last_order_at__gte=since, last_order_at__lt=until)
+            | Q(created_at__gte=since, created_at__lt=until)
+        )
 
     if q:
         term = q.strip()
@@ -681,12 +734,13 @@ def list_customers(
     page_items = filtered[offset : offset + page_size]
     items = []
     for customer in page_items:
-        meta = aggs.get(customer.id, {"orders_count": 0, "total_spent": ZERO})
+        meta = aggs.get(customer.id, {"orders_count": 0, "total_spent": ZERO, "last_purchase_at": None})
         items.append(
             serialize_customer_list(
                 customer,
                 orders_count=meta["orders_count"],
                 total_spent=meta["total_spent"],
+                last_order_at=meta.get("last_purchase_at"),
             )
         )
     return list_envelope(items, total=total, page=page, page_size=page_size)
@@ -697,11 +751,12 @@ def get_customer(store: Store, customer_id: int) -> dict[str, Any]:
     if customer is None:
         raise ClientError("CUSTOMER_NOT_FOUND", "Customer not found", 404)
     aggs = _customer_aggregates(store.id, [customer.id])
-    meta = aggs.get(customer.id, {"orders_count": 0, "total_spent": ZERO})
+    meta = aggs.get(customer.id, {"orders_count": 0, "total_spent": ZERO, "last_purchase_at": None})
     return serialize_customer_detail(
         customer,
         orders_count=meta["orders_count"],
         total_spent=meta["total_spent"],
+        last_order_at=meta.get("last_purchase_at"),
     )
 
 
@@ -866,51 +921,51 @@ def _conversion_funnel_window(
     return conversion, conversion_num, funnel
 
 
-def _sales_chart(store_id: int, *, since, days: int) -> dict[str, list[str]]:
-    from django.db.models.functions import TruncDate
+def _sales_chart(
+    store_id: int,
+    *,
+    since,
+    until,
+    first_day,
+    days: int,
+    reporting_tz: ZoneInfo,
+) -> dict[str, list[str]]:
+    from .analytics_services import _series_daily
 
-    start = since.date() if since else (utc_now() - timedelta(days=6)).date()
-    end = start + timedelta(days=days)
-    rows = (
-        Order.objects.filter(
-            store_id=store_id,
-            status=Order.Status.COMPLETED,
-            created_at__date__gte=start,
-            created_at__date__lt=end,
-        )
-        .annotate(day=TruncDate("created_at"))
-        .values("day")
-        .annotate(s=Coalesce(Sum("total"), Decimal("0")))
+    labels, values = _series_daily(
+        store_id,
+        since=since,
+        until=until,
+        first_day=first_day,
+        days=days,
+        reporting_tz=reporting_tz,
     )
-    by_day = {r["day"]: r["s"] or ZERO for r in rows}
-    labels: list[str] = []
-    values: list[str] = []
-    for i in range(days):
-        day = start + timedelta(days=i)
-        labels.append(day.isoformat())
-        values.append(money_str(by_day.get(day, ZERO)))
     return {"labels": labels, "values": values}
 
 
-def get_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
+def get_overview(
+    store: Store,
+    *,
+    period: str | None = None,
+    reporting_tz: ZoneInfo,
+) -> dict[str, Any]:
     normalize_legacy_order_numbers(store)
-    period_key, since = parse_period(period, allow_all=False, default="7d")
-    days = {"7d": 7, "30d": 30, "90d": 90}[period_key]
-    prev_since = since - timedelta(days=days) if since else None
-    prev_until = since
+    period_key, since, until, prev_since, prev_until, days, first_day = analytics_period_bounds(
+        period, tz=reporting_tz
+    )
 
-    orders_count = _count_orders(store.id, since=since)
+    orders_count = _count_orders(store.id, since=since, until=until)
     prev_orders = _count_orders(store.id, since=prev_since, until=prev_until)
-    revenue = _sum_revenue(store.id, since=since)
+    revenue = _sum_revenue(store.id, since=since, until=until)
     prev_revenue = _sum_revenue(store.id, since=prev_since, until=prev_until)
 
-    customers_count = StoreCustomer.objects.filter(store_id=store.id)
-    if since is not None:
-        customers_count = customers_count.filter(created_at__gte=since)
+    customers_count = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=since, created_at__lt=until
+    )
     customers_n = customers_count.count()
-    prev_customers = StoreCustomer.objects.filter(store_id=store.id)
-    if prev_since is not None and prev_until is not None:
-        prev_customers = prev_customers.filter(created_at__gte=prev_since, created_at__lt=prev_until)
+    prev_customers = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
+    )
     prev_customers_n = prev_customers.count()
 
     products_count = Product.objects.filter(store_id=store.id).exclude(status=Product.Status.ARCHIVED).count()
@@ -919,7 +974,7 @@ def get_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
     bot = StoreBot.objects.filter(store_id=store.id).first()
 
     conversion, conversion_num, conversion_funnel = _conversion_funnel_window(
-        store.id, since=since
+        store.id, since=since, until=until
     )
     _prev_conversion, prev_conversion_num, _prev_funnel = _conversion_funnel_window(
         store.id, since=prev_since, until=prev_until
@@ -936,7 +991,14 @@ def get_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
             "customers_delta_pct": pct_delta(customers_n, prev_customers_n),
             "products_count": products_count,
         },
-        "sales_chart": _sales_chart(store.id, since=since, days=days),
+        "sales_chart": _sales_chart(
+            store.id,
+            since=since,
+            until=until,
+            first_day=first_day,
+            days=days,
+            reporting_tz=reporting_tz,
+        ),
         "recent_orders": [serialize_order_list(o) for o in recent],
         "bot": {
             "is_running": bool(bot.is_running) if bot else False,
@@ -945,4 +1007,5 @@ def get_overview(store: Store, *, period: str | None = None) -> dict[str, Any]:
         "conversion_pct": conversion,
         "conversion_delta_pct": conversion_delta,
         "conversion_funnel": conversion_funnel,
+        "reporting_timezone": str(reporting_tz.key),
     }

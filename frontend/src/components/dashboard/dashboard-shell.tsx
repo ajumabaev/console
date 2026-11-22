@@ -15,6 +15,7 @@ import { DashboardContactFab } from "@/components/dashboard/contact-fab";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { PreferenceSync } from "@/components/dashboard/preference-sync";
+import { UserTimezoneProvider } from "@/components/dashboard/user-timezone-provider";
 import { DashboardRouteWarmup } from "@/components/dashboard/dashboard-route-warmup";
 import { MarketGateModal } from "@/components/dashboard/market-gate-modal";
 import { PlanGateModal } from "@/components/dashboard/plan-gate-modal";
@@ -626,6 +627,7 @@ function DashboardShellInner({
     navKey === "home" || (!planLocked && !marketLocked);
 
   return (
+    <UserTimezoneProvider profileTimezone={userTimezone}>
     <DashboardIdentityProvider isPlatformAdmin={isPlatformAdmin}>
       <PlatformQueriesEnabledProvider value={platformQueriesEnabled}>
         <StoreQueriesEnabledProvider value={storeQueriesEnabled}>
@@ -730,5 +732,6 @@ function DashboardShellInner({
         </StoreQueriesEnabledProvider>
       </PlatformQueriesEnabledProvider>
     </DashboardIdentityProvider>
+    </UserTimezoneProvider>
   );
 }

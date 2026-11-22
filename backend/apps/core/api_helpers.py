@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 
 from django.http import HttpRequest
+from zoneinfo import ZoneInfo
 
 from .access import enforce_client_access
 from .billing_services import assert_plan_active
@@ -56,3 +57,14 @@ def require_store_user(request: HttpRequest, *, require_active_plan: bool = True
     if require_active_plan:
         assert_plan_active(store)
     return user, store, membership
+
+
+def resolve_reporting_timezone(
+    request: HttpRequest,
+    *,
+    query_timezone: str | None = None,
+    user=None,
+) -> ZoneInfo:
+    from .utils_timezone import resolve_reporting_timezone as _resolve
+
+    return _resolve(request, query_timezone=query_timezone, user=user)

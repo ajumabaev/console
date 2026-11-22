@@ -5,15 +5,23 @@ from __future__ import annotations
 from ninja import Router
 
 from . import platform_services
-from .api_helpers import require_platform_admin
+from .api_helpers import require_platform_admin, resolve_reporting_timezone
 
 router = Router(tags=["platform"])
 
 
 @router.get("/platform/overview")
-def platform_overview(request, period: str | None = None, store_id: int | None = None):
-    require_platform_admin(request)
-    return platform_services.platform_overview(store_id=store_id, period=period)
+def platform_overview(
+    request,
+    period: str | None = None,
+    store_id: int | None = None,
+    timezone: str | None = None,
+):
+    user = require_platform_admin(request)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
+    return platform_services.platform_overview(
+        store_id=store_id, period=period, reporting_tz=tz
+    )
 
 
 @router.get("/platform/stores")
@@ -36,18 +44,21 @@ def platform_orders_list(
     q: str | None = None,
     status: str | None = None,
     period: str | None = None,
+    timezone: str | None = None,
     customer_id: int | None = None,
     store_id: int | None = None,
     page: int = 1,
     page_size: int = 20,
 ):
-    require_platform_admin(request)
+    user = require_platform_admin(request)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
     return platform_services.platform_list_orders(
         store_id=store_id,
         q=q,
         status=status,
         period=period,
         customer_id=customer_id,
+        reporting_tz=tz,
         page=page,
         page_size=page_size,
     )

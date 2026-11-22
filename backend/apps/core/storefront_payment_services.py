@@ -291,6 +291,7 @@ def settle_storefront_payment(
         items=[{"product_id": int(i["product_id"]), "quantity": int(i["quantity"])} for i in items],
         telegram_init_data=str(snap.get("telegram_init_data") or "") or None,
         shipping=ship,
+        payment_settled=True,
     )
     order = Order.objects.select_for_update().filter(pk=int(order_payload["id"])).first()
     if order is None:
@@ -558,6 +559,7 @@ def confirm_storefront_card_checkout(
         ],
         telegram_init_data=telegram_init_data or str(snap.get("telegram_init_data") or "") or None,
         shipping=ship,
+        payment_settled=True,
     )
     order = Order.objects.select_for_update().filter(pk=int(order_payload["id"])).first()
     if order is None:

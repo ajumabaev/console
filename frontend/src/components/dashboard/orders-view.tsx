@@ -40,11 +40,8 @@ import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
-import {
-  daysAgoFromIso,
-  mapOrderRow,
-  type OrderRow,
-} from "@/lib/dashboard-mappers";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
+import { mapOrderRow, type OrderRow } from "@/lib/dashboard-mappers";
 import type { ExportColumn, ExportRow } from "@/lib/export-download";
 import { formatEmptyCell, formatOrderRef, formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -53,7 +50,7 @@ import { QUERY_KEYS } from "@/lib/query-cache";
 import {
   PERIOD_ORDER,
   type PeriodKey,
-  withinPeriod,
+  withinPeriodInTimezone,
 } from "@/lib/table-filters";
 import type { Locale } from "@/types/landing";
 
@@ -86,6 +83,7 @@ const StatusIcon = {
 
 export function OrdersView({ copy, locale }: OrdersViewProps) {
   const router = useLocalizedRouter();
+  const reportingTz = useUserTimezone();
   const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const ordersKey = isPlatformAdmin
@@ -144,7 +142,7 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
     const q = query.trim().toLowerCase();
     const byPeriod = rows.filter((row) => {
       const item = data?.items.find((o) => o.number === row.id);
-      return withinPeriod(daysAgoFromIso(item?.created_at) ?? 0, period);
+      return withinPeriodInTimezone(item?.created_at, period, reportingTz);
     });
     if (!q) return byPeriod;
     return byPeriod.filter(
@@ -153,7 +151,7 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
         row.customer.toLowerCase().includes(q) ||
         row.handle.toLowerCase().includes(q),
     );
-  }, [data?.items, period, query, rows]);
+  }, [data?.items, period, query, reportingTz, rows]);
 
   const filtered = useMemo(() => {
     if (status === "all") return searched;

@@ -33,11 +33,11 @@ import {
   fetchPlatformCustomersList,
 } from "@/lib/api-queries";
 import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { cn } from "@/lib/cn";
 import {
-  daysAgoFromIso,
   mapCustomerRow,
   type CustomerRow,
 } from "@/lib/dashboard-mappers";
@@ -49,7 +49,7 @@ import { QUERY_KEYS } from "@/lib/query-cache";
 import {
   PERIOD_ORDER,
   type PeriodKey,
-  withinPeriod,
+  withinPeriodInTimezone,
 } from "@/lib/table-filters";
 import type { Locale } from "@/types/landing";
 
@@ -69,6 +69,7 @@ const statusTone: Record<CustomerStatusKey, string> = {
 
 export function CustomersView({ copy, locale }: CustomersViewProps) {
   const router = useLocalizedRouter();
+  const reportingTz = useUserTimezone();
   const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const customersKey = isPlatformAdmin
@@ -119,18 +120,17 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
-      const activityDays =
-        daysAgoFromIso(row.lastOrderAt) ??
-        daysAgoFromIso(row.createdAt) ??
-        (row.orders === 0 ? 0 : null);
-      if (!withinPeriod(activityDays, period)) return false;
+      const activityIso = row.lastOrderAt ?? row.createdAt;
+      if (row.orders > 0 && activityIso) {
+        if (!withinPeriodInTimezone(activityIso, period, reportingTz)) return false;
+      }
       if (status !== "all" && row.status !== status) return false;
       if (!q) return true;
       return (
         row.name.toLowerCase().includes(q) || row.username.toLowerCase().includes(q)
       );
     });
-  }, [rows, period, query, status]);
+  }, [rows, period, query, reportingTz, status]);
 
   useEffect(() => {
     setPage(1);

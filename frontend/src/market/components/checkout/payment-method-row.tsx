@@ -26,15 +26,16 @@ export function PaymentMethodRow({
   onChange: (value: string) => void;
 }) {
   const icons = iconSrcs ?? (iconSrc ? [iconSrc] : []);
-  const muted = Boolean(disabled || degraded);
+  const forcedUnavailable = value === "click" || value === "payme";
+  const muted = Boolean(disabled || degraded || forcedUnavailable);
 
   return (
     <label
       className={cn(
         "flex items-center gap-4 rounded-control border px-4 py-5 transition-colors",
-        disabled ? "cursor-not-allowed" : "cursor-pointer",
-        checked && !disabled ? "border-ink" : "border-ink/10",
-        muted && "opacity-45",
+        disabled || forcedUnavailable ? "cursor-not-allowed" : "cursor-pointer",
+        checked && !disabled && !forcedUnavailable ? "border-ink" : "border-ink/10",
+        muted && "opacity-40",
       )}
     >
       <span
@@ -53,7 +54,7 @@ export function PaymentMethodRow({
         disabled={disabled}
         className="sr-only"
         onChange={() => {
-          if (disabled) return;
+          if (disabled || forcedUnavailable) return;
           onChange(value);
         }}
       />

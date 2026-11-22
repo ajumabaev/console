@@ -1,4 +1,5 @@
 import { clearAuthSessionCookie } from "@/lib/auth-session";
+import { getReportingTimezone } from "@/lib/reporting-timezone";
 import type { ApiErrorBody } from "@/types/api";
 import {
   DEFAULT_LOCALE,
@@ -144,6 +145,10 @@ export async function apiFetch<T>(
   }
   if (!headers.has("Accept")) {
     headers.set("Accept", "application/json");
+  }
+  if (typeof window !== "undefined" && !headers.has("X-Timezone")) {
+    const tz = getReportingTimezone();
+    if (tz) headers.set("X-Timezone", tz);
   }
 
   const doFetch = () =>

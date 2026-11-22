@@ -423,7 +423,14 @@ def place_public_order(
     items: list[dict[str, Any]],
     telegram_init_data: str | None = None,
     shipping: dict[str, Any] | None = None,
+    payment_settled: bool = False,
 ) -> dict[str, Any]:
+    if not payment_settled:
+        raise ClientError(
+            "PAYMENT_REQUIRED",
+            "Order cannot be created without completed payment",
+            422,
+        )
     store = resolve_public_store(slug)
     from .store_customer_access import gate_public_store_customer
 
@@ -1674,92 +1681,13 @@ def checkout_public_cart(
     telegram_init_data: str | None = None,
     currency: str | None = None,
 ) -> tuple[dict[str, Any], str]:
+    """Deprecated — storefront orders are created only after payment settlement."""
     from .store_customer_access import gate_public_store_customer
 
     gate_public_store_customer(slug, telegram_init_data, mode="mutate")
-    store = resolve_public_store(slug)
-    from .store_setup_services import serialize_payment_method
-
-    if serialize_payment_method(store) is not None:
-        raise ClientError(
-            "CARD_TRANSFER_REQUIRED",
-            "Card transfer checkout is required for this store",
-            422,
-        )
-    state, key, customer_id = _open_cart_state(
-        store,
-        session_key=session_key,
-        telegram_init_data=telegram_init_data,
-        currency=currency,
+    resolve_public_store(slug)
+    raise ClientError(
+        "PAYMENT_REQUIRED",
+        "Complete payment via card transfer or Click/Payme before the order is created",
+        422,
     )
-    idem = (idempotency_key or "").strip()
-    if idem and len(idem) >= 8:
-        try:
-            cached = get_redis().get(_checkout_idem_key(store.id, idem))
-        except Exception:
-            logger.warning("checkout_idem_get_failed store_id=%s", store.id, exc_info=True)
-            cached = None
-        if cached:
-            order = _public_orders_qs(store.id).filter(pk=int(cached)).first()
-            if order is not None:
-                return serialize_market_order(order, detail=True), key
-
-    ship = shipping if isinstance(shipping, dict) else {}
-    display_name = str(ship.get("full_name") or "").strip()
-    phone = str(ship.get("phone") or "").strip()
-    if not display_name:
-        raise ClientError("NAME_REQUIRED", "First name is required", 400)
-    if not phone:
-        raise ClientError("CONTACT_REQUIRED", "Phone is required", 400)
-
-    if not state["items"]:
-        raise ClientError("CART_EMPTY", "Cart is empty", 400)
-
-    product_ids = [int(row["product_id"]) for row in state["items"]]
-    products = {
-        p.id: p
-        for p in Product.objects.filter(store_id=store.id, id__in=product_ids)
-        .select_related("category", "cover")
-        .order_by("id")
-    }
-    order_items: list[dict[str, Any]] = []
-    for row in state["items"]:
-        product = products.get(int(row["product_id"]))
-        if not _product_is_sellable(product):
-            continue
-        assert product is not None
-        qty = min(int(row["quantity"]), int(product.stock))
-        if qty < 1:
-            continue
-        order_items.append({"product_id": product.id, "quantity": qty})
-
-    if not order_items:
-        raise ClientError("CART_EMPTY", "Cart has no available items", 400)
-
-    order_payload = place_public_order(
-        slug,
-        customer={
-            "display_name": display_name,
-            "phone": phone,
-            "email": str(ship.get("email") or "").strip(),
-            "telegram_id": None,
-        },
-        items=order_items,
-        telegram_init_data=telegram_init_data,
-        shipping=ship,
-    )
-    order_id = int(order_payload["id"])
-    order = _public_orders_qs(store.id).filter(pk=order_id).first()
-    assert order is not None
-    result = serialize_market_order(order, detail=True)
-
-    clear_state = _empty_cart_state(currency=store.currency or "UZS")
-    _save_cart_state(store.id, clear_state, session_key=key, customer_id=customer_id)
-
-    if idem and len(idem) >= 8:
-        try:
-            get_redis().setex(_checkout_idem_key(store.id, idem), CHECKOUT_IDEM_TTL_SEC, str(order.id))
-        except Exception:
-            logger.warning("checkout_idem_set_failed store_id=%s", store.id, exc_info=True)
-
-    return result, key

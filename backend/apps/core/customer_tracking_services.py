@@ -11,7 +11,9 @@ from django.db import transaction
 from .exceptions import ClientError
 from .models import Category, CustomerActivity, CustomerSession, Product, Store, StoreCustomer
 from .pagination import list_envelope, paginate_queryset
-from .period import iso_dt, parse_period, utc_now
+from zoneinfo import ZoneInfo
+
+from .period import iso_dt, period_filter_bounds, utc_now
 from .redis_client import get_redis
 
 logger = logging.getLogger(__name__)
@@ -237,6 +239,7 @@ def list_customer_sessions(
     customer_id: int,
     *,
     period: str | None = None,
+    reporting_tz: ZoneInfo,
     page: int = 1,
     page_size: int = 20,
 ) -> dict[str, Any]:
@@ -245,9 +248,13 @@ def list_customer_sessions(
         raise ClientError("CUSTOMER_NOT_FOUND", "Customer not found", 404)
 
     qs = CustomerSession.objects.filter(store_id=store.id, customer_id=customer.id)
-    _period_key, since = parse_period(period, allow_all=True, default="all")
+    _period_key, since, until = period_filter_bounds(
+        period, tz=reporting_tz, allow_all=True, default="all"
+    )
     if since is not None:
         qs = qs.filter(started_at__gte=since)
+    if until is not None:
+        qs = qs.filter(started_at__lt=until)
     qs = qs.order_by("-last_active_at", "-id")
     items_raw, total, page, page_size = paginate_queryset(qs, page=page, page_size=page_size)
     items = [serialize_session(row) for row in items_raw]

@@ -57,16 +57,13 @@ export type PaymentStatus = {
   method: string;
 };
 
-/** @deprecated Storefront uses startCheckoutPayment — Order is created after pay. */
-export async function placeOrder(payload: {
+/** Removed from storefront flow — orders require payment (card confirm or Click/Payme). */
+export async function placeOrder(_payload: {
   idempotency_key: string;
   currency: string;
   shipping: ShippingAddress;
 }): Promise<Order> {
-  return apiFetch<Order>("/checkout", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
+  throw new Error("placeOrder is disabled; use card or online payment checkout");
 }
 
 /** Create payment session + inPAY invoice. Order appears only after settlement. */
@@ -113,6 +110,14 @@ export async function confirmCardCheckout(
     method: "POST",
     body,
   });
+}
+
+/** Display-only — last 4 digits visible, rest masked. */
+export function maskCardNumberForDisplay(digits: string): string {
+  const d = digits.replace(/\D/g, "");
+  if (d.length < 4) return "—";
+  const last4 = d.slice(-4);
+  return `•••• •••• •••• ${last4}`;
 }
 
 export function formatCardNumber(digits: string): string {
