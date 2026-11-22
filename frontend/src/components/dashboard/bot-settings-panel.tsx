@@ -27,6 +27,7 @@ import {
   type BotSettingsCopy,
 } from "@/content/dashboard/bot-settings";
 import { apiErrorMessage } from "@/lib/api-error-message";
+import { shouldWarnTelegramProfilePartial } from "@/lib/bot-telegram";
 import {
   fetchMeShell,
   patchBot,
@@ -245,7 +246,7 @@ export function BotSettingsPanel({
       setTokenDraft("");
       onSaved?.();
       showToast(copy.saved, "success");
-      if (next.telegram?.profile_ok === false) {
+      if (shouldWarnTelegramProfilePartial(next.telegram)) {
         showToast(copy.profilePartial, "warning");
       }
     } catch (error: unknown) {

@@ -23,6 +23,8 @@ export type BotPageCopy = {
   startFailed: string;
   stopFailed: string;
   profilePartial: string;
+  /** Shown under bot status when Telegram sync is degraded. */
+  telegramIssueLabel: string;
   usernameLabel: string;
   tokenLabel: string;
   tokenMasked: string;
@@ -264,6 +266,7 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     startFailed: "Failed to start bot",
     stopFailed: "Failed to stop bot",
     profilePartial: "Bot is running, but Telegram profile sync is incomplete",
+    telegramIssueLabel: "Telegram",
     usernameLabel: "Username",
     tokenLabel: "Token",
     tokenMasked: "••••••••••••••••••••",
@@ -367,6 +370,7 @@ export const botPageCopy: Record<Locale, BotPageCopy> = {
     startFailed: "Не удалось запустить бота",
     stopFailed: "Не удалось остановить бота",
     profilePartial: "Бот работает, но профиль Телеграм синхронизирован не полностью",
+    telegramIssueLabel: "Телеграм",
     usernameLabel: "Юзернейм",
     tokenLabel: "Токен",
     tokenMasked: "••••••••••••••••••••",

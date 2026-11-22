@@ -50,6 +50,8 @@ import { apiErrorMessage } from "@/lib/api-error-message";
 import {
   BOT_TOGGLE_COOLDOWN_MS,
   BOT_TOGGLE_RATE_LIMIT_COOLDOWN_MS,
+  shouldWarnTelegramProfilePartial,
+  telegramIssueDetail,
 } from "@/lib/bot-telegram";
 import { useBotTelegramPoll } from "@/lib/hooks/use-bot-telegram-poll";
 import { useSilentCooldown } from "@/lib/hooks/use-silent-cooldown";
@@ -77,7 +79,7 @@ import {
 } from "@/lib/table-filters";
 import { useDashboardTab } from "@/lib/use-dashboard-tab";
 import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
-import type { BotEventKind, BotResponse } from "@/types/api";
+import type { BotEventKind, BotResponse, BotTelegramStatus } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
 function zeroDayLabels(days: number): string[] {
@@ -99,6 +101,7 @@ function resolveBotUiStatus(bot: Pick<BotResponse, "is_running" | "telegram">): 
   if (!bot.is_running) return "stopped";
   // Pre-rollout / empty fallback: no telegram block yet.
   if (bot.telegram == null) return "active";
+  if (bot.telegram.sync_status === "pending") return "active";
   if (!bot.telegram.webhook_ok) return "degraded";
   if (!bot.telegram.profile_ok) return "degraded";
   if (bot.telegram.sync_status !== "ok") return "degraded";
@@ -291,7 +294,7 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
         return;
       }
       showToast(copy.startedToast, "success");
-      if (next.telegram?.profile_ok === false) {
+      if (shouldWarnTelegramProfilePartial(next.telegram)) {
         showToast(copy.profilePartial, "warning");
       }
       void reload();
@@ -659,6 +662,7 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
               <OverviewBotCard
                 copy={copy}
                 status={botUiStatus}
+                telegram={bot?.telegram}
                 username={botUsername}
                 tokenMasked={tokenMasked}
                 running={botRunning}
@@ -731,6 +735,7 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
               <OverviewBotCard
                 copy={copy}
                 status={botUiStatus}
+                telegram={bot?.telegram}
                 username={botUsername}
                 tokenMasked={tokenMasked}
                 running={botRunning}
@@ -751,6 +756,7 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
 function OverviewBotCard({
   copy,
   status,
+  telegram,
   username,
   tokenMasked,
   running,
@@ -762,6 +768,7 @@ function OverviewBotCard({
 }: {
   copy: BotPageCopy;
   status: BotUiStatus;
+  telegram?: BotTelegramStatus | null;
   username: string;
   tokenMasked: string;
   running: boolean;
@@ -771,6 +778,8 @@ function OverviewBotCard({
   onCopyToken: () => void;
   onToggleRunning: () => void;
 }) {
+  const issueDetail =
+    status === "degraded" ? telegramIssueDetail(telegram) : null;
   return (
     <section
       className={cn(
@@ -798,6 +807,16 @@ function OverviewBotCard({
               : copy.stopped}
         </span>
       </div>
+
+      {issueDetail ? (
+        <p
+          className="text-xs leading-snug text-muted"
+          title={issueDetail}
+        >
+          <span className="font-medium text-ink">{copy.telegramIssueLabel}: </span>
+          {issueDetail}
+        </p>
+      ) : null}
 
       <div className="space-y-3">
         <div>

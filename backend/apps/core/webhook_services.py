@@ -173,7 +173,15 @@ def handle_telegram_webhook(
 def serialize_telegram_health(bot: StoreBot) -> dict[str, Any]:
     error_code = (bot.last_sync_error_code or "").strip() or None
     error_detail = (bot.last_sync_error_detail or "").strip() or None
-    if bot.last_synced_at is None and error_code is None:
+    # Running + webhook ok + profile still in Celery — not a user-visible error.
+    if (
+        bot.is_running
+        and bot.webhook_ok
+        and not bot.profile_ok
+        and error_code is None
+    ):
+        sync_status = "pending"
+    elif bot.last_synced_at is None and error_code is None:
         sync_status = "pending"
     elif error_code is not None and error_code != "TELEGRAM_PROFILE_PARTIAL":
         sync_status = "error"
