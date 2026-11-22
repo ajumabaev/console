@@ -1,10 +1,14 @@
 import type { LegalBundle } from "@/types/document";
 
+import { PLATFORM_OPERATOR, platformContactBlock } from "@/content/legal/operator";
+
+const UPDATED = PLATFORM_OPERATOR.legalUpdated;
+
 export const legalUz: LegalBundle = {
   ui: {
     eyebrow: "Hujjatlar",
     updatedLabel: "Yangilangan",
-    relatedLabel: "Bog'liq hujjatlar",
+    relatedLabel: "Bogʻliq hujjatlar",
     backHome: "Bosh sahifaga",
   },
   docs: {
@@ -12,47 +16,84 @@ export const legalUz: LegalBundle = {
       slug: "terms",
       title: "Foydalanish shartlari",
       intro:
-        "StoreBox ommaviy ofertasi. Do'kon yaratib yoki platformadan foydalanib, siz ushbu shartlarni to'liq qabul qilasiz.",
-      updated: "2026-11-18",
+        "StoreBox platformasidan foydalanish boʻyicha ommaviy oferta. Roʻyxatdan oʻtish yoki doʻkon yaratish shartlarni qabul qilish hisoblanadi.",
+      updated: UPDATED,
       sections: [
         {
-          heading: "Ofertani qabul qilish",
+          heading: "Operator va mavzu",
           paragraphs: [
-            "Ofertaga havola ko'rsatilgan holda «Do'kon yaratish» tugmasini bosish (yoki xizmatdan boshqa tarzda foydalanish) Oʻzbekiston Respublikasi qonunchiligiga ko'ra shartlarni to'liq qabul qilish — konkludent harakat hisoblanadi.",
-            "Rozilik bo'lmasa, ro'yxatdan o'tmang va StoreBoxdan foydalanmang.",
+            ...platformContactBlock("uz"),
+            "StoreBox — vitrina, katalog, buyurtmalarni qabul qilish va Telegram Mini App orqali ishlaydigan SaaS. Xizmat tanlangan tarif doirasida mavjudligiicha taqdim etiladi.",
           ],
         },
         {
-          heading: "StoreBox — faqat IT-platforma (dasturiy ta'minot)",
+          heading: "Oferta qabul qilinishi",
           paragraphs: [
-            "StoreBox vitrina va buyurtma so'rovlarini qabul qilish (jumladan Telegram orqali) uchun dasturiy ta'minot beradi, lekin tovar sotuvchisi emas va do'kon bilan xaridor o'rtasidagi oldi-sotdi shartnomasining tomoni emas.",
-            "StoreBox tovar sifati, mavjudligi, tavsifi, yetkazib berish, qaytarish va xaridorning do'konga nisbatan da'volari uchun javobgar emas.",
+            "Roʻyxatdan oʻtish, telefonni tasdiqlash (SMS), doʻkon yaratish yoki paneldan foydalanish ushbu ofertaga murojaat paytida Oʻzbekiston Respublikasi qonunlariga muvofiq qabul qilish hisoblanadi.",
+            "Agar rozi boʻlmasangiz — StoreBoxdan foydalanmang.",
           ],
         },
         {
-          heading: "Pul va soliqlar — sotuvchi javobgarligi",
+          heading: "Tomonlar roli",
           paragraphs: [
-            "Do'kon va uning xaridorlari o'rtasidagi barcha hisob-kitoblar to'g'ridan-to'g'ri — do'konning o'z rekvizitlari yoki to'lov vositalari (sotuvchi merchanti) orqali amalga oshadi.",
-            "Do'kon egasi soliq to'lash, hujjatlar va Oʻzbekiston Respublikasi qonunlariga rioya qilish uchun mustaqil javobgardir.",
+            "StoreBox operatori xaridorlarga sotuvchi va yetkazib beruvchi emas (kuryer chaqirilmaydi).",
+            "Siz — sotuvchi: tovar, narx, tavsif, toʻlov, topshirish/kuryer, qaytarish, soliqlar va xaridor daʼvolari javobgarligingizda.",
+            "Vitrinadagi manzil yoki olish punkti maʼlumotlari sizga uzatiladi; kuryer yoki olishni oʻzingiz tashkil qilasiz.",
           ],
         },
         {
-          heading: "Taqiqlangan kontent",
+          heading: "Akkaunt va xavfsizlik",
           paragraphs: [
-            "Oʻzbekiston qonunlari bilan cheklangan yoki taqiqlangan tovar va xizmatlarni sotish mumkin emas: qurol, giyohvand moddalar, soxta hujjatlar, pirat kontent va boshqa taqiqlangan toifalar.",
-            "Buzilishda hisob darhol bloklanadi, tarif va bog'liq to'lovlar qaytarilmaydi.",
+            "Ism, telefon, parol ishlatiladi; email soʻralishi mumkin. Kirish va akkaunt ostidagi harakatlar uchun javobsiz.",
+            "Kirishni berish, himoyani aylanib oʻtish yoki nomuvofiq foydalanish taqiqlanadi.",
           ],
         },
         {
-          heading: "Tariflar va to'lov",
+          heading: "Tariflar va platforma toʻlovi",
           paragraphs: [
-            "Pullik tariflar xarid paytidagi narx bo'yicha to'lanadi. Qonun talab qilmasa, to'lovlar odatda qaytarilmaydi.",
+            "Pullik tariflar toʻlov paytidagi narx boʻyicha. StoreBox uchun inPAY va boshqalar orqali toʻlash mumkin.",
+            "Tarif toʻlovi odatda qaytarilmaydi, qonunda boshqacha nazarda tutilmagan hollar bundan mustasno. Toʻlanmagan yoki tugagan tarif funksiyalarni cheklashi mumkin.",
+          ],
+        },
+        {
+          heading: "Taqiqlangan",
+          paragraphs: [
+            "Oʻzbekiston qonunlari bilan taqiqlangan yoki cheklangan tovar/xizmatlarni sotish mumkin emas.",
+            "Buzilishda akkaunt darhol bloklanishi va tarif puli qaytarilmasligi mumkin.",
+          ],
+        },
+        {
+          heading: "Kontent va litsenziya",
+          paragraphs: [
+            "Yuklangan kontent huquqlari sizda. Operatorga doʻkonni koʻrsatish uchun noeksklyuziv litsenziya beriladi.",
+            "Kontent uchinchi shaxslar huquqlarini buzmasligini kafolatlaysiz.",
+          ],
+        },
+        {
+          heading: "Xaridor maʼlumotlari",
+          paragraphs: [
+            "Doʻkoningizdagi buyurtmalar uchun xaridor maʼlumotlarini qayta ishlash maqsadlarini siz belgilaysiz; StoreBox texnik vositachi sifatida qayta ishlaydi.",
+            "Qonunga muvofiq xaridorlar uchun vitrinada aniq siyosat eʼlon qilishingiz kerak.",
+          ],
+        },
+        {
+          heading: "Javobgarlik cheklovi",
+          paragraphs: [
+            "Operator Telegram, toʻlov tizimlari, xarita provayderlari yoki tarmoqlardagi uzilishlar uchun odatiy nazoratdan tashqari javobgar emas.",
+            "Javobgarlik soʻnggi toʻlangan tarif miqdori bilan cheklanishi mumkin, majburiy qoida bundan mustasno.",
+          ],
+        },
+        {
+          heading: "Oʻzgarishlar va huquq",
+          paragraphs: [
+            "Oferta yangilanishi mumkin; sanasi — joriy versiya. Davom etgan foydalanish yangi versiyaga rozilik.",
+            "Oʻzbekiston Respublikasi qonunlari qoʻllaniladi.",
           ],
         },
         {
           heading: "Aloqa",
           paragraphs: [
-            "Oferta bo'yicha savollar: hello@storebox.uz.",
+            `Savollar: ${PLATFORM_OPERATOR.email} yoki Telegram ${PLATFORM_OPERATOR.telegramHandle}.`,
           ],
         },
       ],
@@ -60,69 +101,72 @@ export const legalUz: LegalBundle = {
     privacy: {
       slug: "privacy",
       title: "Maxfiylik siyosati",
-      intro:
-        "Ushbu siyosat StoreBox qanday shaxsiy ma'lumotlarni, qaysi maqsadda qayta ishlashini va sizning imkoniyatlaringizni tushuntiradi.",
-      updated: "2026-11-18",
+      intro: "StoreBox operatori sotuvchilar va platformadan oʻtadigan maʼlumotlarni qanday qayta ishlaydi.",
+      updated: UPDATED,
       sections: [
         {
-          heading: "Qayta ishlanadigan ma'lumotlar",
+          heading: "Nazoratchi",
+          paragraphs: platformContactBlock("uz"),
+        },
+        {
+          heading: "Qayta ishlanadigan maʼlumotlar",
           paragraphs: [
-            "Hisob ma'lumotlari (ism, email, telefon), do'kon sozlamalari, katalog kontenti va bot orqali kelgan buyurtma ma'lumotlari.",
-            "Qurilma turi, IP va taxminiy joylashuv kabi texnik ma'lumotlar xavfsizlik va barqarorlik uchun qayta ishlanishi mumkin.",
+            "Sotuvchi akkaunti: ism, telefon, email, parol xeshi, doʻkon sozlamalari.",
+            "Katalog, narx, media, yetkazish va toʻlov sozlamalari, Telegram bot.",
+            "Doʻkondagi buyurtmalar: tarkib, summalar, toʻlov usuli, manzil yoki olish punkti — sotuvchiga.",
+            "StoreBox billing: tarif toʻlovlari.",
+            "Texnik: IP, qurilma, sessiya cookie, xavfsizlik jurnallari.",
           ],
         },
         {
           heading: "Maqsadlar",
           paragraphs: [
-            "Ma'lumotlar platformani ishlatish, buyurtmalarni qayta ishlash, sotuvchilarni qo'llab-quvvatlash, mahsulotni yaxshilash va qonuniy majburiyatlar uchun kerak.",
+            "StoreBoxni taqdim etish, roʻyxatdan oʻtkazish (SMS), billing, qonuniy talablar, qoʻllab-quvvatlash va mahsulotni yaxshilash.",
           ],
         },
         {
-          heading: "Ulashish",
+          heading: "Subprovayderlar",
           paragraphs: [
-            "Shaxsiy ma'lumotlarni sotmaymiz. Cheklangan ulashish hosting, pochta yoki analitika provayderlari bilan shartnoma asosida bo'lishi mumkin.",
-            "Buyurtma ma'lumotlari buyurtma berilgan do'kon egasiga ko'rinadi.",
+            "Faqat xizmat uchun: hosting, Cloudflare, USMS (SMS), inPAY (tarif), Telegram, Yandex (manzil taklifi/geokod — yetkazish emas).",
+            "Maʼlumot sotilmaydi. Buyurtma maʼlumoti doʻkon egasiga ochiq.",
           ],
         },
         {
           heading: "Saqlash",
-          paragraphs: [
-            "Hisob faol ekanligi davomida va huquqiy, soliq yoki nizoli holatlar uchun zarur muddat saqlaymiz, so'ng o'chiramiz yoki anonimlashtiramiz.",
-          ],
+          paragraphs: ["Akkaunt faol payti va qoniy muddatlar boʻyicha, keyin oʻchirish yoki anonimlashtirish."],
         },
         {
           heading: "Huquqlaringiz",
           paragraphs: [
-            "Amal qiladigan hollarda shaxsiy ma'lumotlarga kirish, tuzatish yoki o'chirishni so'rashingiz mumkin. hello@storebox.uz.",
+            `Soʻrovlar: ${PLATFORM_OPERATOR.email} yoki Telegram ${PLATFORM_OPERATOR.telegramHandle}.`,
           ],
+        },
+        {
+          heading: "Xavfsizlik",
+          paragraphs: ["HTTPS, maxfiy kalitlar alohida, sezgir maydonlar jurnallarda yashiriladi."],
         },
       ],
     },
     cookies: {
       slug: "cookies",
-      title: "Cookie bildirishnomasi",
-      intro:
-        "Ushbu bildirishnoma StoreBox sayti va panelidagi cookie va o'xshash texnologiyalarni tavsiflaydi.",
-      updated: "2026-11-18",
+      title: "Cookie haqida",
+      intro: "storebox.com.uz va sotuvchi panelidagi cookie.",
+      updated: UPDATED,
       sections: [
         {
-          heading: "Nimalardan foydalanamiz",
+          heading: "Zarur cookie",
           paragraphs: [
-            "Majburiy cookie kirish, til tanlovi va sessiya himoyasi uchun kerak.",
-            "Ixtiyoriy analitika mahsulotdan foydalanishni umumiy ko'rinishda tushunishga yordam beradi va faqat ruxsat etilgan joylarda ishlatiladi.",
+            "`storebox-locale`, `storebox_access`, `storebox_refresh`, `storebox-session`.",
+            "Ularsiz kirish va panel ishlamaydi.",
           ],
         },
         {
-          heading: "Boshqaruv",
-          paragraphs: [
-            "Brauzerda cookie'larni tozalash yoki bloklash mumkin. Majburiy cookie'siz ba'zi funksiyalar ishlamaydi.",
-          ],
+          heading: "Boshqarish",
+          paragraphs: ["Brauzerda oʻchirish mumkin — qayta kirish kerak. Reklama cookie ishlatilmaydi."],
         },
         {
-          heading: "Qo'shimcha",
-          paragraphs: [
-            "Maxfiylik siyosatiga qarang. Savollar: hello@storebox.uz.",
-          ],
+          heading: "Bogʻliq",
+          paragraphs: [`Maxfiylik siyosatiga qarang. ${PLATFORM_OPERATOR.email}.`],
         },
       ],
     },

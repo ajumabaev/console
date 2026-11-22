@@ -35,7 +35,7 @@ export type DeliveryBranch = {
 };
 
 const MAP_BRANCHES_KEY = "delivery:branches:map:all";
-/** Branches change rarely (BTS sync ~12h) — keep warm for the session. */
+/** Pickup branch directory — session cache TTL. */
 const MAP_BRANCHES_STALE_MS = 30 * 60 * 1000;
 
 export async function fetchDeliveryRegions(): Promise<DeliveryRegion[]> {
@@ -64,7 +64,7 @@ export function peekMapBranches(): DeliveryBranch[] | undefined {
   return peekQueryCache<DeliveryBranch[]>(MAP_BRANCHES_KEY);
 }
 
-/** No-op — StoreBox market has no BTS branch directory (shopper picks own location). */
+/** No-op — branch directory prefetch disabled when empty. */
 export function prefetchMapBranches(): void {
   /* intentionally empty */
 }

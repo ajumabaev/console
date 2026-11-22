@@ -5,7 +5,7 @@ export const landingRu: LandingContent = {
     title: "StoreBox: платформа Телеграм-магазина",
     description:
       "Выведите товары в продажу и принимайте заказы автоматически. Создайте свой Телеграм-магазин за несколько минут.",
-    siteUrl: "https://storebox.uz",
+    siteUrl: "https://storebox.com.uz",
   },
   header: {
     logoAlt: "StoreBox",
@@ -235,8 +235,8 @@ export const landingRu: LandingContent = {
         },
         {
           channel: "email",
-          label: "asadbek@jumaabev.com",
-          href: "mailto:asadbek@jumaabev.com",
+          label: "asadbek@jumabaev.com",
+          href: "mailto:asadbek@jumabaev.com",
         },
       ],
     },
@@ -244,8 +244,10 @@ export const landingRu: LandingContent = {
       copyright: "© 2026 StoreBox",
       termsLabel: "Условия использования",
       privacyLabel: "Политика конфиденциальности",
+      cookiesLabel: "Уведомление о cookie",
       terms: "/terms",
       privacy: "/privacy",
+      cookies: "/cookies",
     },
   },
 };

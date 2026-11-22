@@ -45,7 +45,7 @@ export function PickupBranchConfirmSheet({
   const etaDate = formatCheckoutEtaLabel(locale);
 
   return (
-    <ActionSheet open={open} onClose={onClose} title={t.pickupPointBts}>
+    <ActionSheet open={open} onClose={onClose} title={t.pickupPointLabel}>
       {branch ? (
         <div className="space-y-6 pb-1">
           <div className="space-y-4">

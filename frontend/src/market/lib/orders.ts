@@ -144,7 +144,7 @@ export function orderStatusKey(status: string): string {
 /** Default approximate arrival window shown at checkout / orders. */
 export const ORDER_ETA_DAYS = 15;
 
-/** Split BTS “Рабочие дни” into label/value rows (no raw ; / : clutter). */
+/** Split working-hours text into label/value rows (no raw ; / : clutter). */
 export function parseBranchHoursRows(hoursText: string): { label: string; value: string }[] {
   const raw = (hoursText || "").trim();
   if (!raw) return [];

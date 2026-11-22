@@ -1,4 +1,4 @@
-/** Persist BTS pickup selection across visits (last chosen branch) — per account. */
+/** Persist pickup point selection across visits — per account. */
 
 import { getActiveAccountId, scopedStorageKey } from "@/market/lib/account-local-state";
 import { legacyStorageKey } from "@/market/lib/storage-migrate";

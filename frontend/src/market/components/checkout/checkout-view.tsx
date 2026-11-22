@@ -53,7 +53,7 @@ import { usePathname } from "next/navigation";
 const PAID_PAYMENT_STATUSES = new Set(["succeeded", "paid", "success"]);
 const PAYMENT_POLL_MAX_MS = 5 * 60 * 1000;
 
-type ShipMethod = "bts_pickup" | "courier";
+type ShipMethod = "pickup_point" | "courier";
 type ErrorField =
   | "firstName"
   | "email"
@@ -466,7 +466,7 @@ export function CheckoutView() {
       }
       return true;
     }
-    if (method !== "bts_pickup") {
+    if (method !== "pickup_point") {
       fail(t.requiredField, ["method"]);
       return false;
     }
@@ -499,7 +499,7 @@ export function CheckoutView() {
       city: pickup?.city_name || "",
       line1,
       line2: "",
-      delivery_method: "bts_pickup",
+      delivery_method: "pickup_point",
       region_code: pickup?.region_code || "",
       region_name: pickup?.region_name || "",
       city_code: pickup?.city_code || "",
@@ -762,11 +762,11 @@ export function CheckoutView() {
                 </div>
               ) : null}
 
-              {method === "bts_pickup" ? (
+              {method === "pickup_point" ? (
                 <div className="mt-6 space-y-4">
                   <CheckoutDetailCard
                     icon={<MapPin weight="fill" size={20} />}
-                    label={t.pickupPointBts}
+                    label={t.pickupPointLabel}
                     value={pickupValue}
                     detail={pickupAddress || t.pickupHoldDays}
                     invalid={

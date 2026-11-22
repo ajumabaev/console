@@ -101,7 +101,7 @@ export function PickupPickerView() {
     };
   }, []);
 
-  // Open confirm after BTS search → map focus (once branches are ready).
+  // Open confirm after branch search → map focus (once branches are ready).
   useEffect(() => {
     if (!pendingConfirmCode || branches.length === 0) return;
     const branch = branches.find((row) => row.code === pendingConfirmCode);
@@ -210,7 +210,7 @@ export function PickupPickerView() {
         >
           <MagnifyingGlass weight="regular" size={18} className="shrink-0 text-muted" aria-hidden />
           <span className="truncate">
-            {mapDead || !mapKey ? t.pickupSearchPlaceholderBts : t.pickupSearchPlaceholder}
+            {mapDead || !mapKey ? t.pickupSearchPlaceholderBranch : t.pickupSearchPlaceholder}
           </span>
         </button>
       </nav>

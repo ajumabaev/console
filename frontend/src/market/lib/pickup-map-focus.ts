@@ -5,7 +5,7 @@ export type PickupMapFocus = {
   lng: number;
   zoom?: number;
   label?: string;
-  /** When set, open confirm ActionSheet for this BTS branch after focus. */
+  /** When set, open confirm ActionSheet for this branch after focus. */
   branchCode?: string;
 };
 

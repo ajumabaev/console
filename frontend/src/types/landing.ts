@@ -104,8 +104,10 @@ export type LandingContent = {
       copyright: string;
       termsLabel: string;
       privacyLabel: string;
+      cookiesLabel: string;
       terms: string;
       privacy: string;
+      cookies: string;
     };
   };
 };

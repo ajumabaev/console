@@ -27,6 +27,7 @@ const contactIcons: Record<
 export function Footer({ content, logoAlt, homeHref, locale }: FooterProps) {
   const termsHref = resolveHref(content.legal.terms, locale);
   const privacyHref = resolveHref(content.legal.privacy, locale);
+  const cookiesHref = resolveHref(content.legal.cookies, locale);
 
   return (
     <footer className="bg-surface">
@@ -108,6 +109,9 @@ export function Footer({ content, logoAlt, homeHref, locale }: FooterProps) {
               </Link>
               <Link href={privacyHref} className="hover:text-ink">
                 {content.legal.privacyLabel}
+              </Link>
+              <Link href={cookiesHref} className="hover:text-ink">
+                {content.legal.cookiesLabel}
               </Link>
             </div>
           </div>

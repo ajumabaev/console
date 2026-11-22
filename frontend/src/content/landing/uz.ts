@@ -5,7 +5,7 @@ export const landingUz: LandingContent = {
     title: "StoreBox: Telegram-do'kon platformasi",
     description:
       "Mahsulotlaringizni sotuvga chiqaring va buyurtmalarni avtomatik qabul qiling. O'z Telegram-do'koningizni bir necha daqiqada yarating.",
-    siteUrl: "https://storebox.uz",
+    siteUrl: "https://storebox.com.uz",
   },
   header: {
     logoAlt: "StoreBox",
@@ -235,8 +235,8 @@ export const landingUz: LandingContent = {
         },
         {
           channel: "email",
-          label: "asadbek@jumaabev.com",
-          href: "mailto:asadbek@jumaabev.com",
+          label: "asadbek@jumabaev.com",
+          href: "mailto:asadbek@jumabaev.com",
         },
       ],
     },
@@ -244,8 +244,10 @@ export const landingUz: LandingContent = {
       copyright: "© 2026 StoreBox",
       termsLabel: "Foydalanish shartlari",
       privacyLabel: "Maxfiylik siyosati",
+      cookiesLabel: "Cookie haqida",
       terms: "/terms",
       privacy: "/privacy",
+      cookies: "/cookies",
     },
   },
 };

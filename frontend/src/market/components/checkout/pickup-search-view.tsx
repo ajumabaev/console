@@ -67,7 +67,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
   const modeRef = useRef<PickupPlacesMode>("yandex");
 
   const [mode, setMode] = useState<PickupPlacesMode>(() =>
-    !mapKey || !yandexPlacesConfigured ? "bts" : "yandex",
+    !mapKey || !yandexPlacesConfigured ? "branch" : "yandex",
   );
   const [draft, setDraft] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery.trim());
@@ -86,7 +86,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
   const searchPending = draftTrim !== query;
   const searching = query.length >= 2;
   const filled = draft.length > 0;
-  const activeItems = mode === "bts" ? branchItems : placeItems;
+  const activeItems = mode === "branch" ? branchItems : placeItems;
   const showBusy =
     picking ||
     (searchPending && draftTrim.length >= 2 && activeItems.length === 0) ||
@@ -100,8 +100,8 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
     !pendingBranch;
 
   const placeholder =
-    mode === "bts" ? t.pickupSearchPlaceholderBts : t.pickupSearchPlaceholder;
-  const hint = mode === "bts" ? t.pickupSearchHintBts : t.pickupSearchHint;
+    mode === "branch" ? t.pickupSearchPlaceholderBranch : t.pickupSearchPlaceholder;
+  const hint = mode === "branch" ? t.pickupSearchHintBranch : t.pickupSearchHint;
 
   const clearSearch = useCallback(() => {
     setDraft("");
@@ -222,7 +222,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
 
     const requestId = ++requestIdRef.current;
 
-    if (mode === "bts") {
+    if (mode === "branch") {
       setPlaceItems([]);
       const cached = peekQueryCache<DeliveryBranch[]>(branchSearchCacheKey(query));
       if (cached) {
@@ -234,12 +234,12 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
 
       void searchDeliveryBranches(query, { pageSize: 20 })
         .then((res) => {
-          if (requestId !== requestIdRef.current || modeRef.current !== "bts") return;
+          if (requestId !== requestIdRef.current || modeRef.current !== "branch") return;
           writeQueryCache(branchSearchCacheKey(query), res.items);
           setBranchItems(res.items);
         })
         .catch(() => {
-          if (requestId !== requestIdRef.current || modeRef.current !== "bts") return;
+          if (requestId !== requestIdRef.current || modeRef.current !== "branch") return;
           if (!peekQueryCache<DeliveryBranch[]>(branchSearchCacheKey(query))) {
             setBranchItems([]);
           }
@@ -250,7 +250,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
       return;
     }
 
-    // Yandex-only list — never mix with BTS.
+    // Yandex-only list — never mix with branch directory.
     setBranchItems([]);
     const cached = peekQueryCache<PlaceSuggestItem[]>(
       suggestCacheKey(query, userLoc?.lat, userLoc?.lng),
@@ -274,11 +274,11 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
       })
       .catch((err) => {
         if (requestId !== requestIdRef.current || modeRef.current !== "yandex") return;
-        // Sticky BTS only on confirmed Geosuggest outage — not empty results / network blips.
+        // Sticky branch search only on confirmed Geosuggest outage.
         if (err instanceof ClientApiError && err.code === "PLACES_UNAVAILABLE") {
           markPlacesYandexDead();
           setPlaceItems([]);
-          setMode("bts");
+          setMode("branch");
           return;
         }
       })
@@ -290,9 +290,9 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
   const pickPlace = async (item: PlaceSuggestItem) => {
     if (picking) return;
     if (!mapAvailable) {
-      // Suggest mode without a usable map — stick to BTS search instead of a no-op.
+      // Without a usable map — use branch directory search.
       markPlacesYandexDead();
-      setMode("bts");
+      setMode("branch");
       return;
     }
     setPicking(true);
@@ -317,7 +317,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
     } catch (err) {
       if (err instanceof ClientApiError && err.code === "PLACES_UNAVAILABLE") {
         markPlacesYandexDead();
-        setMode("bts");
+        setMode("branch");
       }
       setPicking(false);
     }
@@ -427,7 +427,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
               icon={<MapPin weight="duotone" size={34} />}
               description={t.pickupSearchEmpty}
             />
-          ) : mode === "bts" ? (
+          ) : mode === "branch" ? (
             <ul className="divide-y divide-stone/80">
               {branchItems.map((branch) => (
                 <li key={branch.code}>
