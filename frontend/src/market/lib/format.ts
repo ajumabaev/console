@@ -73,3 +73,12 @@ export function formatUsdMoney(
 ): string {
   return formatMoney(amountUsd, currency, rates ?? undefined, locale);
 }
+
+/** Format a store-native catalog/cart amount (no FX conversion). */
+export function formatStoreMoney(
+  amount: string | number | undefined | null,
+  currency: string,
+  locale: Locale = "en",
+): string {
+  return formatMoney(amount, currency, undefined, locale);
+}

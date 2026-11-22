@@ -23,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 export function CartView() {
   const { locale } = useClientLocale();
   const copy = dictionaries[locale];
-  const { formatUsd } = useDisplayCurrency();
+  const { formatPrice, currency } = useDisplayCurrency();
   const router = useLocalizedRouter();
   const { cart, count, loading, setQuantity } = useCart();
   const [selected, setSelected] = useState<number[]>([]);
@@ -60,8 +60,12 @@ export function CartView() {
   );
   const selectedQty = selectedItems.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
   const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selected.includes(id));
-  const subtotal = selectedItems.reduce((sum, item) => sum + Number(item.line_total_usd || 0), 0);
-  const shipping = selectedItems.length === 0 ? 0 : Number(cart.shipping_usd || 0);
+  const subtotal = selectedItems.reduce(
+    (sum, item) => sum + Number(item.line_total ?? item.line_total_usd ?? 0),
+    0,
+  );
+  const shipping =
+    selectedItems.length === 0 ? 0 : Number(cart.shipping ?? cart.shipping_usd ?? 0);
   const shippingFree = shipping <= 0;
   const total = subtotal + shipping;
   const canCheckout = !loading && count > 0 && selectedItems.length > 0;
@@ -120,7 +124,7 @@ export function CartView() {
     loading: busy,
     onClick: onCheckoutClick,
     detail: copy.total,
-    detailValue: formatUsd(total),
+    detailValue: formatPrice(total, currency),
     keepTabs: true,
   });
 

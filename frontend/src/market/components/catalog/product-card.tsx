@@ -7,6 +7,7 @@ import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/locali
 import { ProductCardSkeleton } from "@/market/components/ui/skeleton";
 import { mediaUrl, type ProductCard as ProductCardData } from "@/market/lib/catalog";
 import { observeProductPrefetch, prefetchProductIntent, warmProductHeroImages } from "@/market/lib/prefetch-product";
+import { productListPrice } from "@/market/lib/money";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
 export function ProductCard({
@@ -17,7 +18,8 @@ export function ProductCard({
   /** @deprecated Prefer profile/guest display currency via useDisplayCurrency. */
   currency?: string;
 }) {
-  const { formatUsd } = useDisplayCurrency();
+  const { formatPrice } = useDisplayCurrency();
+  const { amount, currency: priceCurrency } = productListPrice(product);
   const router = useLocalizedRouter();
   const rootRef = useRef<HTMLElement>(null);
   const src = mediaUrl(product.cover);
@@ -62,9 +64,9 @@ export function ProductCard({
           )}
         </div>
         <div className="mt-3 space-y-1 text-left sm:mt-4 sm:space-y-1.5">
-          {product.price_from_usd ? (
+          {amount !== "0" ? (
             <p className="font-display text-[15px] font-bold leading-snug tracking-tight text-ink sm:text-[16px]">
-              {formatUsd(product.price_from_usd)}
+              {formatPrice(amount, priceCurrency)}
             </p>
           ) : null}
           <h3 className="font-sans text-[13px] font-medium tracking-wide text-muted sm:text-[14px]">

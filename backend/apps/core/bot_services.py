@@ -54,6 +54,12 @@ def _guard_bot_lifecycle_rate(store_id: int) -> None:
         )
 
 
+_WEBAPP_CTA: dict[str, str] = {
+    "en": "Open",
+    "ru": "Открыть",
+    "uz": "Ochish",
+}
+
 _LOCALIZED_DEFAULTS: dict[str, dict[str, str]] = {
     "en": {
         "start_description": "Hello",
@@ -61,6 +67,7 @@ _LOCALIZED_DEFAULTS: dict[str, dict[str, str]] = {
             "Online store in Telegram. Catalog, cart and checkout in one place."
         ),
         "welcome": "Hello, {user.first_name} {user.last_name}!",
+        "webapp_cta": _WEBAPP_CTA["en"],
     },
     "ru": {
         "start_description": "Привет",
@@ -68,6 +75,7 @@ _LOCALIZED_DEFAULTS: dict[str, dict[str, str]] = {
             "Онлайн-магазин в Telegram. Каталог, корзина и оформление заказа в одном месте."
         ),
         "welcome": "Здравствуйте, {user.first_name} {user.last_name}!",
+        "webapp_cta": _WEBAPP_CTA["ru"],
     },
     "uz": {
         "start_description": "Salom",
@@ -75,8 +83,10 @@ _LOCALIZED_DEFAULTS: dict[str, dict[str, str]] = {
             "Telegramdagi onlayn do‘kon. Katalog, savat va buyurtma bir joyda."
         ),
         "welcome": "Assalomu alaykum, {user.first_name} {user.last_name}!",
+        "webapp_cta": _WEBAPP_CTA["uz"],
     },
 }
+
 
 _LEGACY_START_DESCRIPTIONS = frozenset(
     {
@@ -111,6 +121,12 @@ def _resolve_store_locale(store: Store) -> str:
     if owner is not None:
         return _normalize_locale(getattr(owner.user, "locale", None))
     return "en"
+
+
+def webapp_cta_for_store(store: Store) -> str:
+    """Menu / welcome inline label for the storefront Mini App."""
+    bundle = _defaults_for_locale(_resolve_store_locale(store))
+    return (bundle.get("webapp_cta") or _WEBAPP_CTA["en"])[:64]
 
 
 def _mask_token(_last4: str, has_token: bool) -> str:

@@ -48,7 +48,7 @@ export function CartSummary({
 }) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
-  const { formatUsd } = useDisplayCurrency();
+  const { formatPrice, currency } = useDisplayCurrency();
 
   return (
     <div className="w-full">
@@ -57,15 +57,15 @@ export function CartSummary({
       </h2>
 
       <div className="mt-8 space-y-5">
-        <DetailRow label={cartItemsLabel(t, locale, itemCount)} value={formatUsd(subtotal)} />
+        <DetailRow label={cartItemsLabel(t, locale, itemCount)} value={formatPrice(subtotal, currency)} />
         <DetailRow
           label={t.shipping}
-          value={shippingFree ? t.shippingComplimentary : formatUsd(shipping)}
+          value={shippingFree ? t.shippingComplimentary : formatPrice(shipping, currency)}
         />
       </div>
 
       <div className="mt-8 border-t border-ink/10 pt-6">
-        <DetailRow large label={totalLabel || t.total} value={formatUsd(total)} />
+        <DetailRow large label={totalLabel || t.total} value={formatPrice(total, currency)} />
       </div>
     </div>
   );

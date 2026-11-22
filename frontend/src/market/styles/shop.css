@@ -72,6 +72,8 @@
     scroll-behavior: auto !important;
     min-width: 0 !important;
     overscroll-behavior-x: none;
+    background-color: #ffffff;
+    color-scheme: light;
   }
 
   html:has(.market-root) {
@@ -95,10 +97,6 @@
     overscroll-behavior: none;
   }
 
-  /* Native scrollbars follow Telegram theme; app chrome stays light. */
-  html.tg-webapp[data-tg-color-scheme="dark"]:has(.market-root) {
-    color-scheme: dark;
-  }
 
   .market-root {
     margin: 0;

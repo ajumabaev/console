@@ -94,7 +94,7 @@ const StatusIcon = {
 } as const;
 
 function matchesTab(status: ProductStatusKey, stock: number, tab: ProductTabKey): boolean {
-  if (tab === "all") return status !== "archived";
+  if (tab === "all") return true;
   if (tab === "inStock") {
     return (
       status === "active" &&

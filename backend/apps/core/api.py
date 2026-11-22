@@ -573,9 +573,10 @@ def public_activity_events(request: HttpRequest, slug: str, body: PublicActivity
     from . import customer_tracking_services
 
     store = resolve_public_store(slug)
+    init_data = (body.telegram_init_data or "").strip() or _telegram_init_from_request(request)
     customer = customer_tracking_services.resolve_customer_for_activity(
         store,
-        telegram_init_data=body.telegram_init_data,
+        telegram_init_data=init_data or None,
     )
     payload = customer_tracking_services.ingest_public_activity_events(
         store,

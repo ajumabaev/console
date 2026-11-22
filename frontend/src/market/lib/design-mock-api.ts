@@ -50,10 +50,9 @@ const MOCK_ME: AuthUser = {
   telegram_last_name: "Client",
 };
 
-const MOCK_UZS_RATE = 12500;
-
-function usdToUzs(amountUsd: string | number): string {
-  return String(Math.round(Number(amountUsd) * MOCK_UZS_RATE));
+/** Store-native amounts (UZS) — same semantics as production cart/catalog. */
+function uzs(amount: string | number): string {
+  return String(Math.round(Number(amount)));
 }
 
 function daysAgo(days: number): string {
@@ -68,11 +67,11 @@ const MOCK_ORDERS: Order[] = [
     number: "12394930-0009",
     status: "fulfilling",
     currency: "UZS",
-    subtotal: usdToUzs(188),
+    subtotal: uzs(2_350_000),
     shipping: "0",
     tax: "0",
     discount: "0",
-    total: usdToUzs(188),
+    total: uzs(2_350_000),
     expires_at: null,
     paid_at: daysAgo(1),
     created_at: daysAgo(1),
@@ -88,8 +87,8 @@ const MOCK_ORDERS: Order[] = [
         sku: "SB-SILK-01",
         name: "Silk Blouse",
         quantity: 1,
-        unit_price: usdToUzs(120),
-        line_total: usdToUzs(120),
+        unit_price: uzs(1_500_000),
+        line_total: uzs(1_500_000),
         snapshot: {
           product_slug: "silk-blouse",
           size: "M",
@@ -101,8 +100,8 @@ const MOCK_ORDERS: Order[] = [
         sku: "SB-ACC-01",
         name: "Gold Hoops",
         quantity: 1,
-        unit_price: usdToUzs(68),
-        line_total: usdToUzs(68),
+        unit_price: uzs(850_000),
+        line_total: uzs(850_000),
         snapshot: {
           product_slug: "gold-hoops",
           size: "One size",
@@ -116,9 +115,9 @@ const MOCK_ORDERS: Order[] = [
     number: "12394930-0005",
     status: "completed",
     currency: "UZS",
-    subtotal: usdToUzs(240),
+    subtotal: uzs(3_000_000),
     shipping: "0",
-    total: usdToUzs(240),
+    total: uzs(3_000_000),
     paid_at: daysAgo(12),
     created_at: daysAgo(14),
     shipping_address: {
@@ -131,8 +130,8 @@ const MOCK_ORDERS: Order[] = [
         sku: "SB-BAG-01",
         name: "Leather Tote",
         quantity: 1,
-        unit_price: usdToUzs(240),
-        line_total: usdToUzs(240),
+        unit_price: uzs(3_000_000),
+        line_total: uzs(3_000_000),
         snapshot: {
           product_slug: "leather-tote",
           cover: { url: "/logo.svg" },
@@ -170,6 +169,8 @@ function serializeMockCart(): CartPayload {
     unavailable: row.unavailable,
     name: row.name,
     product_slug: row.product_slug,
+    unit_price: row.unit_price_usd,
+    line_total: row.line_total_usd,
     unit_price_usd: row.unit_price_usd,
     line_total_usd: row.line_total_usd,
     cover: row.cover,
@@ -179,12 +180,18 @@ function serializeMockCart(): CartPayload {
   }));
   const subtotal = items.reduce((sum, item) => sum + Number(item.line_total_usd || 0), 0);
   const shipping = items.length === 0 ? 0 : 0;
+  const subtotalS = money(subtotal);
+  const shippingS = money(shipping);
+  const totalS = money(subtotal + shipping);
   return {
     currency: mockCartCurrency,
     items,
-    subtotal_usd: money(subtotal),
-    shipping_usd: money(shipping),
-    total_usd: money(subtotal + shipping),
+    subtotal: subtotalS,
+    shipping: shippingS,
+    total: totalS,
+    subtotal_usd: subtotalS,
+    shipping_usd: shippingS,
+    total_usd: totalS,
   };
 }
 
@@ -307,7 +314,7 @@ export function designMockFetch<T>(
       existing.sku = sku;
       existing.name = name;
     } else {
-      const unit = 18;
+      const unit = 225_000;
       mockCartLines.push({
         id: mockLineSeq++,
         variant_id: variantId,
@@ -354,9 +361,9 @@ export function designMockFetch<T>(
       number: `12394930-${String(orderId).padStart(4, "0")}`,
       status: "fulfilling",
       currency: "UZS",
-      subtotal: usdToUzs(cart.subtotal_usd),
-      shipping: usdToUzs(cart.shipping_usd),
-      total: usdToUzs(cart.total_usd),
+      subtotal: cart.subtotal ?? cart.subtotal_usd,
+      shipping: cart.shipping ?? cart.shipping_usd,
+      total: cart.total ?? cart.total_usd,
       created_at: new Date().toISOString(),
       paid_at: new Date().toISOString(),
       expires_at: null,
@@ -372,8 +379,8 @@ export function designMockFetch<T>(
         sku: row.sku,
         name: row.name,
         quantity: row.quantity,
-        unit_price: usdToUzs(row.unit_price_usd),
-        line_total: usdToUzs(row.line_total_usd),
+        unit_price: row.unit_price ?? row.unit_price_usd,
+        line_total: row.line_total ?? row.line_total_usd,
         snapshot: {
           product_slug: row.product_slug,
           cover: row.cover || undefined,
@@ -412,9 +419,9 @@ export function designMockFetch<T>(
       number: `12394930-${String(orderId).padStart(4, "0")}`,
       status: "new",
       currency: "UZS",
-      subtotal: usdToUzs(cart.subtotal_usd),
-      shipping: usdToUzs(cart.shipping_usd),
-      total: usdToUzs(cart.total_usd),
+      subtotal: cart.subtotal ?? cart.subtotal_usd,
+      shipping: cart.shipping ?? cart.shipping_usd,
+      total: cart.total ?? cart.total_usd,
       created_at: new Date().toISOString(),
       expires_at: new Date(Date.now() + 30 * 60 * 1000).toISOString(),
       shipping_address: {
@@ -429,8 +436,8 @@ export function designMockFetch<T>(
         sku: row.sku,
         name: row.name,
         quantity: row.quantity,
-        unit_price: usdToUzs(row.unit_price_usd),
-        line_total: usdToUzs(row.line_total_usd),
+        unit_price: row.unit_price ?? row.unit_price_usd,
+        line_total: row.line_total ?? row.line_total_usd,
         snapshot: {
           product_slug: row.product_slug,
           cover: row.cover || undefined,

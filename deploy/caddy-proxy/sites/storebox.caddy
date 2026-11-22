@@ -25,6 +25,7 @@ storebox.com.uz, *.storebox.com.uz {
 		fail_duration 10s
 		transport http {
 			dial_timeout 5s
+			# Next.js RSC soft-nav in Telegram WebView — avoid premature upstream cuts
 			response_header_timeout 120s
 		}
 	}

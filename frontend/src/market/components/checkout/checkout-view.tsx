@@ -164,7 +164,7 @@ export function CheckoutView() {
   );
   const paymentsEnabled = hasEnabledPaymentMethods(checkoutPaymentMethods);
   const { cart, loading: cartLoading, refresh: refreshCart, flushPending } = useCart();
-  const { currency, formatUsd } = useDisplayCurrency();
+  const { currency, formatPrice } = useDisplayCurrency();
   const router = useLocalizedRouter();
   const idempotency = useRef(
     typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `chk-${Date.now()}`,
@@ -321,8 +321,8 @@ export function CheckoutView() {
     (sum, item) => sum + (Number(item.quantity) || 0),
     0,
   );
-  const liveSubtotal = Number(cart.subtotal_usd || 0);
-  const liveShipping = Number(cart.shipping_usd || 0);
+  const liveSubtotal = Number(cart.subtotal ?? cart.subtotal_usd ?? 0);
+  const liveShipping = Number(cart.shipping ?? cart.shipping_usd ?? 0);
   const liveTotal = liveSubtotal + liveShipping;
 
   const availableItems = holdSnapshot?.items ?? liveAvailableItems;
@@ -683,7 +683,7 @@ export function CheckoutView() {
     loading: busy || holdingCheckout,
     onClick: onPayClick,
     detail: t.amountDue,
-    detailValue: formatUsd(total),
+    detailValue: formatPrice(total, currency),
     stack: true,
   });
 

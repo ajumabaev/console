@@ -41,6 +41,10 @@ export type ProductCard = {
   brand?: { slug: string; name: string } | null;
   category?: { slug: string; name: string } | null;
   cover: MediaPayload;
+  /** Store-native list price (UZS on prod). */
+  price?: string | null;
+  currency?: string;
+  /** Legacy alias — same numeric value as `price`, not USD. */
   price_from_usd: string | null;
   in_stock?: boolean;
   is_featured?: boolean;
@@ -50,6 +54,7 @@ export type ProductVariant = {
   id: number;
   sku: string;
   options: Record<string, string | boolean | number>;
+  price?: string;
   price_usd: string;
   compare_at_usd?: string | null;
   available: number;

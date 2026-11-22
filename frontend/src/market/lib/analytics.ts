@@ -1,6 +1,7 @@
 "use client";
 
 import { browserApiPath } from "@/market/lib/api-path";
+import { getTelegramInitData } from "@/market/lib/telegram-webapp";
 
 type AnalyticsEvent = {
   type: string;
@@ -95,9 +96,11 @@ function writeQueue(events: AnalyticsEvent[]) {
 }
 
 function payloadBody(events: AnalyticsEvent[]) {
+  const telegramInitData = getTelegramInitData();
   return JSON.stringify({
     client_session_id: sessionId(),
     guest_id: guestId(),
+    ...(telegramInitData ? { telegram_init_data: telegramInitData } : {}),
     events: events.map((event) => ({
       type: event.type,
       at: event.at ?? nowIso(),
@@ -142,9 +145,15 @@ export async function flushAnalytics() {
       if (!ok) writeQueue([...events, ...readQueue()].slice(-40));
       return;
     }
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    const initData = getTelegramInitData();
+    if (initData) headers["X-Telegram-Init-Data"] = initData;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      headers,
       credentials: "same-origin",
       body,
       keepalive: true,

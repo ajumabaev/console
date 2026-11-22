@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 
 import { DEFAULT_CONTACT, type ContactChannels } from "@/market/lib/contact";
 import type { FxRates } from "@/market/lib/format";
@@ -58,9 +58,13 @@ const SiteConfigContext = createContext<SiteConfigValue>({
   yandexPlacesConfigured: false,
 });
 
+type SiteConfigUpdateContext = (patch: Partial<SiteConfigValue>) => void;
+
+const SiteConfigUpdateContext = createContext<SiteConfigUpdateContext | null>(null);
+
 export function SiteConfigProvider({
-  contact,
-  copy,
+  contact = DEFAULT_CONTACT,
+  copy = {},
   auth = DEFAULT_AUTH,
   defaultCurrency = "UZS",
   rates = DEFAULT_RATES,
@@ -71,28 +75,42 @@ export function SiteConfigProvider({
   yandexMapsApiKey = "",
   yandexPlacesConfigured = false,
   children,
-}: SiteConfigValue & { children: ReactNode }) {
+}: Partial<SiteConfigValue> & { children: ReactNode }) {
+  const [value, setValue] = useState<SiteConfigValue>({
+    contact,
+    copy,
+    auth,
+    defaultCurrency,
+    rates,
+    telegramBotUsername,
+    communityUrl,
+    maintenance,
+    paymentMethods,
+    yandexMapsApiKey,
+    yandexPlacesConfigured,
+  });
+
+  const update = useCallback((patch: Partial<SiteConfigValue>) => {
+    setValue((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  const ctx = useMemo(() => value, [value]);
+
   return (
-    <SiteConfigContext.Provider
-      value={{
-        contact,
-        copy,
-        auth,
-        defaultCurrency,
-        rates,
-        telegramBotUsername,
-        communityUrl,
-        maintenance,
-        paymentMethods,
-        yandexMapsApiKey,
-        yandexPlacesConfigured,
-      }}
-    >
-      {children}
-    </SiteConfigContext.Provider>
+    <SiteConfigUpdateContext.Provider value={update}>
+      <SiteConfigContext.Provider value={ctx}>{children}</SiteConfigContext.Provider>
+    </SiteConfigUpdateContext.Provider>
   );
 }
 
 export function useSiteConfig() {
   return useContext(SiteConfigContext);
+}
+
+export function useSiteConfigUpdater(): SiteConfigUpdateContext {
+  const ctx = useContext(SiteConfigUpdateContext);
+  if (!ctx) {
+    throw new Error("useSiteConfigUpdater must be used within SiteConfigProvider");
+  }
+  return ctx;
 }

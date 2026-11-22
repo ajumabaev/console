@@ -211,7 +211,8 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
     /\/me(?:\/|$|\?)/.test(normalized) ||
     /\/cart(?:\/|$|\?)/.test(normalized) ||
     /\/checkout(?:\/|$|\?)/.test(normalized) ||
-    /\/orders(?:\/|$|\?)/.test(normalized);
+    /\/orders(?:\/|$|\?)/.test(normalized) ||
+    /\/activity(?:\/|$|\?)/.test(normalized);
   if (needsTelegram && typeof window !== "undefined") {
     const initData = getTelegramInitData();
     if (initData) headers.set("X-Telegram-Init-Data", initData);

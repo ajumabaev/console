@@ -36,8 +36,25 @@ export function buildPreferencePatch(user: {
   return Object.keys(patch).length ? patch : null;
 }
 
+const REFRESH_COOKIE_HINT = "storebox_refresh";
+
+function hasDashboardRefreshCookie(): boolean {
+  if (typeof document === "undefined") return false;
+  try {
+    return document.cookie.split(";").some((part) => part.trim().startsWith(`${REFRESH_COOKIE_HINT}=`));
+  } catch {
+    return false;
+  }
+}
+
+/** Telegram Mini App shoppers have GET-only `/public/store/{slug}/me` — no PATCH. */
+export function canPatchMarketProfile(): boolean {
+  return hasDashboardRefreshCookie();
+}
+
 /** Apply preference patch; returns updated user or null if nothing to do / failed upstream. */
 export async function syncUserPreferences(user: AuthUser): Promise<AuthUser | null> {
+  if (!canPatchMarketProfile()) return null;
   const patch = buildPreferencePatch(user);
   if (!patch) return null;
   return updateMe(patch);

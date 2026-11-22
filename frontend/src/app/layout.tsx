@@ -17,6 +17,7 @@ import { themeBootScript } from "@/lib/theme-boot-script";
 import {
   MARKET_LOCALE_BOOT,
   MARKET_POINTER_BOOT,
+  MARKET_SHOP_LIGHT_BOOT,
   MARKET_TG_SHELL,
 } from "@/market/lib/boot-scripts";
 
@@ -116,6 +117,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script
           {...CF_BOOT_SCRIPT_PROPS}
           dangerouslySetInnerHTML={{ __html: MARKET_LOCALE_BOOT }}
+        />
+        <script
+          {...CF_BOOT_SCRIPT_PROPS}
+          dangerouslySetInnerHTML={{ __html: MARKET_SHOP_LIGHT_BOOT }}
         />
         <script
           {...CF_BOOT_SCRIPT_PROPS}

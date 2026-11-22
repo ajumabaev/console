@@ -144,8 +144,8 @@ def set_my_commands(*, token: str, commands: list[dict[str, str]]) -> dict[str, 
     return _call(token, "setMyCommands", {"commands": commands})
 
 
-def set_chat_menu_button(*, token: str, web_app_url: str, text: str = "Open store") -> dict[str, Any]:
-    label = (text or "Open store").strip()[:64] or "Open store"
+def set_chat_menu_button(*, token: str, web_app_url: str, text: str = "Open") -> dict[str, Any]:
+    label = (text or "Open").strip()[:64] or "Open"
     return _call(
         token,
         "setChatMenuButton",

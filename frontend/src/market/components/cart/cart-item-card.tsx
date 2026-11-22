@@ -37,11 +37,11 @@ export function CartItemCard({
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const router = useLocalizedRouter();
-  const { formatUsd } = useDisplayCurrency();
+  const { formatPrice } = useDisplayCurrency();
   const unavailable = Boolean(item.unavailable);
   const src = mediaUrl(item.cover ?? undefined);
   const details = formatLineItemOptions(item.options_display, item.options, locale);
-  const price = formatUsd(item.line_total_usd);
+  const price = formatPrice(item.line_total ?? item.line_total_usd, _currency);
   const canOpen = Boolean(item.product_slug) && !unavailable;
 
   const openProduct = () => {

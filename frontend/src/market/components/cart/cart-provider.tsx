@@ -24,12 +24,13 @@ import {
   writeCartCache,
   type CartPayload,
 } from "@/market/lib/cart";
+import { normalizeCartPayload } from "@/market/lib/money";
 import { markQueryCacheStale } from "@/market/lib/query-cache";
 
 /** Idle before syncing coalesced intents to the backend. */
 const SYNC_IDLE_MS = 700;
 
-type AddMeta = { productSlug?: string; sku?: string; name?: string; unitPriceUsd?: string };
+type AddMeta = { productSlug?: string; sku?: string; name?: string; unitPrice?: string; unitPriceUsd?: string };
 
 type CartContextValue = {
   cart: CartPayload;
@@ -97,7 +98,7 @@ function withPendingOverlays(
       name: add.meta?.name || `Item ${add.variantId}`,
       productSlug: add.meta?.productSlug || "",
       sku: add.meta?.sku || "",
-      unitPriceUsd: add.meta?.unitPriceUsd || "0",
+      unitPrice: add.meta?.unitPrice || add.meta?.unitPriceUsd || "0",
     });
   }
   return next;
@@ -128,9 +129,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
   cartRef.current = cart;
 
   const commitCart = useCallback((next: CartPayload) => {
-    cartRef.current = next;
-    setCartState(next);
-    writeCartCache(next);
+    const normalized = normalizeCartPayload(next);
+    cartRef.current = normalized;
+    setCartState(normalized);
+    writeCartCache(normalized);
   }, []);
 
   const patchCart = useCallback((recipe: (prev: CartPayload) => CartPayload) => {
@@ -440,7 +442,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
               name: pending.meta?.name || meta?.name || `Item ${variantId}`,
               productSlug: pending.meta?.productSlug || meta?.productSlug || "",
               sku: pending.meta?.sku || meta?.sku || "",
-              unitPriceUsd: pending.meta?.unitPriceUsd || meta?.unitPriceUsd || "0",
+              unitPrice: pending.meta?.unitPrice || meta?.unitPrice || pending.meta?.unitPriceUsd || meta?.unitPriceUsd || "0",
             }),
           );
         }
@@ -466,7 +468,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
           name: meta?.name || `Item ${variantId}`,
           productSlug: meta?.productSlug || "",
           sku: meta?.sku || "",
-          unitPriceUsd: meta?.unitPriceUsd || "0",
+          unitPrice: meta?.unitPrice || meta?.unitPriceUsd || "0",
         }),
       );
       scheduleFlush();

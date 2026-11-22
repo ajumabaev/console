@@ -7,6 +7,7 @@ import { ProductDetailView } from "@/market/components/product/product-detail";
 import { ProductPageSkeleton } from "@/market/components/ui/skeleton";
 import { apiFetch, ClientApiError } from "@/market/lib/api";
 import type { ProductCard, ProductDetail } from "@/market/lib/catalog";
+import { normalizeProductDetail } from "@/market/lib/money";
 import { useCachedQuery } from "@/market/lib/hooks/use-cached-query";
 import { RELATED_PAGE_SIZE } from "@/market/lib/load-product";
 import { productDetailCacheKey, productRelatedCacheKey } from "@/market/lib/prefetch-product";
@@ -27,7 +28,9 @@ export function ProductPageClient({ slug: slugProp }: { slug?: string }) {
 
   const productFetcher = useCallback(() => {
     if (!slug) return Promise.reject(new Error("missing slug"));
-    return apiFetch<ProductDetail>(`/catalog/products/${encodeURIComponent(slug)}`);
+    return apiFetch<ProductDetail>(`/catalog/products/${encodeURIComponent(slug)}`).then(
+      normalizeProductDetail,
+    );
   }, [slug]);
 
   const relatedFetcher = useCallback(async () => {

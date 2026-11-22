@@ -12,6 +12,7 @@ from django.conf import settings
 from django.db.models import F
 
 from . import telegram_client
+from .bot_services import webapp_cta_for_store
 from .crypto import decrypt_text
 from .customer_telegram import sync_customer_from_telegram
 from .exceptions import ClientError
@@ -112,7 +113,7 @@ def _handle_start(*, store: Store, bot: StoreBot, token: str, message: dict[str,
         "inline_keyboard": [
             [
                 {
-                    "text": "Open store",
+                    "text": webapp_cta_for_store(store),
                     "web_app": {"url": storefront_webapp_url(store)},
                 }
             ]
@@ -268,7 +269,7 @@ def sync_telegram_critical(*, store: Store, bot: StoreBot, token: str) -> str | 
         telegram_client.set_chat_menu_button(
             token=token,
             web_app_url=storefront_webapp_url(store),
-            text=store.name[:64] or "Open store",
+            text=webapp_cta_for_store(store),
         )
     except telegram_client.TelegramApiError as exc:
         logger.warning("telegram_register_hooks_failed store_id=%s", store.id)

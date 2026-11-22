@@ -35,7 +35,7 @@ import {
 } from "@/market/lib/auth";
 import { apiFetch, ClientApiError, ensureSession } from "@/market/lib/api";
 import { accountScopeId, setActiveAccountId } from "@/market/lib/account-local-state";
-import { buildPreferencePatch } from "@/market/lib/preference-sync";
+import { buildPreferencePatch, canPatchMarketProfile } from "@/market/lib/preference-sync";
 import { clientTimezone } from "@/market/lib/preferences";
 import { stripLocale, isKnownLanguage } from "@/market/lib/i18n/locale";
 import {
@@ -535,13 +535,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const sync = async () => {
       const patch = buildPreferencePatch(user);
-      if (!patch) {
-        const tz = clientTimezone().trim();
-        if (tz) writeSession(PREF_STORAGE_KEY, preferenceFingerprint({ timezone: tz }));
+      const fingerprint = patch
+        ? preferenceFingerprint(patch)
+        : preferenceFingerprint({
+            timezone: clientTimezone().trim() || undefined,
+          });
+
+      if (!patch || !canPatchMarketProfile()) {
+        if (fingerprint) writeSession(PREF_STORAGE_KEY, fingerprint);
         return;
       }
 
-      const fingerprint = preferenceFingerprint(patch);
       if (readSession(PREF_STORAGE_KEY) === fingerprint) return;
 
       const failedAt = Number(readSession(PREF_FAIL_KEY) || "0");

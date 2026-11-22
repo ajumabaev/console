@@ -34,6 +34,7 @@ import {
   type OptionSelection,
 } from "@/market/lib/product";
 import { useClientLocale } from "@/market/lib/use-client-locale";
+import { productListPrice, variantUnitPrice } from "@/market/lib/money";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
 export function ProductDetailView({
@@ -47,7 +48,8 @@ export function ProductDetailView({
 }) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
-  const { currency, formatUsd } = useDisplayCurrency();
+  const { currency, formatPrice } = useDisplayCurrency();
+  const listPrice = productListPrice(product);
   const { addItem, cart, setQuantity, loading: cartLoading, ready: cartReady } = useCart();
   const { toast } = useToast();
   const router = useLocalizedRouter();
@@ -93,7 +95,8 @@ export function ProductDetailView({
   useEffect(() => {
     if (!cartLine) addLockRef.current = false;
   }, [cartLine]);
-  const price = selected?.price_usd || product.price_from_usd;
+  const price = selected ? variantUnitPrice(selected, product) : listPrice.amount;
+  const priceCurrency = listPrice.currency;
   const unavailable = Boolean(selected && selected.available <= 0);
   /** Wait for cart cache + first fetch so we never flash "Add" when the line is already in bag. */
   const cartPending = !cartReady || (cartLoading && !cartLine);
@@ -172,7 +175,7 @@ export function ProductDetailView({
           productSlug: product.slug,
           sku: variant.sku,
           name: product.name,
-          unitPriceUsd: String(variant.price_usd ?? product.price_from_usd ?? "0"),
+          unitPrice: variantUnitPrice(variant, product),
         });
       });
       trackAddToCart(product.slug, 1);
@@ -259,7 +262,7 @@ export function ProductDetailView({
             <div className="mx-auto w-full max-w-[34rem]">
               {price ? (
                 <p className="text-balance font-display text-[1.5rem] font-extrabold leading-tight tracking-tight text-ink">
-                  {formatUsd(price)}
+                  {formatPrice(price, priceCurrency)}
                 </p>
               ) : null}
               <h1

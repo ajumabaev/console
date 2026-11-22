@@ -761,8 +761,10 @@ def _serialize_cover(product: Product) -> dict[str, Any] | None:
     return {"url": url, "alt": product.name or ""}
 
 
-def _serialize_market_product_card(product: Product) -> dict[str, Any]:
+def _serialize_market_product_card(product: Product, *, currency: str = "UZS") -> dict[str, Any]:
     sellable = _product_is_sellable(product)
+    amount = _money_fixed(product.price)
+    cur = (currency or "UZS").upper()
     return {
         "id": product.id,
         "slug": _product_key(product),
@@ -776,7 +778,10 @@ def _serialize_market_product_card(product: Product) -> dict[str, Any]:
             else None
         ),
         "cover": _serialize_cover(product),
-        "price_from_usd": _money_fixed(product.price),
+        "price": amount,
+        "currency": cur,
+        # Legacy StarPay field names — values are store-native money (UZS), not USD.
+        "price_from_usd": amount,
         # Boolean only — never leak raw stock counts to the market UI.
         "in_stock": sellable,
         "is_featured": False,
@@ -784,28 +789,31 @@ def _serialize_market_product_card(product: Product) -> dict[str, Any]:
 
 
 def _serialize_market_product_detail(product: Product, store: Store) -> dict[str, Any]:
-    card = _serialize_market_product_card(product)
+    currency = (store.currency or "UZS").upper()
+    card = _serialize_market_product_card(product, currency=currency)
+    amount = _money_fixed(product.price)
     # Cap used for cart stepper / add-to-cart; UI must not render this as "N left".
     available = int(product.stock or 0) if _product_is_sellable(product) else 0
     variant = {
         "id": product.id,
         "sku": product.sku,
         "options": {},
-        "price_usd": _money_fixed(product.price),
+        "price": amount,
+        "price_usd": amount,
         "compare_at_usd": None,
         "available": available,
         "is_active": _product_is_sellable(product),
     }
     card.update(
         {
-            "description": "",
+            "description": (product.tone or "").strip(),
             "care": "",
             "ingredients": "",
             "variants": [variant],
             "option_defs": [],
             "images": ([card["cover"]] if card.get("cover") else []),
             "collections": [],
-            "currency": store.currency or "UZS",
+            "currency": currency,
         }
     )
     return card
@@ -909,7 +917,8 @@ def list_public_catalog_products(
         qs = qs.order_by("-created_at", "id")
 
     items_raw, total, page, page_size = paginate_queryset(qs, page=page, page_size=page_size)
-    items = [_serialize_market_product_card(p) for p in items_raw]
+    currency = (store.currency or "UZS").upper()
+    items = [_serialize_market_product_card(p, currency=currency) for p in items_raw]
     return list_envelope(items, total=total, page=page, page_size=page_size)
 
 
@@ -948,7 +957,8 @@ def list_public_related_products(slug: str, key: str, *, limit: int = 4) -> dict
             if len(picked) >= limit_n:
                 break
 
-    return {"items": [_serialize_market_product_card(p) for p in picked[:limit_n]]}
+    currency = (store.currency or "UZS").upper()
+    return {"items": [_serialize_market_product_card(p, currency=currency) for p in picked[:limit_n]]}
 
 
 def list_public_products_by_slugs(
@@ -985,12 +995,13 @@ def list_public_products_by_slugs(
         for product in qs.filter(sku__in=sku_keys):
             by_sku[product.sku] = product
 
+    currency = (store.currency or "UZS").upper()
     items: list[dict[str, Any]] = []
     for key in clean:
         product = by_id.get(key) if key.isdigit() else by_sku.get(key)
         if product is None:
             continue
-        items.append(_serialize_market_product_card(product))
+        items.append(_serialize_market_product_card(product, currency=currency))
     return {"items": items}
 
 
@@ -1351,6 +1362,8 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
                     "unavailable": True,
                     "name": "Unavailable",
                     "product_slug": str(row["product_id"]),
+                    "unit_price": "0.00",
+                    "line_total": "0.00",
                     "unit_price_usd": "0.00",
                     "line_total_usd": "0.00",
                     "cover": None,
@@ -1378,6 +1391,8 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
                 "unavailable": unavailable,
                 "name": product.name,
                 "product_slug": _product_key(product),
+                "unit_price": _money_fixed(unit),
+                "line_total": _money_fixed(line),
                 "unit_price_usd": _money_fixed(unit),
                 "line_total_usd": _money_fixed(line),
                 "cover": _serialize_cover(product),
@@ -1390,12 +1405,18 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
 
     shipping = store_shipping_amount(store) if items_out else ZERO
     total = subtotal + shipping
+    subtotal_s = _money_fixed(subtotal)
+    shipping_s = _money_fixed(shipping)
+    total_s = _money_fixed(total)
     return {
         "currency": currency,
         "items": items_out,
-        "subtotal_usd": _money_fixed(subtotal),
-        "shipping_usd": _money_fixed(shipping),
-        "total_usd": _money_fixed(total),
+        "subtotal": subtotal_s,
+        "shipping": shipping_s,
+        "total": total_s,
+        "subtotal_usd": subtotal_s,
+        "shipping_usd": shipping_s,
+        "total_usd": total_s,
     }
 
 

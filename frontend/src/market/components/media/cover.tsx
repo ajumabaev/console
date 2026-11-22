@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 
 import { cn } from "@/market/lib/cn";
-import { toOptimizerSrc } from "@/market/lib/media-optimizer";
+import { isStoreMediaPath, toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { isMediaReady, markMediaReady } from "@/market/lib/media-ready";
 
 /**
@@ -29,8 +29,9 @@ export function Cover({
   /** Apply editorial filter (PDP hero only — skip on grid for scroll GPU). */
   filtered?: boolean;
 }) {
-  const optimized = src ? toOptimizerSrc(src) : null;
-  const paintSrc = optimized || src || "";
+  const storeMedia = isStoreMediaPath(src);
+  const optimized = src && !storeMedia ? toOptimizerSrc(src) : null;
+  const paintSrc = storeMedia ? src : optimized || src || "";
   const sessionReady = Boolean(
     paintSrc && (isMediaReady(paintSrc) || isMediaReady(src)),
   );

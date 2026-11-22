@@ -15,6 +15,8 @@ export type CartItem = {
   unavailable?: boolean;
   name: string;
   product_slug: string;
+  unit_price?: string;
+  line_total?: string;
   unit_price_usd: string;
   line_total_usd: string;
   cover: MediaPayload | null;
@@ -24,6 +26,9 @@ export type CartItem = {
 export type CartPayload = {
   currency: string;
   items: CartItem[];
+  subtotal?: string;
+  shipping?: string;
+  total?: string;
   subtotal_usd: string;
   shipping_usd: string;
   total_usd: string;
@@ -32,6 +37,9 @@ export type CartPayload = {
 export const EMPTY_CART: CartPayload = {
   currency: "UZS",
   items: [],
+  subtotal: "0.00",
+  shipping: "0.00",
+  total: "0.00",
   subtotal_usd: "0.00",
   shipping_usd: "0.00",
   total_usd: "0.00",
@@ -61,13 +69,23 @@ function formatMoneyAmount(value: number): string {
 }
 
 function withCartTotals(cart: CartPayload, items: CartItem[]): CartPayload {
-  const subtotalUsd = items.reduce((sum, item) => sum + Number(item.line_total_usd || 0), 0);
-  const shippingUsd = Number(cart.shipping_usd || 0);
+  const subtotalNum = items.reduce(
+    (sum, item) => sum + Number(item.line_total ?? item.line_total_usd ?? 0),
+    0,
+  );
+  const shippingNum = Number(cart.shipping ?? cart.shipping_usd ?? 0);
+  const subtotal = formatMoneyAmount(subtotalNum);
+  const total = formatMoneyAmount(subtotalNum + shippingNum);
+  const shipping = formatMoneyAmount(shippingNum);
   return {
     ...cart,
     items,
-    subtotal_usd: formatMoneyAmount(subtotalUsd),
-    total_usd: formatMoneyAmount(subtotalUsd + shippingUsd),
+    subtotal,
+    shipping,
+    total,
+    subtotal_usd: subtotal,
+    shipping_usd: shipping,
+    total_usd: total,
   };
 }
 
@@ -81,11 +99,13 @@ export function applyCartItemQuantity(cart: CartPayload, itemId: number, quantit
 
   const items = cart.items.map((item) => {
     if (item.id !== itemId) return item;
-    const unit = Number(item.unit_price_usd) || 0;
+    const unit = Number(item.unit_price ?? item.unit_price_usd) || 0;
+    const line = formatMoneyAmount(unit * quantity);
     return {
       ...item,
       quantity,
-      line_total_usd: formatMoneyAmount(unit * quantity),
+      line_total: line,
+      line_total_usd: line,
     };
   });
 
@@ -103,7 +123,9 @@ export function applyOptimisticAdd(
     name: string;
     productSlug: string;
     sku: string;
-    unitPriceUsd: string;
+    unitPrice: string;
+    /** @deprecated use unitPrice */
+    unitPriceUsd?: string;
     cover?: MediaPayload | null;
     available?: number;
   },
@@ -113,7 +135,9 @@ export function applyOptimisticAdd(
   if (existing) {
     return applyCartItemQuantity(cart, existing.id, (Number(existing.quantity) || 0) + qty);
   }
-  const unit = Number(input.unitPriceUsd) || 0;
+  const unit = Number(input.unitPrice ?? input.unitPriceUsd) || 0;
+  const unitStr = formatMoneyAmount(unit);
+  const lineStr = formatMoneyAmount(unit * qty);
   const line: CartItem = {
     id: input.tempId,
     variant_id: input.variantId,
@@ -122,8 +146,10 @@ export function applyOptimisticAdd(
     available: input.available ?? 99,
     name: input.name,
     product_slug: input.productSlug,
-    unit_price_usd: formatMoneyAmount(unit),
-    line_total_usd: formatMoneyAmount(unit * qty),
+    unit_price: unitStr,
+    line_total: lineStr,
+    unit_price_usd: unitStr,
+    line_total_usd: lineStr,
     cover: input.cover ?? null,
   };
   return withCartTotals(

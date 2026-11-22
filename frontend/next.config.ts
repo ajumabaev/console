@@ -51,6 +51,10 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "@phosphor-icons/react"],
+    staleTimes: {
+      dynamic: 120,
+      static: 600,
+    },
   },
   // Avoid packing webpack cache to disk in Docker — SIGKILL on restart
   // was corrupting pack JSON (Unexpected non-whitespace after JSON.parse).
