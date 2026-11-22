@@ -8,7 +8,7 @@ ENV PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /app
 
 RUN apt-get update \
-  && apt-get install -y --no-install-recommends su-exec \
+  && apt-get install -y --no-install-recommends gosu \
   && rm -rf /var/lib/apt/lists/* \
   && useradd --create-home --uid 1000 --shell /bin/bash appuser
 
