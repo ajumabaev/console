@@ -419,6 +419,5 @@ def delete_product(store: Store, product_id: int) -> dict[str, bool]:
     product = Product.objects.select_for_update().filter(store_id=store.id, pk=product_id).first()
     if product is None:
         raise ClientError("PRODUCT_NOT_FOUND", "Product not found", 404)
-    product.status = Product.Status.ARCHIVED
-    product.save(update_fields=["status", "updated_at"])
+    product.delete()
     return {"ok": True}
