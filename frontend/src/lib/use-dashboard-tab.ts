@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
 
 function readTabFromLocation<T extends string>(
@@ -29,13 +29,17 @@ export function useDashboardTab<T extends string>(
   initialTab?: string | null,
 ): [T, (next: T) => void] {
   const pathname = usePathname();
+  const allowedKey = useMemo(() => allowed.join("\0"), [allowed]);
   const [tab, setTabState] = useState<T>(() =>
     parseTab(initialTab, allowed, fallback),
   );
 
   useEffect(() => {
-    setTabState(parseTab(initialTab, allowed, fallback));
-  }, [allowed, fallback, initialTab]);
+    setTabState((current) => {
+      if ((allowed as readonly string[]).includes(current)) return current;
+      return parseTab(initialTab, allowed, fallback);
+    });
+  }, [allowedKey, allowed, fallback, initialTab]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -43,7 +47,7 @@ export function useDashboardTab<T extends string>(
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [allowed, fallback]);
+  }, [allowed, allowedKey, fallback]);
 
   const setTab = useCallback(
     (next: T) => {

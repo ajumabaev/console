@@ -190,10 +190,12 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
     enabled: !isPlatformAdmin,
   });
 
-  const tabOrder: readonly SettingsTabKey[] = isPlatformAdmin
-    ? TAB_ORDER.filter((k) => k !== "billing")
-    : TAB_ORDER;
+  const tabOrder = useMemo<readonly SettingsTabKey[]>(
+    () => (isPlatformAdmin ? TAB_ORDER.filter((k) => k !== "billing") : TAB_ORDER),
+    [isPlatformAdmin],
+  );
   const [tab, setTab] = useDashboardTab(tabOrder, "account", initialTab);
+  const showStoreAccountBlock = Boolean(me?.current_store) && !isPlatformAdmin;
   const [profileBaseline, setProfileBaseline] = useState({
     firstName: "",
     lastName: "",
@@ -290,7 +292,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
     storeName !== storeBaseline.name ||
     description !== storeBaseline.description;
 
-  const accountDirty = profileDirty || storeDirty;
+  const accountDirty = profileDirty || (showStoreAccountBlock && storeDirty);
 
   const notificationsDirty = Object.keys(toggleBaseline).some(
     (id) => (toggles[id] ?? false) !== (toggleBaseline[id] ?? false),
@@ -356,7 +358,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
           markQueryCacheStale(QUERY_KEYS.meShell);
         }
       }
-      if (storeDirty) {
+      if (showStoreAccountBlock && storeDirty) {
         const store = await patchCurrentStore({
           name: storeName,
           description,
@@ -534,7 +536,14 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
             void saveAccount();
           }}
         >
-          <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:items-stretch">
+          <div
+            className={cn(
+              "grid items-start gap-4 lg:items-stretch",
+              showStoreAccountBlock
+                ? "sm:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]"
+                : "sm:grid-cols-1",
+            )}
+          >
             <section className="flex min-w-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
               <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
                 {copy.account.profileTitle}
@@ -598,26 +607,28 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
               </div>
             </section>
 
-            <section className="min-w-0 rounded-2xl bg-surface p-4 sm:p-5">
-              <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
-                {copy.account.storeTitle}
-              </h2>
-              <div className="space-y-3">
-                <Field label={copy.store.name} value={storeName} onChange={setStoreName} />
-                <div>
-                  <Field
-                    label={copy.store.description}
-                    value={description}
-                    onChange={setDescription}
-                    multiline
-                    maxLength={copy.store.descriptionMax}
-                  />
-                  <p className="mt-2 text-left text-xs tabular-nums text-muted">
-                    {description.length}/{copy.store.descriptionMax}
-                  </p>
+            {showStoreAccountBlock ? (
+              <section className="min-w-0 rounded-2xl bg-surface p-4 sm:p-5">
+                <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">
+                  {copy.account.storeTitle}
+                </h2>
+                <div className="space-y-3">
+                  <Field label={copy.store.name} value={storeName} onChange={setStoreName} />
+                  <div>
+                    <Field
+                      label={copy.store.description}
+                      value={description}
+                      onChange={setDescription}
+                      multiline
+                      maxLength={copy.store.descriptionMax}
+                    />
+                    <p className="mt-2 text-left text-xs tabular-nums text-muted">
+                      {description.length}/{copy.store.descriptionMax}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            </section>
+              </section>
+            ) : null}
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

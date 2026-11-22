@@ -70,6 +70,7 @@ import {
   type PeriodKey,
 } from "@/lib/table-filters";
 import { useDashboardTab } from "@/lib/use-dashboard-tab";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
 import type { BotEventKind, BotResponse } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
@@ -137,6 +138,7 @@ const eventIconTone: Record<BotEventKind, string> = {
 const BOT_EVENTS_LIMIT = 4;
 
 export function BotView({ copy, locale, initialTab }: BotViewProps) {
+  const isPlatformAdmin = peekIsPlatformAdmin();
   const {
     data: bot,
     loading,
@@ -440,15 +442,17 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
               />
             }
             primaryAction={
-              <Button
-                type="button"
-                variant="accent"
-                disabled
-                className="h-10 shrink-0 rounded-full px-3.5 text-sm opacity-60"
-              >
-                <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
-                {copy.commandsPage.add}
-              </Button>
+              isPlatformAdmin ? undefined : (
+                <Button
+                  type="button"
+                  variant="accent"
+                  disabled
+                  className="h-10 shrink-0 rounded-full px-3.5 text-sm opacity-60"
+                >
+                  <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+                  {copy.commandsPage.add}
+                </Button>
+              )
             }
           />
 

@@ -1,8 +1,8 @@
 "use client";
 
-import { Bot } from "lucide-react";
 import { useMemo, useState } from "react";
 
+import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
 import {
   DashboardToolbar,
   DashboardToolbarSearch,
@@ -12,6 +12,7 @@ import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TableRowsSkeleton } from "@/components/ui/skeleton";
+import { getPlatformPagesCopy } from "@/content/dashboard/platform-pages";
 import { fetchPlatformBotsList } from "@/lib/api-queries";
 import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -23,6 +24,7 @@ type PlatformBotsViewProps = {
 };
 
 export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
+  const copy = useMemo(() => getPlatformPagesCopy(locale), [locale]);
   const { storeId } = usePlatformStoreScope();
   const [query, setQuery] = useState("");
   const [storeMenuOpen, setStoreMenuOpen] = useState(false);
@@ -38,17 +40,22 @@ export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
     { staleMs: 45_000 },
   );
 
+  const allItems = data?.items ?? [];
   const rows = useMemo(() => {
-    const items = data?.items ?? [];
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter(
+    if (!q) return allItems;
+    return allItems.filter(
       (row) =>
         row.store_name.toLowerCase().includes(q) ||
         row.username.toLowerCase().includes(q) ||
         row.display_name.toLowerCase().includes(q),
     );
-  }, [data?.items, query]);
+  }, [allItems, query]);
+
+  const emptyCopy =
+    (query.trim() || storeId !== null) && rows.length === 0
+      ? copy.bots.emptySearch
+      : copy.bots.empty;
 
   if (loading && !data) {
     return <TableRowsSkeleton columns={4} label="Loading bots" />;
@@ -64,7 +71,7 @@ export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
           <DashboardToolbarSearch
             value={query}
             onChange={setQuery}
-            placeholder="…"
+            placeholder={copy.bots.searchPlaceholder}
           />
         }
         filters={
@@ -77,19 +84,19 @@ export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
       />
       {rows.length === 0 ? (
         <TableEmptyState
-          icon={Bot}
-          title="—"
-          description="—"
+          icon={DASHBOARD_NAV_ICONS.bots}
+          title={emptyCopy.title}
+          description={emptyCopy.description}
         />
       ) : (
         <div className="overflow-x-auto rounded-2xl bg-surface">
           <table className="min-w-full text-left text-sm">
             <thead className="border-b border-inset text-xs text-muted">
               <tr>
-                <th className="px-4 py-3 font-medium">Store</th>
-                <th className="px-4 py-3 font-medium">Bot</th>
-                <th className="px-4 py-3 font-medium">Username</th>
-                <th className="px-4 py-3 font-medium">Status</th>
+                <th className="px-4 py-3 font-medium">{copy.bots.columns.store}</th>
+                <th className="px-4 py-3 font-medium">{copy.bots.columns.bot}</th>
+                <th className="px-4 py-3 font-medium">{copy.bots.columns.username}</th>
+                <th className="px-4 py-3 font-medium">{copy.bots.columns.status}</th>
               </tr>
             </thead>
             <tbody>
@@ -101,7 +108,7 @@ export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
                       href={`/dashboard/bots/${row.store_id}`}
                       className="font-medium text-accent hover:underline"
                     >
-                      {row.display_name || "—"}
+                      {row.display_name || ""}
                     </LocalizedLink>
                   </td>
                   <td className="px-4 py-3 text-muted">
@@ -116,7 +123,7 @@ export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
                           : "bg-inset text-muted",
                       )}
                     >
-                      {row.is_running ? "Running" : "Stopped"}
+                      {row.is_running ? copy.bots.running : copy.bots.stopped}
                     </span>
                   </td>
                 </tr>

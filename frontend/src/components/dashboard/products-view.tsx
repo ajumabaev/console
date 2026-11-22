@@ -415,14 +415,16 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
           </>
         }
         primaryAction={
-          <Button
-            href="/dashboard/products/new"
-            variant="accent"
-            className="h-10 shrink-0 rounded-full px-3.5 text-sm"
-          >
-            <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
-            {copy.addProduct}
-          </Button>
+          isPlatformAdmin ? undefined : (
+            <Button
+              href="/dashboard/products/new"
+              variant="accent"
+              className="h-10 shrink-0 rounded-full px-3.5 text-sm"
+            >
+              <Plus className="h-4 w-4" strokeWidth={2.25} aria-hidden />
+              {copy.addProduct}
+            </Button>
+          )
         }
       />
 
