@@ -65,10 +65,17 @@ jobs:
           docker compose --env-file .env --env-file deploy/images.env \
             -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
             up -d --force-recreate --no-deps backend celery_worker celery_beat
-          docker compose --env-file .env --env-file deploy/images.env \
-            -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
-            exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=15)"
-          echo RECREATE_OK
+          for _ in $(seq 1 30); do
+            if docker compose --env-file .env --env-file deploy/images.env \
+              -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
+              exec -T backend python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)" 2>/dev/null; then
+              echo RECREATE_OK
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "backend health never became ready" >&2
+          exit 1
 
       - name: Yandex places smoke
         if: ${{ inputs.yandex_smoke }}
