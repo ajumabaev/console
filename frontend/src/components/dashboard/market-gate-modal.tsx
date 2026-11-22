@@ -264,11 +264,18 @@ export function MarketGateModal({
 
   const onPhotoChange = (file: File | null) => {
     if (!file || !file.type.startsWith("image/")) return;
-    setPhotoFile(file);
-    setPhotoPreview((prev) => {
-      if (prev) URL.revokeObjectURL(prev);
-      return URL.createObjectURL(file);
-    });
+    void (async () => {
+      try {
+        const prepared = await prepareProductCoverFile(file);
+        setPhotoFile(prepared);
+        setPhotoPreview((prev) => {
+          if (prev) URL.revokeObjectURL(prev);
+          return URL.createObjectURL(prepared);
+        });
+      } catch {
+        /* ignore unreadable image */
+      }
+    })();
   };
 
   const handleDismiss = () => {

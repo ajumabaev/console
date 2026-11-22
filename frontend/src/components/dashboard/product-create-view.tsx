@@ -40,6 +40,7 @@ import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { useOverflowWheelScroll } from "@/lib/hooks/use-overflow-wheel-scroll";
+import { prepareProductCoverFile } from "@/lib/image-square";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
 import type { ProductStatus } from "@/types/api";
 
@@ -175,11 +176,10 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
       const candidates = Array.from(files)
         .slice(0, 8)
         .filter((file) => file.type.startsWith("image/"));
-      const { cropImageFileToSquare } = await import("@/lib/image-square");
       const next: ProductImage[] = [];
       for (const [index, file] of candidates.entries()) {
         try {
-          const cropped = await cropImageFileToSquare(file);
+          const cropped = await prepareProductCoverFile(file);
           next.push({
             id:
               typeof crypto !== "undefined" && "randomUUID" in crypto

@@ -44,6 +44,7 @@ import {
   selectBillingPlan,
   uploadProductMedia,
 } from "@/lib/api-queries";
+import { prepareProductCoverFile } from "@/lib/image-square";
 import {
   computePlatformQueriesEnabled,
   computeStoreQueriesEnabled,
@@ -588,7 +589,8 @@ function DashboardShellInner({
     try {
       let coverMediaId: string | null = null;
       if (payload.photo) {
-        const media = await uploadProductMedia(payload.photo);
+        const prepared = await prepareProductCoverFile(payload.photo);
+        const media = await uploadProductMedia(prepared);
         coverMediaId = media.id;
       }
       await createProduct({

@@ -1,5 +1,8 @@
 /** Product covers are stored/displayed 1:1 — non-square uploads are center-cropped. */
 
+/** Catalog grid / PDP — enough detail without multi‑MB uploads. */
+export const PRODUCT_COVER_MAX_EDGE = 1200;
+
 function canvasToFile(
   canvas: HTMLCanvasElement,
   fileName: string,
@@ -38,25 +41,29 @@ export function readImageDimensions(
   });
 }
 
-/** Center-crop to square; downscale to `maxEdge` for upload size. */
+function loadImageFromObjectUrl(url: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("image_load_failed"));
+    img.src = url;
+  });
+}
+
+/** Center-crop to square; downscale to `maxEdge` for upload size (single decode). */
 export async function cropImageFileToSquare(
   file: File,
-  maxEdge = 2048,
+  maxEdge = PRODUCT_COVER_MAX_EDGE,
 ): Promise<File> {
-  const { width, height } = await readImageDimensions(file);
-  const side = Math.min(width, height);
-  const sx = Math.floor((width - side) / 2);
-  const sy = Math.floor((height - side) / 2);
-  const out = Math.min(side, maxEdge);
-
   const url = URL.createObjectURL(file);
   try {
-    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = () => reject(new Error("image_load_failed"));
-      el.src = url;
-    });
+    const img = await loadImageFromObjectUrl(url);
+    const width = img.naturalWidth;
+    const height = img.naturalHeight;
+    const side = Math.min(width, height);
+    const sx = Math.floor((width - side) / 2);
+    const sy = Math.floor((height - side) / 2);
+    const out = Math.min(side, maxEdge);
 
     const canvas = document.createElement("canvas");
     canvas.width = out;
@@ -76,4 +83,8 @@ export async function cropImageFileToSquare(
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+export function prepareProductCoverFile(file: File): Promise<File> {
+  return cropImageFileToSquare(file, PRODUCT_COVER_MAX_EDGE);
 }

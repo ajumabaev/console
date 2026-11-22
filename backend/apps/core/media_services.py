@@ -52,8 +52,20 @@ def read_image_dimensions(upload: UploadedFile) -> tuple[int | None, int | None]
     return None, None
 
 
+def _cover_upload_needs_processing(upload: UploadedFile) -> bool:
+    """Skip Pillow when the browser already sent a square cover within size limits."""
+    width, height = read_image_dimensions(upload)
+    if not width or not height:
+        return True
+    if width != height:
+        return True
+    return max(width, height) > _MAX_COVER_EDGE
+
+
 def _square_crop_upload(upload: UploadedFile) -> UploadedFile:
     """Center-crop raster product uploads to 1:1 before storage."""
+    if not _cover_upload_needs_processing(upload):
+        return upload
     from io import BytesIO
 
     from django.core.files.uploadedfile import InMemoryUploadedFile
@@ -82,7 +94,7 @@ def _square_crop_upload(upload: UploadedFile) -> UploadedFile:
             if max(cropped.size) > _MAX_COVER_EDGE:
                 cropped = cropped.resize(
                     (_MAX_COVER_EDGE, _MAX_COVER_EDGE),
-                    Image.Resampling.LANCZOS,
+                    Image.Resampling.BILINEAR,
                 )
 
             buf = BytesIO()
@@ -91,13 +103,13 @@ def _square_crop_upload(upload: UploadedFile) -> UploadedFile:
             if ext == "png":
                 if cropped.mode not in ("RGBA", "RGB"):
                     cropped = cropped.convert("RGBA")
-                cropped.save(buf, format="PNG", optimize=True)
+                cropped.save(buf, format="PNG", compress_level=6)
                 content_type = "image/png"
                 filename = name if "." in name else "product.png"
             else:
                 if cropped.mode == "RGBA":
                     cropped = cropped.convert("RGB")
-                cropped.save(buf, format="JPEG", quality=92, optimize=True)
+                cropped.save(buf, format="JPEG", quality=88, optimize=False)
                 content_type = "image/jpeg"
                 filename = (
                     name
