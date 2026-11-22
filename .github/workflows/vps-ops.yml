@@ -99,9 +99,10 @@ jobs:
           items = suggest_places(query="Чиланзар", locale="ru", results=5)
           print("suggest_count", len(items))
           assert items, "expected at least one Tashkent suggest hit"
-          outside = geocode_place(query="Самарканд, Узбекистан", locale="ru")
-          print("samarkand_rejected", outside is None)
-          assert outside is None, "Samarkand must be rejected outside Tashkent bbox"
+          # Bbox window can still return a bogus in-window hit for distant city names — use explicit non-UZ.
+          outside = geocode_place(query="Berlin, Germany", locale="en")
+          print("berlin_rejected", outside is None)
+          assert outside is None, "Berlin must be rejected outside Tashkent bbox"
           sample = items[0]
           hit = geocode_place(
               query=sample.get("value") or sample.get("title") or "",

@@ -716,7 +716,7 @@ def public_delivery_places_suggest(
     lat: float | None = None,
     lng: float | None = None,
 ):
-    """Yandex Geosuggest proxy (server key) — Uzbekistan only."""
+    """Yandex Geosuggest proxy (server key) — Tashkent bbox only."""
     from django.core.cache import cache
 
     from .yandex_places import suggest_places
