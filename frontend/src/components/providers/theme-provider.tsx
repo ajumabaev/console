@@ -42,6 +42,15 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
   const [ready, setReady] = useState(false);
 
   useLayoutEffect(() => {
+    const path = typeof window !== "undefined" ? window.location.pathname || "" : "";
+    if (path.startsWith("/s/")) {
+      setPreferenceState("light");
+      setTheme("light");
+      applyThemeClass("light");
+      setReady(true);
+      return;
+    }
+
     const stored = readStoredPreference();
     const resolved = resolveTheme(stored);
     setPreferenceState(stored);

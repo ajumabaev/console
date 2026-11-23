@@ -149,6 +149,23 @@ function detectFirstVisitLocale(request: NextRequest): Locale {
   );
 }
 
+const STORE_SLUG_HEADER = "x-storebox-store-slug";
+const STORE_PATH_HEADER = "x-storebox-pathname";
+
+/** RSC/data requests must know tenant slug (NikoVella was single-store; Storebox is `/s/{slug}/…`). */
+function nextForStorefront(request: NextRequest, storeSlug: string): NextResponse {
+  const headers = new Headers(request.headers);
+  headers.set(STORE_SLUG_HEADER, storeSlug);
+  headers.set(STORE_PATH_HEADER, request.nextUrl.pathname);
+  const response = NextResponse.next({ request: { headers } });
+  response.cookies.set("storebox-store-slug", storeSlug, {
+    path: "/",
+    maxAge: 60 * 60 * 24 * 365,
+    sameSite: "lax",
+  });
+  return response;
+}
+
 function withLocaleCookie(
   response: NextResponse,
   locale: Locale,
@@ -446,13 +463,7 @@ export async function proxy(request: NextRequest) {
         return response;
       }
 
-      const response = NextResponse.next();
-      response.cookies.set("storebox-store-slug", storeSlug, {
-        path: "/",
-        maxAge: 60 * 60 * 24 * 365,
-        sameSite: "lax",
-      });
-      return response;
+      return nextForStorefront(request, storeSlug);
     }
 
     return NextResponse.next();

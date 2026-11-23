@@ -94,8 +94,8 @@ export function storeApiPath(path: string, slug?: string | null): string {
   return `${mappedRelative}${query}`;
 }
 
-export function normalizeApiPath(path: string): string {
-  return storeApiPath(stripTrailingSlash(path));
+export function normalizeApiPath(path: string, slug?: string | null): string {
+  return storeApiPath(stripTrailingSlash(path), slug);
 }
 
 /**

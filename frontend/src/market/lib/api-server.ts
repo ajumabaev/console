@@ -5,6 +5,7 @@ import { normalizeApiPath } from "@/market/lib/api-path";
 import type { Locale } from "@/market/lib/i18n/locale";
 import type { PublicConfig } from "@/market/lib/catalog";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
+import { getServerStoreSlug } from "@/market/lib/store-slug-server";
 
 /**
  * Absolute backend base ending in `/api`.
@@ -16,27 +17,32 @@ function apiBase(): string {
   return /\/api$/i.test(raw) ? raw : `${raw}/api`;
 }
 
-export function apiUrl(path: string): string {
-  return `${apiBase()}${normalizeApiPath(path)}`;
+export function apiUrl(path: string, storeSlug?: string | null): string {
+  return `${apiBase()}${normalizeApiPath(path, storeSlug)}`;
 }
 
-export function localeHeaders(locale: Locale): HeadersInit {
+export function localeHeaders(locale: Locale, storeSlug?: string | null): HeadersInit {
   const headers: Record<string, string> = {
     Accept: "application/json",
     "Accept-Language": locale,
     "X-Locale": locale,
   };
-  const storeSlug = getActiveStoreSlug();
-  if (storeSlug) {
-    headers["X-Store-Slug"] = storeSlug;
+  const slug = (storeSlug ?? getActiveStoreSlug() ?? "").trim().toLowerCase();
+  if (slug) {
+    headers["X-Store-Slug"] = slug;
   }
   Object.assign(headers, internalServiceHeaders());
   return headers;
 }
 
-export async function serverFetch<T>(path: string, locale: Locale): Promise<T> {
-  const res = await fetch(apiUrl(path), {
-    headers: localeHeaders(locale),
+export async function serverFetch<T>(
+  path: string,
+  locale: Locale,
+  storeSlug?: string | null,
+): Promise<T> {
+  const slug = (storeSlug ?? (await getServerStoreSlug()) ?? getActiveStoreSlug()) || null;
+  const res = await fetch(apiUrl(path, slug), {
+    headers: localeHeaders(locale, slug),
     cache: "no-store",
   });
   if (!res.ok) {
@@ -45,24 +51,33 @@ export async function serverFetch<T>(path: string, locale: Locale): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export async function serverFetchQuiet<T>(path: string, locale: Locale, fallback: T): Promise<T> {
+export async function serverFetchQuiet<T>(
+  path: string,
+  locale: Locale,
+  fallback: T,
+  storeSlug?: string | null,
+): Promise<T> {
   try {
-    return await serverFetch<T>(path, locale);
+    return await serverFetch<T>(path, locale, storeSlug);
   } catch {
     return fallback;
   }
 }
 
 /** Deduped within a single RSC request (layout + page + metadata). */
-export const getPublicConfig = cache(async (locale: Locale): Promise<PublicConfig> => {
-  return serverFetchQuiet<PublicConfig>(
-    `/public/config`,
-    locale,
+export const getPublicConfig = cache(
+  async (locale: Locale, storeSlug?: string | null): Promise<PublicConfig> => {
+    const slug = storeSlug ?? (await getServerStoreSlug());
+    return serverFetchQuiet<PublicConfig>(
+      `/public/config`,
+      locale,
     {
       locale,
       default_currency: "USD",
       maintenance: false,
       copy: {},
     },
+    slug,
   );
-});
+  },
+);
