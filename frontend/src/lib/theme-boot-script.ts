@@ -3,4 +3,4 @@
  * Keep in sync with resolveTheme/applyThemeClass in theme.ts.
  * React must NOT own html.className (fonts live on <body>) or hydration wipes `dark`.
  */
-export const themeBootScript = `(function(){try{var d=document.documentElement;var k='storebox-theme';var s=null;try{s=localStorage.getItem(k)}catch(e){}var dark=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',dark);d.style.colorScheme=dark?'dark':'light';d.dataset.theme=dark?'dark':'light';d.dataset.themeBoot='1'}catch(e){}})();`;
+export const themeBootScript = `(function(){try{var p=location.pathname||"";if(p.indexOf("/s/")===0)return;var d=document.documentElement;var k='storebox-theme';var s=null;try{s=localStorage.getItem(k)}catch(e){}var dark=s==='dark'||(s!=='light'&&window.matchMedia('(prefers-color-scheme: dark)').matches);d.classList.toggle('dark',dark);d.style.colorScheme=dark?'dark':'light';d.dataset.theme=dark?'dark':'light';d.dataset.themeBoot='1'}catch(e){}})();`;

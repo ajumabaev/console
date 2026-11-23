@@ -60,6 +60,20 @@ export function LocalizedLink({
     hardNavigateTo(localizedHref);
   };
 
+  if (hardNav && typeof localizedHref === "string") {
+    const { href: _omit, prefetch: _p, replace: _r, scroll: _s, ...anchorRest } = rest as Record<
+      string,
+      unknown
+    >;
+    void _omit;
+    void _p;
+    void _r;
+    void _s;
+    return (
+      <a href={localizedHref} onClick={handleClick} {...(anchorRest as typeof rest)} />
+    );
+  }
+
   return (
     <Link
       href={localizedHref}

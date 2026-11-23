@@ -17,7 +17,7 @@ export function DeliveryMapPin({ className }: { className?: string }) {
         r={6.5}
         fill="#ffffff"
         stroke={accent}
-        strokeWidth={2.25}
+        strokeWidth={16}
       />
       <rect
         x={20.25}
