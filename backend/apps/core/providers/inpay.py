@@ -33,6 +33,8 @@ _DOWN_ERROR_CODES = frozenset(
         "UNAUTHORIZED",
         "AUTH_FAILED",
         "FORBIDDEN",
+        "IP_NOT_WHITELISTED_STRICT",
+        "IP_NOT_WHITELISTED",
     }
 )
 
@@ -48,6 +50,8 @@ _CREATE_ERROR_MAP: dict[str, tuple[str, int]] = {
     "FORBIDDEN": ("PAYMENT_UNAVAILABLE", 503),
     "INVALID_PAYMENT_METHOD": ("INVALID_PAYMENT_METHOD", 400),
     "PAYMENT_METHOD_DISABLED": ("PAYMENT_UNAVAILABLE", 503),
+    "IP_NOT_WHITELISTED_STRICT": ("PAYMENT_UNAVAILABLE", 503),
+    "IP_NOT_WHITELISTED": ("PAYMENT_UNAVAILABLE", 503),
 }
 
 
@@ -202,6 +206,19 @@ def _raise_create_error(resp: httpx.Response) -> None:
                 f"Merchant domain: {details.get('merchant_domain') or '—'}\n"
                 f"Add URL: {details.get('add_url') or 'https://inpay.uz/merchant/whitelist/'}\n"
                 f"PUBLIC_ORIGIN callback must be allowed or Click/Payme webhooks will never settle."
+            ),
+            ttl_sec=60 * 60,
+        )
+    elif error_code in {"IP_NOT_WHITELISTED_STRICT", "IP_NOT_WHITELISTED"}:
+        mark_probe_down(reason="ip_not_whitelisted")
+        _alert_inpay(
+            kind="ip_not_whitelisted",
+            text=(
+                "🚨 inPAY API rejected VPS egress IP (strict whitelist)\n"
+                f"Code: {error_code}\n"
+                f"Detail: {(details.get('ip') or details.get('client_ip') or message)[:120]}\n"
+                "Add StoreBox VPS outbound IP in inPAY cabinet → IP whitelist "
+                "(deploy/inpay-cabinet-checklist.md), or set IP check to optional."
             ),
             ttl_sec=60 * 60,
         )

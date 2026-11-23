@@ -15,12 +15,20 @@ Whitelist / set callback URLs:
 - `https://storebox.com.uz/api/billing/inpay/webhook`
 - `https://storebox.com.uz/api/public/payments/inpay/webhook`
 
-## Server IP
+## Server IP (required for create / auth)
 
-VPS egress IP: `86.107.197.220`
+VPS **outbound** IP (what inPAY sees from API calls): **`86.107.197.220`**
 
-- Add to IP whitelist, **or**
-- Set IP mode to **optional** (recommended if strict empty-list blocks all API calls)
+In merchant cabinet → **IP whitelist** (strict mode):
+
+1. Add **`86.107.197.220`** exactly, **or**
+2. Switch IP policy to **optional** / non-strict if the cabinet allows it.
+
+If this is missing, logs show:
+
+`inpay_create_failed status=403 code=IP_NOT_WHITELISTED_STRICT`
+
+… and checkout returns `PAYMENT_UNAVAILABLE` / “Could not create inPAY payment”.
 
 ## Credentials mapping (already in server `.env`)
 

@@ -5,7 +5,7 @@ Edge proxy: `/opt/caddy-proxy` (multi-app). Docker network: `web-proxy`.
 
 ## SSH
 
-- Key-only (`PasswordAuthentication no`). Home allowlist: `185.213.229.10/32` (refresh via **Actions → VPS ops** → `allow_ssh_ip`).
+- Key-only (`PasswordAuthentication no`). Home allowlist: one `/32` per home IP (refresh via **Actions → VPS ops** → `allow_ssh_ip`, or `gh workflow run "VPS ops" -f allow_ssh_ip=$(curl -s api.ipify.org)`).
 - Local key: `~/.ssh/id_ed25519` (comment `storebox-vps`).
 - If home IP changes:
 
@@ -26,7 +26,7 @@ ufw delete N
 Refresh Cloudflare UFW rules (monthly cron recommended):
 
 ```bash
-HOME_SSH_IP=185.213.229.10/32 bash /opt/caddy-proxy/scripts/update-cloudflare-ufw.sh
+HOME_SSH_IP=185.213.229.36/32 bash /opt/caddy-proxy/scripts/update-cloudflare-ufw.sh
 ```
 
 ## Cloudflare DNS
