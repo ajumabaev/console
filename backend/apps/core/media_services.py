@@ -150,25 +150,45 @@ def _sha256_upload(upload: UploadedFile) -> str:
     return digest.hexdigest()
 
 
+def _media_object_key(asset: MediaAsset) -> str:
+    return (asset.file.name or "").strip().lstrip("/")
+
+
 def media_asset_url(asset: MediaAsset | None, *, absolute: bool = False) -> str:
+    """Public URL for a library asset — CDN key must match R2 object path (file.name)."""
     if asset is None:
         return ""
-    url = (asset.url or "").strip()
-    if not url:
-        return ""
-    if url.startswith(("http://", "https://")):
-        return url
-    if absolute and url.startswith("/"):
-        cdn = (getattr(settings, "AWS_S3_PUBLIC_CUSTOM_DOMAIN", "") or "").strip()
-        if cdn and getattr(settings, "USE_R2_MEDIA", False):
-            from config.storage_backends import public_object_in_r2
+    ext = (asset.external_url or "").strip()
+    if not asset.file:
+        return ext
+    key = _media_object_key(asset)
+    if not key:
+        return ext
 
-            key = url.removeprefix("/media/").lstrip("/")
-            if public_object_in_r2(key):
-                return f"https://{cdn.rstrip('/')}/{key}"
+    from config.storage_backends import public_cdn_url, public_object_in_r2
+
+    use_r2 = getattr(settings, "USE_R2_MEDIA", False)
+    if use_r2 and public_object_in_r2(key):
+        return public_cdn_url(key)
+
+    try:
+        url = (asset.file.url or "").strip()
+    except ValueError:
+        url = ""
+
+    if url.startswith(("http://", "https://")):
+        # django-storages may differ from canonical key — prefer CDN from DB key when in R2.
+        if use_r2 and public_object_in_r2(key):
+            return public_cdn_url(key)
+        return url
+
+    rel = url or f"{(settings.MEDIA_URL or '/media/').rstrip('/')}/{key}"
+    if use_r2 and public_object_in_r2(key):
+        return public_cdn_url(key)
+    if absolute:
         origin = (getattr(settings, "PUBLIC_ORIGIN", "") or "").rstrip("/")
-        return f"{origin}{url}" if origin else url
-    return url
+        return f"{origin}{rel}" if origin else rel
+    return rel
 
 
 def product_cover_url(product: Product | None, *, absolute: bool = False) -> str:
@@ -250,6 +270,14 @@ def _assert_safe_upload(upload: UploadedFile) -> None:
         raise ClientError("INVALID_FILE_TYPE", "File content does not match image type", 422)
 
 
+def _prepared_product_cover_upload(upload: UploadedFile) -> UploadedFile:
+    """Dashboard sends 1200×1200 squares — skip Pillow when already valid."""
+    width, height = read_image_dimensions(upload)
+    if width and height and width == height and max(width, height) <= 2048:
+        return upload
+    return _square_crop_upload(upload)
+
+
 @transaction.atomic
 def create_media_from_upload(
     *,
@@ -260,9 +288,13 @@ def create_media_from_upload(
     require_square: bool = False,
 ) -> MediaAsset:
     """Store upload as MediaAsset; sha256 dedupe is per-store only."""
+    import mimetypes
+
+    from .models import detect_media_kind
+
     _assert_safe_upload(upload)
     if require_square:
-        upload = _square_crop_upload(upload)
+        upload = _prepared_product_cover_upload(upload)
     digest = _sha256_upload(upload)
     width, height = read_image_dimensions(upload)
     if digest and store is not None:
@@ -274,16 +306,26 @@ def create_media_from_upload(
                 duplicate.save(update_fields=["title", "updated_at"])
             return duplicate
 
+    upload_name = (getattr(upload, "name", "") or "").strip()
+    guessed, _ = mimetypes.guess_type(upload_name)
+    mime = guessed or ""
+    size = int(getattr(upload, "size", 0) or 0)
+
     asset = MediaAsset(
         store=store,
-        title=(title or getattr(upload, "name", "") or "")[:128],
+        title=(title or upload_name or "")[:128],
         uploaded_by=uploaded_by,
         width=width,
         height=height,
+        sha256=digest,
+        size_bytes=size,
+        mime_type=mime,
+        kind=detect_media_kind(upload_name, mime),
+        is_validated=size > 0,
     )
     asset.file = upload
     try:
-        asset.save()
+        asset.save(skip_metadata=True)
     except IntegrityError:
         # Race on unique (store, sha256) — return the winner in this store only.
         if digest and store is not None:

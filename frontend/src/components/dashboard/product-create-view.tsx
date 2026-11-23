@@ -10,7 +10,7 @@ import {
   Trash2,
   Underline,
 } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useCallback, useId, useRef, useState } from "react";
 
 import {
   dashboardScrollBleedBottomInnerClass,
@@ -34,13 +34,18 @@ import { apiErrorMessage } from "@/lib/api-error-message";
 import {
   createProduct,
   fetchCategoriesList,
-  uploadProductMedia,
 } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { useOverflowWheelScroll } from "@/lib/hooks/use-overflow-wheel-scroll";
 import { prepareProductCoverFile } from "@/lib/image-square";
+import {
+  enqueueProductCoverUpload,
+  isCoverUploading,
+  resolveCoverMediaId,
+  type ProductCoverImage,
+} from "@/lib/product-cover-upload";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
 import type { ProductStatus } from "@/types/api";
 
@@ -48,11 +53,7 @@ type ProductCreateViewProps = {
   copy: ProductCreateCopy;
 };
 
-type ProductImage = {
-  id: string;
-  url: string;
-  file?: File;
-};
+type ProductImage = ProductCoverImage;
 
 const fieldClass =
   "w-full rounded-2xl bg-inset px-3.5 py-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
@@ -128,6 +129,7 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
   const router = useLocalizedRouter();
   const imageInputRef = useRef<HTMLInputElement>(null);
   const imagesScrollRef = useRef<HTMLDivElement>(null);
+  const coverUploadInflightRef = useRef(new Map<string, Promise<string>>());
   const nameId = useId();
   const skuId = useId();
   useOverflowWheelScroll(imagesScrollRef);
@@ -156,6 +158,13 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
 
   const categories = categoriesData?.items ?? [];
   const previewPrice = price ? formatUzs(price) : formatUzs("0");
+  const coverUploading = isCoverUploading(images, coverUploadInflightRef.current);
+
+  const patchCoverImage = useCallback((imageId: string, patch: Partial<ProductCoverImage>) => {
+    setImages((prev) =>
+      prev.map((item) => (item.id === imageId ? { ...item, ...patch } : item)),
+    );
+  }, []);
 
   const categoryOptions: FormSelectOption[] = [
     { value: "", label: copy.visibility.noCategory },
@@ -180,14 +189,21 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
       for (const [index, file] of candidates.entries()) {
         try {
           const cropped = await prepareProductCoverFile(file);
+          const id =
+            typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`;
           next.push({
-            id:
-              typeof crypto !== "undefined" && "randomUUID" in crypto
-                ? crypto.randomUUID()
-                : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
+            id,
             url: URL.createObjectURL(cropped),
             file: cropped,
           });
+          enqueueProductCoverUpload(
+            id,
+            cropped,
+            coverUploadInflightRef.current,
+            patchCoverImage,
+          );
         } catch {
           /* skip unreadable image */
         }
@@ -225,16 +241,26 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
   };
 
   const onSubmit = async (mode: "draft" | "publish") => {
-    if (saving || !validate()) return;
+    if (saving || coverUploading || !validate()) return;
     setSaving(mode);
     try {
-      const coverFile = images[0]?.file;
-      if (!coverFile) {
+      const cover = images[0];
+      if (!cover) {
         setImagesError(copy.validation.imageRequired);
         setSaving(null);
         return;
       }
-      const media = await uploadProductMedia(coverFile);
+      if (cover.uploadStatus === "error") {
+        showToast(copy.toasts.saveFailed, "error");
+        setSaving(null);
+        return;
+      }
+      const coverMediaId = await resolveCoverMediaId(cover, coverUploadInflightRef.current);
+      if (!coverMediaId) {
+        setImagesError(copy.validation.imageRequired);
+        setSaving(null);
+        return;
+      }
       await createProduct({
         name: name.trim(),
         sku: sku.trim(),
@@ -246,7 +272,7 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
         subtitle: shortDescription.trim(),
         description: fullDescription.trim(),
         is_featured: recommendations,
-        cover_media_id: media.id,
+        cover_media_id: coverMediaId,
       });
       markQueryCacheStale(QUERY_KEYS.products);
       showToast(
@@ -324,6 +350,16 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
                 {index === 0 ? (
                   <span className="absolute left-2 top-2 inline-flex min-h-6 items-center rounded-full bg-accent px-2 text-[11px] font-semibold text-on-accent">
                     {copy.images.mainBadge}
+                  </span>
+                ) : null}
+                {image.uploadStatus === "uploading" ? (
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-xs font-semibold text-white">
+                    …
+                  </span>
+                ) : null}
+                {image.uploadStatus === "error" ? (
+                  <span className="absolute inset-x-2 bottom-2 rounded-lg bg-danger/90 px-2 py-1 text-center text-[10px] font-semibold text-white">
+                    Upload failed
                   </span>
                 ) : null}
                 <button
@@ -584,7 +620,7 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
               type="button"
               variant="outline"
               className="h-10 rounded-full px-4 text-sm"
-              disabled={saving !== null}
+              disabled={saving !== null || coverUploading}
               onClick={() => router.push("/dashboard/products")}
             >
               {copy.actions.cancel}
@@ -593,7 +629,7 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
               type="button"
               variant="outline"
               className="h-10 rounded-full px-4 text-sm"
-              disabled={saving !== null}
+              disabled={saving !== null || coverUploading}
               loading={saving === "draft"}
               onClick={() => void onSubmit("draft")}
             >
@@ -603,7 +639,7 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
               type="button"
               variant="accent"
               className="h-10 rounded-full px-4 text-sm"
-              disabled={saving !== null}
+              disabled={saving !== null || coverUploading}
               loading={saving === "publish"}
               onClick={() => void onSubmit("publish")}
             >

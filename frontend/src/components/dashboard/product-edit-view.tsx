@@ -43,9 +43,14 @@ import {
   fetchCategoriesList,
   fetchProduct,
   patchProduct,
-  uploadProductMedia,
 } from "@/lib/api-queries";
 import { prepareProductCoverFile } from "@/lib/image-square";
+import {
+  enqueueProductCoverUpload,
+  isCoverUploading,
+  resolveCoverMediaId,
+  type ProductCoverImage,
+} from "@/lib/product-cover-upload";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -58,12 +63,7 @@ type ProductEditViewProps = {
   productId: number;
 };
 
-type ProductImage = {
-  id: string;
-  url: string;
-  file?: File;
-  mediaId?: string;
-};
+type ProductImage = ProductCoverImage;
 
 const fieldClass =
   "w-full rounded-2xl bg-inset px-3.5 py-2.5 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
@@ -151,6 +151,7 @@ function digitsOnly(value: string): string {
 export function ProductEditView({ copy, productId }: ProductEditViewProps) {
   const router = useLocalizedRouter();
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const coverUploadInflightRef = useRef(new Map<string, Promise<string>>());
   const imagesScrollRef = useRef<HTMLDivElement>(null);
   const nameId = useId();
   const skuId = useId();
@@ -241,7 +242,8 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
 
   const categories = categoriesData?.items ?? [];
   const previewPrice = price ? formatUzs(price) : formatUzs("0");
-  const busy = saving || deleting;
+  const coverUploading = isCoverUploading(images, coverUploadInflightRef.current);
+  const busy = saving || deleting || coverUploading;
 
   const dirty = useMemo(() => {
     if (!baseline) return false;
@@ -285,6 +287,12 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     label: copy.visibility.statuses[value],
   }));
 
+  const patchCoverImage = (imageId: string, patch: Partial<ProductCoverImage>) => {
+    setImages((prev) =>
+      prev.map((item) => (item.id === imageId ? { ...item, ...patch } : item)),
+    );
+  };
+
   const onPickImages = (files: FileList | null) => {
     if (!files?.length) return;
     void (async () => {
@@ -295,14 +303,21 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
       for (const [index, file] of candidates.entries()) {
         try {
           const cropped = await prepareProductCoverFile(file);
+          const id =
+            typeof crypto !== "undefined" && "randomUUID" in crypto
+              ? crypto.randomUUID()
+              : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`;
           next.push({
-            id:
-              typeof crypto !== "undefined" && "randomUUID" in crypto
-                ? crypto.randomUUID()
-                : `${file.name}-${file.size}-${file.lastModified}-${Date.now()}-${index}`,
+            id,
             url: URL.createObjectURL(cropped),
             file: cropped,
           });
+          enqueueProductCoverUpload(
+            id,
+            cropped,
+            coverUploadInflightRef.current,
+            patchCoverImage,
+          );
         } catch {
           /* skip unreadable image */
         }
@@ -348,15 +363,17 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     setSaving(true);
     try {
       const cover = images[0];
-      let coverMediaId: string | undefined;
-      if (cover?.file) {
-        const media = await uploadProductMedia(cover.file);
-        coverMediaId = media.id;
-      } else if (!cover) {
+      if (!cover) {
         setImagesError(copy.validation.imageRequired);
         setSaving(false);
         return;
       }
+      if (cover.uploadStatus === "error") {
+        showToast(copy.toasts.saveFailed, "error");
+        setSaving(false);
+        return;
+      }
+      const coverMediaId = await resolveCoverMediaId(cover, coverUploadInflightRef.current);
       await patchProduct(productId, {
         name: name.trim(),
         category_id: categoryId ? Number(categoryId) : null,
@@ -486,6 +503,16 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
                 {index === 0 ? (
                   <span className="absolute left-2 top-2 inline-flex min-h-6 items-center rounded-full bg-accent px-2 text-[11px] font-semibold text-on-accent">
                     {copy.images.mainBadge}
+                  </span>
+                ) : null}
+                {image.uploadStatus === "uploading" ? (
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-xs font-semibold text-white">
+                    …
+                  </span>
+                ) : null}
+                {image.uploadStatus === "error" ? (
+                  <span className="absolute inset-x-2 bottom-2 rounded-lg bg-danger/90 px-2 py-1 text-center text-[10px] font-semibold text-white">
+                    Upload failed
                   </span>
                 ) : null}
                 <button

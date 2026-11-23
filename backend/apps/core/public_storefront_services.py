@@ -828,7 +828,7 @@ def _product_is_sellable(product: Product | None) -> bool:
 
 
 def _serialize_cover(product: Product) -> dict[str, Any] | None:
-    url = product_cover_url(product)
+    url = product_cover_url(product, absolute=True)
     if not url:
         return None
     return {"url": url, "alt": product.name or ""}

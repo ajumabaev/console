@@ -185,8 +185,14 @@ class GradualPublicStorage(Storage):
         return self._local().size(name)
 
     def url(self, name: str) -> str:
-        if self._remote().exists(name):
-            return self._remote().url(name)
+        key = (name or "").lstrip("/")
+        if not key:
+            return self._local().url(name)
+        if self._remote().exists(key):
+            cdn = public_cdn_url(key)
+            if cdn:
+                return cdn
+            return self._remote().url(key)
         return self._local().url(name)
 
     def get_available_name(self, name: str, max_length: int | None = None) -> str:
