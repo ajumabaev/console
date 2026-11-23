@@ -73,7 +73,7 @@ export function ConfirmModal({
           {title}
         </h2>
         {description ? (
-          <p id={descId} className="mt-2 text-sm text-muted">
+          <p id={descId} className="mt-2 whitespace-pre-line text-sm text-muted">
             {description}
           </p>
         ) : null}

@@ -653,8 +653,15 @@ export type OrderDetailDelivery = {
   address: string | null;
   /** Money string; may be "0". */
   cost: string;
+  /** True when courier fee is not finalized yet. */
+  cost_unknown?: boolean;
   /** ISO date (YYYY-MM-DD) or null. */
   date: string | null;
+};
+
+export type OrderDeliveryPatchRequest = {
+  mode: "free" | "fixed" | "unknown";
+  price?: string;
 };
 
 export type OrderDetailItem = {
@@ -969,6 +976,7 @@ export type AnalyticsTopProduct = {
   qty: number;
   revenue: string;
   tone: string | null;
+  cover_url?: string | null;
 };
 
 export type AnalyticsOverviewResponse = {
@@ -1001,6 +1009,8 @@ export type AnalyticsProductTableRow = {
   sold?: number;
   revenue?: string;
   stock?: number;
+  tone?: string | null;
+  cover_url?: string | null;
 };
 
 export type AnalyticsProductsResponse = {
@@ -1008,12 +1018,18 @@ export type AnalyticsProductsResponse = {
   dynamics?: AnalyticsDynamics;
   categories: AnalyticsCategorySlice[];
   categories_total?: number;
-  top: Array<{ name: string; sold: number; tone: string | null }>;
+  top: Array<{
+    id?: number;
+    name: string;
+    sold: number;
+    tone: string | null;
+    cover_url?: string | null;
+  }>;
   table_rows: AnalyticsProductTableRow[];
 };
 
 export type AnalyticsCustomerTypeSlice = {
-  key: "new" | "regular" | "inactive" | string;
+  key: "new" | "active" | "frozen" | "blocked" | string;
   percent: number;
   tone?: string;
 };

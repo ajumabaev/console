@@ -51,6 +51,7 @@ import { mapProductRow, type ProductRow } from "@/lib/dashboard-mappers";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import type { ExportColumn, ExportRow } from "@/lib/export-download";
 import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
+import { ProductStockDisplay } from "@/components/dashboard/product-stock-display";
 import { formatEmptyCell, formatUzs } from "@/lib/format";
 import {
   formatProductStock,
@@ -105,23 +106,6 @@ function matchesTab(status: ProductStatusKey, stock: number, tab: ProductTabKey)
     return !isUnlimitedProductStock(stock) && (status === "outOfStock" || stock === 0);
   }
   return status === "archived";
-}
-
-function ProductStockDisplay({
-  stock,
-  unlimitedLabel,
-}: {
-  stock: number;
-  unlimitedLabel: string;
-}) {
-  if (isUnlimitedProductStock(stock)) {
-    return (
-      <span className="inline-flex min-h-7 items-center rounded-full bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] px-2.5 text-[11px] font-semibold text-accent">
-        {unlimitedLabel}
-      </span>
-    );
-  }
-  return <span className="tabular-nums">{stock}</span>;
 }
 
 export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {

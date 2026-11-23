@@ -590,6 +590,7 @@ class Order(models.Model):
     delivery_method = models.CharField(max_length=64, blank=True, default="")
     delivery_address = models.CharField(max_length=512, blank=True, default="")
     delivery_cost = models.DecimalField(max_digits=18, decimal_places=2, default=0)
+    delivery_cost_unknown = models.BooleanField(default=False)
     delivery_date = models.DateField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)

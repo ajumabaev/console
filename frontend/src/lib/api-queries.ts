@@ -42,6 +42,7 @@ import type {
   NotificationPrefsPatchRequest,
   NotificationsListResponse,
   OrderDetail,
+  OrderDeliveryPatchRequest,
   OrderStatusPatchRequest,
   OrdersListResponse,
   OverviewPeriod,
@@ -450,6 +451,16 @@ export function patchOrderStatus(
   body: OrderStatusPatchRequest,
 ): Promise<OrderDetail> {
   return apiFetch<OrderDetail>(`/api/orders/${id}`, {
+    method: "PATCH",
+    body,
+  });
+}
+
+export function patchOrderDelivery(
+  id: number,
+  body: OrderDeliveryPatchRequest,
+): Promise<OrderDetail> {
+  return apiFetch<OrderDetail>(`/api/orders/${id}/delivery`, {
     method: "PATCH",
     body,
   });

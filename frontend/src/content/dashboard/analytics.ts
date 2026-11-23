@@ -4,6 +4,14 @@ export type AnalyticsTabKey = "overview" | "sales" | "products" | "customers";
 export type AnalyticsGranularity = "day" | "week" | "month";
 export type AnalyticsProductTableKey = "profitable" | "unpopular" | "lowStock";
 export type AnalyticsCustomerSeriesKey = "new" | "total" | "active";
+export type AnalyticsCustomerTypeKey = "new" | "active" | "frozen" | "blocked";
+
+export const ANALYTICS_CUSTOMER_TYPE_ORDER: AnalyticsCustomerTypeKey[] = [
+  "new",
+  "active",
+  "frozen",
+  "blocked",
+];
 export type AnalyticsSalesStatusKey =
   | "new"
   | "confirmed"
@@ -153,6 +161,9 @@ export type AnalyticsPageCopy = {
     dynamicsDelta: string;
     series: Record<AnalyticsCustomerSeriesKey, string>;
     typesTitle: string;
+    /** Center of donut — caption under total count. */
+    typesCenter: string;
+    typeLabels: Record<AnalyticsCustomerTypeKey, string>;
     types: Array<{ label: string; percent: number; tone: string }>;
     topTitle: string;
     topViewAll: string;
@@ -411,10 +422,18 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       dynamicsDelta: "+21%",
       series: { new: "New", total: "Total", active: "Active" },
       typesTitle: "Customer types",
+      typesCenter: "Total",
+      typeLabels: {
+        new: "New",
+        active: "Active",
+        frozen: "Frozen",
+        blocked: "Blocked",
+      },
       types: [
         { label: "New", percent: 18, tone: "#3b82f6" },
         { label: "Active", percent: 52, tone: "#22c55e" },
-        { label: "Inactive", percent: 30, tone: "#71717a" },
+        { label: "Frozen", percent: 6, tone: "#f59e0b" },
+        { label: "Blocked", percent: 4, tone: "#ef4444" },
       ],
       topTitle: "Top customers by spend",
       topViewAll: "All customers",
@@ -656,10 +675,18 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       dynamicsDelta: "+21%",
       series: { new: "Новые", total: "Всего", active: "Активные" },
       typesTitle: "Типы клиентов",
+      typesCenter: "Всего",
+      typeLabels: {
+        new: "Новые",
+        active: "Активные",
+        frozen: "Замороженные",
+        blocked: "Заблокированные",
+      },
       types: [
         { label: "Новые", percent: 18, tone: "#3b82f6" },
         { label: "Активные", percent: 52, tone: "#22c55e" },
-        { label: "Неактивные", percent: 30, tone: "#71717a" },
+        { label: "Замороженные", percent: 6, tone: "#f59e0b" },
+        { label: "Заблокированные", percent: 4, tone: "#ef4444" },
       ],
       topTitle: "Топ клиентов по сумме покупок",
       topViewAll: "Все клиенты",
@@ -901,10 +928,18 @@ export const analyticsPageCopy: Record<Locale, AnalyticsPageCopy> = {
       dynamicsDelta: "+21%",
       series: { new: "Yangi", total: "Jami", active: "Faol" },
       typesTitle: "Mijoz turlari",
+      typesCenter: "Jami",
+      typeLabels: {
+        new: "Yangi",
+        active: "Faol",
+        frozen: "Muzlatilgan",
+        blocked: "Bloklangan",
+      },
       types: [
         { label: "Yangi", percent: 18, tone: "#3b82f6" },
         { label: "Faol", percent: 52, tone: "#22c55e" },
-        { label: "Nofaol", percent: 30, tone: "#71717a" },
+        { label: "Muzlatilgan", percent: 6, tone: "#f59e0b" },
+        { label: "Bloklangan", percent: 4, tone: "#ef4444" },
       ],
       topTitle: "Xarid summasi bo‘yicha top mijozlar",
       topViewAll: "Barcha mijozlar",

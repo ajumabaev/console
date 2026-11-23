@@ -154,6 +154,7 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
             "method": (order.delivery_method or "").strip() or None,
             "address": (order.delivery_address or "").strip() or None,
             "cost": money_str(order.delivery_cost),
+            "cost_unknown": bool(order.delivery_cost_unknown),
             "date": order.delivery_date.isoformat() if order.delivery_date else None,
         },
         "items": [
@@ -420,6 +421,21 @@ def update_order_status(
                 422,
             )
         from_status = order.status
+        if (
+            from_status == Order.Status.NEW
+            and status == Order.Status.ASSEMBLING
+        ):
+            order.status = Order.Status.CONFIRMED
+            order.save(update_fields=["status", "updated_at"])
+            _record_status_event(
+                order,
+                Order.Status.CONFIRMED,
+                from_status=from_status,
+                comment=comment,
+                actor=actor,
+                actor_role=_membership_role(store, actor),
+            )
+            from_status = Order.Status.CONFIRMED
         order.status = status
         order.save(update_fields=["status", "updated_at"])
         _record_status_event(
@@ -430,6 +446,68 @@ def update_order_status(
             actor=actor,
             actor_role=_membership_role(store, actor),
         )
+    order = _orders_base_qs(store.id).filter(pk=order_id).first()
+    assert order is not None
+    return serialize_order_detail(order)
+
+
+def _order_items_subtotal(order: Order) -> Decimal:
+    return sum((item.line_total for item in order.items.all()), ZERO)
+
+
+@transaction.atomic
+def update_order_delivery(
+    store: Store,
+    order_id: int,
+    *,
+    mode: str,
+    price: str = "",
+) -> dict[str, Any]:
+    """Adjust courier delivery fee on an active order (free / fixed / unknown)."""
+    allowed_modes = {"free", "fixed", "unknown"}
+    clean_mode = (mode or "").strip().lower()
+    if clean_mode not in allowed_modes:
+        raise ClientError("VALIDATION_ERROR", "Invalid delivery mode", 422)
+
+    order = (
+        _orders_base_qs(store.id)
+        .select_for_update()
+        .prefetch_related("items")
+        .filter(pk=order_id)
+        .first()
+    )
+    if order is None:
+        raise ClientError("ORDER_NOT_FOUND", "Order not found", 404)
+    if order.status in {Order.Status.CANCELLED, Order.Status.COMPLETED}:
+        raise ClientError("ORDER_NOT_EDITABLE", "Order delivery cannot be changed", 422)
+
+    subtotal = _order_items_subtotal(order).quantize(Decimal("0.01"))
+    if clean_mode == "unknown":
+        order.delivery_cost_unknown = True
+        order.delivery_cost = ZERO
+    elif clean_mode == "free":
+        order.delivery_cost_unknown = False
+        order.delivery_cost = ZERO
+    else:
+        raw = (price or "").replace(",", ".").strip()
+        digits = "".join(ch for ch in raw if ch.isdigit() or ch == ".")
+        if not digits:
+            raise ClientError("VALIDATION_ERROR", "Delivery price is required", 422)
+        amount = Decimal(digits).quantize(Decimal("0.01"))
+        if amount <= 0:
+            raise ClientError("VALIDATION_ERROR", "Delivery price must be positive", 422)
+        order.delivery_cost_unknown = False
+        order.delivery_cost = amount
+
+    order.total = (subtotal + order.delivery_cost).quantize(Decimal("0.01"))
+    order.save(
+        update_fields=[
+            "delivery_cost",
+            "delivery_cost_unknown",
+            "total",
+            "updated_at",
+        ]
+    )
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     assert order is not None
     return serialize_order_detail(order)
@@ -841,8 +919,16 @@ def _sum_revenue(store_id: int, *, since=None, until=None, status: str | None = 
     return qs.aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"] or ZERO
 
 
-def _count_orders(store_id: int, *, since=None, until=None) -> int:
+def _count_orders(
+    store_id: int,
+    *,
+    since=None,
+    until=None,
+    status: str | None = None,
+) -> int:
     qs = Order.objects.filter(store_id=store_id)
+    if status:
+        qs = qs.filter(status=status)
     if since is not None:
         qs = qs.filter(created_at__gte=since)
     if until is not None:
@@ -866,25 +952,16 @@ def _unique_activity_customers_by_kind(
     return {str(r["kind"]): int(r["n"]) for r in rows}
 
 
-def _unique_completed_customers(store_id: int, *, since=None, until=None) -> int:
-    qs = Order.objects.filter(store_id=store_id, status=Order.Status.COMPLETED)
-    if since is not None:
-        qs = qs.filter(created_at__gte=since)
-    if until is not None:
-        qs = qs.filter(created_at__lt=until)
-    return qs.values("customer_id").distinct().count()
-
-
-def _funnel_stage_percent(stage_n: int, viewed_n: int) -> int:
-    if viewed_n <= 0:
+def _funnel_stage_percent(stage_n: int, base_n: int) -> int:
+    if base_n <= 0:
         return 0
-    return max(0, min(100, round(100 * stage_n / viewed_n)))
+    return max(0, min(100, round(100 * stage_n / base_n)))
 
 
-def _format_conversion_pct(completed_n: int, viewed_n: int) -> tuple[str, Decimal]:
-    if viewed_n <= 0:
+def _format_conversion_pct(numerator: int, denominator: int) -> tuple[str, Decimal]:
+    if denominator <= 0:
         return "0%", Decimal("0")
-    conversion_num = (Decimal(completed_n) / Decimal(viewed_n)) * Decimal("100")
+    conversion_num = (Decimal(numerator) / Decimal(denominator)) * Decimal("100")
     conversion = (
         f"{format(conversion_num.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
     )
@@ -905,18 +982,42 @@ def _conversion_funnel_window(
     by_kind = _unique_activity_customers_by_kind(store_id, kinds, since=since, until=until)
     viewed_n = by_kind.get(CustomerActivity.Kind.PRODUCT_VIEWED, 0)
     cart_n = by_kind.get(CustomerActivity.Kind.CART_ADDED, 0)
-    ordered_n = by_kind.get(CustomerActivity.Kind.ORDER_CREATED, 0)
-    completed_n = _unique_completed_customers(store_id, since=since, until=until)
+    ordered_customers_n = by_kind.get(CustomerActivity.Kind.ORDER_CREATED, 0)
 
-    conversion, conversion_num = _format_conversion_pct(completed_n, viewed_n)
-    if viewed_n == 0:
+    orders_placed_n = _count_orders(store_id, since=since, until=until)
+    completed_orders_n = _count_orders(
+        store_id,
+        since=since,
+        until=until,
+        status=Order.Status.COMPLETED,
+    )
+
+    # Headline + «Завершено»: share of orders completed in the period (not buyers/viewers).
+    conversion, conversion_num = _format_conversion_pct(
+        completed_orders_n,
+        orders_placed_n,
+    )
+    if viewed_n == 0 and orders_placed_n == 0:
         return conversion, conversion_num, []
 
     funnel = [
-        {"key": "viewed", "percent": 100},
-        {"key": "cart", "percent": _funnel_stage_percent(cart_n, viewed_n)},
-        {"key": "ordered", "percent": _funnel_stage_percent(ordered_n, viewed_n)},
-        {"key": "completed", "percent": _funnel_stage_percent(completed_n, viewed_n)},
+        {"key": "viewed", "percent": 100 if viewed_n > 0 else 0},
+        {
+            "key": "cart",
+            "percent": _funnel_stage_percent(cart_n, viewed_n) if viewed_n > 0 else 0,
+        },
+        {
+            "key": "ordered",
+            "percent": (
+                _funnel_stage_percent(ordered_customers_n, viewed_n)
+                if viewed_n > 0
+                else (100 if orders_placed_n > 0 else 0)
+            ),
+        },
+        {
+            "key": "completed",
+            "percent": _funnel_stage_percent(completed_orders_n, orders_placed_n),
+        },
     ]
     return conversion, conversion_num, funnel
 

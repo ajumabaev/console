@@ -6,11 +6,12 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Any
 
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Count, Max, Sum
 from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncWeek
 from zoneinfo import ZoneInfo
 
 from .exceptions import ClientError
+from .media_services import product_cover_url
 from .models import Order, OrderItem, Product, Store, StoreCustomer
 from .money import ZERO, money_str
 from .orders_services import (
@@ -20,6 +21,11 @@ from .orders_services import (
 )
 from .period import analytics_period_bounds, pct_delta, utc_now
 
+# Match frontend `UNLIMITED_STOCK_THRESHOLD` — not «low stock».
+_LOW_STOCK_MIN = 1
+_LOW_STOCK_MAX = 5
+_UNLIMITED_STOCK_THRESHOLD = 99_999
+
 
 def _period_window(
     period: str | None,
@@ -27,6 +33,16 @@ def _period_window(
     reporting_tz: ZoneInfo,
 ) -> tuple[str, Any, Any, Any, Any, int, date]:
     return analytics_period_bounds(period, tz=reporting_tz)
+
+
+def _cover_url_by_product_ids(product_ids: list[int]) -> dict[int, str | None]:
+    ids = [int(pk) for pk in product_ids if pk]
+    if not ids:
+        return {}
+    return {
+        p.id: product_cover_url(p) or None
+        for p in Product.objects.filter(id__in=ids).select_related("cover")
+    }
 
 
 def _reporting_meta(reporting_tz: ZoneInfo) -> dict[str, str]:
@@ -166,6 +182,9 @@ def analytics_overview(
         )
         .order_by("-revenue")[:5]
     )
+    overview_cover_map = _cover_url_by_product_ids(
+        [int(r["product_id"]) for r in top_rows if r.get("product_id")]
+    )
     top_products = [
         {
             "id": int(r["product_id"]),
@@ -173,6 +192,7 @@ def analytics_overview(
             "qty": int(r["qty"] or 0),
             "revenue": money_str(r["revenue"] or ZERO),
             "tone": r["tone"] or None,
+            "cover_url": overview_cover_map.get(int(r["product_id"])),
         }
         for r in top_rows
     ]
@@ -190,7 +210,7 @@ def analytics_overview(
         pct = (Decimal(repeat_n) / Decimal(len(buyers))) * Decimal("100")
         repeat_pct = f"{format(pct.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
 
-    # Same formula as overview: unique completed buyers / unique product viewers.
+    # Same formula as overview: completed orders / orders placed in period.
     conversion, _conversion_num, _funnel = _conversion_funnel_window(
         store.id, since=since, until=until
     )
@@ -397,7 +417,15 @@ def analytics_products(
         or ZERO
     )
     products_n = Product.objects.filter(store_id=store.id).exclude(status=Product.Status.ARCHIVED).count()
-    low_stock_n = Product.objects.filter(store_id=store.id, stock__lte=5).exclude(status=Product.Status.ARCHIVED).count()
+    low_stock_n = (
+        Product.objects.filter(
+            store_id=store.id,
+            stock__gte=_LOW_STOCK_MIN,
+            stock__lte=_LOW_STOCK_MAX,
+        )
+        .exclude(status=Product.Status.ARCHIVED)
+        .count()
+    )
 
     sold_rows = (
         OrderItem.objects.filter(
@@ -450,12 +478,29 @@ def analytics_products(
             order__status=Order.Status.COMPLETED,
             order__created_at__gte=since,
             order__created_at__lt=until,
+            product_id__isnull=False,
         )
-        .values("name", "tone")
-        .annotate(sold=Coalesce(Sum("quantity"), 0))
+        .values("product_id")
+        .annotate(
+            name=Max("name"),
+            tone=Max("tone"),
+            sold=Coalesce(Sum("quantity"), 0),
+        )
         .order_by("-sold")[:5]
     )
-    top = [{"name": r["name"], "sold": int(r["sold"] or 0), "tone": r["tone"] or None} for r in top_rows]
+    top_cover_map = _cover_url_by_product_ids(
+        [int(r["product_id"]) for r in top_rows if r.get("product_id")]
+    )
+    top = [
+        {
+            "id": int(r["product_id"]),
+            "name": r["name"] or "—",
+            "sold": int(r["sold"] or 0),
+            "tone": r["tone"] or None,
+            "cover_url": top_cover_map.get(int(r["product_id"])),
+        }
+        for r in top_rows
+    ]
 
     sold_by_product = {
         r["product_id"]: r
@@ -473,13 +518,16 @@ def analytics_products(
     products = list(
         Product.objects.filter(store_id=store.id)
         .exclude(status=Product.Status.ARCHIVED)
+        .select_related("cover")
         .order_by("name", "id")
     )
 
     table_rows: list[dict[str, Any]] = []
     if table_key == "low_stock":
-        for p in sorted(products, key=lambda x: x.stock)[:20]:
-            if p.stock > 5:
+        for p in sorted(products, key=lambda x: x.stock):
+            if p.stock < _LOW_STOCK_MIN or p.stock > _LOW_STOCK_MAX:
+                continue
+            if p.stock >= _UNLIMITED_STOCK_THRESHOLD:
                 continue
             meta = sold_by_product.get(p.id, {})
             table_rows.append(
@@ -490,8 +538,12 @@ def analytics_products(
                     "sold": int(meta.get("sold") or 0),
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
+                    "tone": p.tone or None,
+                    "cover_url": product_cover_url(p) or None,
                 }
             )
+            if len(table_rows) >= 20:
+                break
     elif table_key == "unpopular":
         # Only products with sales in the period; lowest sold first.
         sold_products = [p for p in products if int(sold_by_product.get(p.id, {}).get("sold") or 0) > 0]
@@ -512,6 +564,8 @@ def analytics_products(
                     "sold": int(meta.get("sold") or 0),
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
+                    "tone": p.tone or None,
+                    "cover_url": product_cover_url(p) or None,
                 }
             )
     else:  # profitable
@@ -536,6 +590,8 @@ def analytics_products(
                     "sold": int(meta.get("sold") or 0),
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
+                    "tone": p.tone or None,
+                    "cover_url": product_cover_url(p) or None,
                 }
             )
 
@@ -642,35 +698,42 @@ def analytics_customers(
             labels.append(day.isoformat())
             values.append(running)
 
-    cutoff = utc_now() - timedelta(days=30)
-    inactive_n = StoreCustomer.objects.filter(store_id=store.id).filter(
-        Q(last_order_at__isnull=True) | Q(last_order_at__lt=cutoff)
+    blocked_n = StoreCustomer.objects.filter(store_id=store.id, is_blocked=True).count()
+    frozen_n = StoreCustomer.objects.filter(
+        store_id=store.id, is_frozen=True, is_blocked=False
     ).count()
-    active_pool = max(0, total_n - inactive_n)
     new_type_n = StoreCustomer.objects.filter(
         store_id=store.id,
         created_at__gte=since,
         created_at__lt=until,
-    ).exclude(Q(last_order_at__isnull=True) | Q(last_order_at__lt=cutoff)).count()
-    new_type_n = min(new_type_n, active_pool)
-    regular_n = max(0, active_pool - new_type_n)
+        is_blocked=False,
+        is_frozen=False,
+    ).count()
+    active_type_n = max(0, total_n - blocked_n - frozen_n - new_type_n)
+
+    def _type_percent(count: int) -> int:
+        if total_n <= 0:
+            return 0
+        return max(0, min(100, round(100 * count / total_n)))
+
     types: list[dict[str, Any]] = []
     if total_n > 0:
         types = [
+            {"key": "new", "percent": _type_percent(new_type_n), "tone": "#3b82f6"},
             {
-                "key": "new",
-                "percent": round(100 * new_type_n / total_n),
-                "tone": "#3b82f6",
-            },
-            {
-                "key": "regular",
-                "percent": round(100 * regular_n / total_n),
+                "key": "active",
+                "percent": _type_percent(active_type_n),
                 "tone": "#22c55e",
             },
             {
-                "key": "inactive",
-                "percent": round(100 * inactive_n / total_n),
-                "tone": "#94a3b8",
+                "key": "frozen",
+                "percent": _type_percent(frozen_n),
+                "tone": "#f59e0b",
+            },
+            {
+                "key": "blocked",
+                "percent": _type_percent(blocked_n),
+                "tone": "#ef4444",
             },
         ]
 

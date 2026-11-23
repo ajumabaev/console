@@ -16,8 +16,6 @@ export type OrderDetailCopy = {
     current: string;
     /** Shown under the active timeline step instead of a date. */
     awaiting: string;
-    /** Active step = «awaiting confirmation» while status is still `new`. */
-    awaitingConfirmation: string;
   };
   timeline: Record<OrderTimelineStepKey, string>;
   items: {
@@ -46,9 +44,28 @@ export type OrderDetailCopy = {
     method: string;
     address: string;
     cost: string;
+    costFree: string;
+    costUnknown: string;
     date: string;
     empty: string;
+    edit: string;
     methods: Record<string, string>;
+    editor: {
+      title: string;
+      tashkentOnly: string;
+      modeFree: string;
+      modeFixed: string;
+      modeUnknown: string;
+      price: string;
+      currency: string;
+      priceRequired: string;
+      fillData: string;
+      save: string;
+      continue: string;
+      cancel: string;
+      saved: string;
+      saveFailed: string;
+    };
   };
   payment: {
     title: string;
@@ -81,13 +98,18 @@ export type OrderDetailCopy = {
     confirm: { title: string; description: string; success: string };
     assemble: { title: string; description: string; success: string };
     toCourier: { title: string; description: string; success: string };
-    complete: { title: string; description: string; success: string };
+    complete: {
+      title: string;
+      description: string;
+      deliveryLine: string;
+      success: string;
+    };
     cancel: { title: string; description: string; success: string };
   };
 };
 
 const statusesEn: Record<OrderStatusKey, string> = {
-  new: "Awaiting confirmation",
+  new: "New",
   confirmed: "Confirmed",
   assembling: "Assembling",
   delivering: "Delivering",
@@ -96,7 +118,7 @@ const statusesEn: Record<OrderStatusKey, string> = {
 };
 
 const statusesRu: Record<OrderStatusKey, string> = {
-  new: "Ожидание подтверждения",
+  new: "Новый",
   confirmed: "Подтверждён",
   assembling: "В сборке",
   delivering: "Доставляется",
@@ -105,18 +127,18 @@ const statusesRu: Record<OrderStatusKey, string> = {
 };
 
 const deliveryMethodsEn: Record<string, string> = {
-  courier: "Courier delivery",
-  delivery: "Courier delivery",
-  standard: "Courier delivery",
+  courier: "Courier",
+  delivery: "Courier",
+  standard: "Courier",
   pickup: "Store pickup",
   self_pickup: "Store pickup",
   "self-pickup": "Store pickup",
 };
 
 const deliveryMethodsRu: Record<string, string> = {
-  courier: "Курьерская доставка",
-  delivery: "Курьерская доставка",
-  standard: "Курьерская доставка",
+  courier: "Курьер",
+  delivery: "Курьер",
+  standard: "Курьер",
   pickup: "Самовывоз",
   self_pickup: "Самовывоз",
   "self-pickup": "Самовывоз",
@@ -144,16 +166,16 @@ const paymentStatusesUz: Record<string, string> = {
 };
 
 const deliveryMethodsUz: Record<string, string> = {
-  courier: "Kuryer yetkazib berish",
-  delivery: "Kuryer yetkazib berish",
-  standard: "Kuryer yetkazib berish",
+  courier: "Kuryer",
+  delivery: "Kuryer",
+  standard: "Kuryer",
   pickup: "Oʻzim olib ketaman",
   self_pickup: "Oʻzim olib ketaman",
   "self-pickup": "Oʻzim olib ketaman",
 };
 
 const statusesUz: Record<OrderStatusKey, string> = {
-  new: "Tasdiqlash kutilmoqda",
+  new: "Yangi",
   confirmed: "Tasdiqlangan",
   assembling: "Yig‘ilmoqda",
   delivering: "Yetkazilmoqda",
@@ -168,8 +190,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
     statusBox: {
       title: "Order status",
       current: "Current status",
-      awaiting: "In progress",
-      awaitingConfirmation: "Awaiting confirmation",
+      awaiting: "Awaiting action",
     },
     timeline: {
       new: "New",
@@ -203,9 +224,28 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       method: "Method",
       address: "Address",
       cost: "Cost",
+      costFree: "Free",
+      costUnknown: "To be confirmed",
       date: "Date",
       empty: "—",
+      edit: "Edit",
       methods: deliveryMethodsEn,
+      editor: {
+        title: "Delivery",
+        tashkentOnly: "Courier delivery is available strictly within Tashkent.",
+        modeFree: "Free",
+        modeFixed: "Fixed price",
+        modeUnknown: "Unknown",
+        price: "Price",
+        currency: "UZS",
+        priceRequired: "Enter a delivery price",
+        fillData: "Fill in the required fields",
+        save: "Save",
+        continue: "Continue",
+        cancel: "Cancel",
+        saved: "Delivery updated",
+        saveFailed: "Could not update delivery",
+      },
     },
     payment: {
       title: "Payment",
@@ -253,6 +293,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       complete: {
         title: "Complete order?",
         description: "Mark this order as completed.",
+        deliveryLine: "Delivery: {cost}",
         success: "Order completed",
       },
       cancel: {
@@ -268,8 +309,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
     statusBox: {
       title: "Статус заказа",
       current: "Текущий статус",
-      awaiting: "В работе",
-      awaitingConfirmation: "Ожидает подтверждения",
+      awaiting: "Ожидает действия",
     },
     timeline: {
       new: "Новый",
@@ -303,9 +343,28 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       method: "Способ",
       address: "Адрес",
       cost: "Стоимость",
+      costFree: "Бесплатно",
+      costUnknown: "Уточняется",
       date: "Дата",
       empty: "—",
+      edit: "Редактировать",
       methods: deliveryMethodsRu,
+      editor: {
+        title: "Доставка",
+        tashkentOnly: "Курьерская доставка только строго по Ташкенту.",
+        modeFree: "Бесплатная",
+        modeFixed: "Фиксированная",
+        modeUnknown: "Неизвестна",
+        price: "Цена",
+        currency: "Сум",
+        priceRequired: "Укажите стоимость доставки",
+        fillData: "Заполните обязательные поля",
+        save: "Сохранить",
+        continue: "Продолжить",
+        cancel: "Отмена",
+        saved: "Доставка обновлена",
+        saveFailed: "Не удалось обновить доставку",
+      },
     },
     payment: {
       title: "Оплата",
@@ -353,6 +412,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       complete: {
         title: "Завершить заказ?",
         description: "Отметить заказ как завершённый.",
+        deliveryLine: "Доставка: {cost}",
         success: "Заказ завершён",
       },
       cancel: {
@@ -368,8 +428,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
     statusBox: {
       title: "Buyurtma holati",
       current: "Joriy holat",
-      awaiting: "Jarayonda",
-      awaitingConfirmation: "Tasdiqlash kutilmoqda",
+      awaiting: "Harakat kutilmoqda",
     },
     timeline: {
       new: "Yangi",
@@ -403,9 +462,28 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       method: "Usul",
       address: "Manzil",
       cost: "Narx",
+      costFree: "Bepul",
+      costUnknown: "Aniqlanadi",
       date: "Sana",
       empty: "—",
+      edit: "Tahrirlash",
       methods: deliveryMethodsUz,
+      editor: {
+        title: "Yetkazib berish",
+        tashkentOnly: "Kuryer yetkazib berish faqat Toshkent bo‘ylab.",
+        modeFree: "Bepul",
+        modeFixed: "Belgilangan narx",
+        modeUnknown: "Noma’lum",
+        price: "Narx",
+        currency: "So‘m",
+        priceRequired: "Yetkazib berish narxini kiriting",
+        fillData: "Majburiy maydonlarni to‘ldiring",
+        save: "Saqlash",
+        continue: "Davom etish",
+        cancel: "Bekor qilish",
+        saved: "Yetkazib berish yangilandi",
+        saveFailed: "Yetkazib berishni yangilab bo‘lmadi",
+      },
     },
     payment: {
       title: "To‘lov",
@@ -453,6 +531,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       complete: {
         title: "Buyurtmani yakunlaysizmi?",
         description: "Buyurtmani yakunlangan deb belgilash.",
+        deliveryLine: "Yetkazib berish: {cost}",
         success: "Buyurtma yakunlandi",
       },
       cancel: {

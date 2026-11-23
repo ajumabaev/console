@@ -308,7 +308,7 @@ export function CardTransferView() {
             type="button"
             disabled={confirming}
             className={cn(
-              "relative mx-auto flex aspect-square w-full max-w-[11.5rem] flex-col items-center justify-center gap-2 overflow-hidden rounded-card border border-dashed border-ink/20 bg-surface transition-colors",
+              "relative mx-auto flex aspect-square w-full max-w-[min(100%,18rem)] min-h-[12.5rem] flex-col items-center justify-center gap-2.5 overflow-hidden rounded-card border border-dashed border-ink/20 bg-surface transition-colors",
               "hover:border-ink/30",
             )}
             onClick={() => fileRef.current?.click()}
@@ -322,8 +322,8 @@ export function CardTransferView() {
               />
             ) : (
               <>
-                <ImagePlus className="h-6 w-6 text-ink" strokeWidth={1.75} />
-                <span className="font-sans text-[13px] font-medium tracking-wide text-ink">
+                <ImagePlus className="h-8 w-8 text-ink" strokeWidth={1.75} />
+                <span className="font-sans text-[14px] font-medium tracking-wide text-ink">
                   {t.cardTransferReceiptAdd}
                 </span>
               </>

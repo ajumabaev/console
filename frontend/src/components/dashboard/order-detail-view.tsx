@@ -13,6 +13,11 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ConfirmModal } from "@/components/dashboard/confirm-modal";
+import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
+import {
+  OrderDeliveryEditorModal,
+  type OrderDeliveryEditorResult,
+} from "@/components/dashboard/order-delivery-editor-modal";
 import {
   orderPaymentReceiptSrc,
   ReceiptFloatingPreview,
@@ -37,17 +42,17 @@ import type {
 } from "@/content/dashboard/order-detail";
 import type { OrderStatusKey } from "@/content/dashboard/messages";
 import { ApiError } from "@/lib/api-client";
-import { fetchOrder, patchOrderStatus } from "@/lib/api-queries";
+import {
+  fetchOrder,
+  patchOrderDelivery,
+  patchOrderStatus,
+} from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import {
   useSetDashboardHeaderActions,
   useSetDashboardPageTitle,
 } from "@/lib/dashboard-page-title";
-import {
-  formatLocaleDate,
-  formatTimelineDateTime,
-  formatUzs,
-} from "@/lib/format";
+import { formatTimelineDateTime, formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import {
   normalizeOrderStatus,
@@ -58,7 +63,7 @@ import {
   orderTimelineIndex,
 } from "@/lib/order-status";
 import { invalidateQueryCache, QUERY_KEYS } from "@/lib/query-cache";
-import type { OrderStatus } from "@/types/api";
+import type { OrderDetail, OrderStatus } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
 type PrimaryActionKey = "confirm" | "assemble" | "toCourier" | "complete";
@@ -100,8 +105,6 @@ type OrderDetailViewProps = {
   orderId: number;
   locale: Locale;
 };
-
-const DEFAULT_TONE = "#71717a";
 
 function isZeroMoney(value: string | null | undefined): boolean {
   const digits = (value ?? "").replace(/\D/g, "");
@@ -192,11 +195,41 @@ function MetaRow({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 function statusEventAt(
-  events: Array<{ status: string; at: string }>,
+  events: Array<{ status: string; at: string; from_status?: string | null }>,
   status: OrderStatus | OrderTimelineStepKey,
 ): string | null {
   const match = events.find((event) => event.status === status);
-  return match?.at ?? null;
+  if (match?.at) return match.at;
+  if (status === "confirmed") {
+    const confirmed = events.find((event) => event.status === "confirmed");
+    if (confirmed?.at) return confirmed.at;
+    const assembling = events.find((event) => event.status === "assembling");
+    if (assembling?.at) return assembling.at;
+  }
+  return null;
+}
+
+function isCourierDeliveryMethod(method: string | null | undefined): boolean {
+  const key = (method ?? "").trim().toLowerCase();
+  return key === "courier" || key === "delivery" || key === "standard";
+}
+
+function formatDeliveryCostLabel(
+  delivery: OrderDetail["delivery"],
+  copy: OrderDetailCopy,
+): string {
+  if (delivery.cost_unknown) return copy.delivery.costUnknown;
+  if (isZeroMoney(delivery.cost)) return copy.delivery.costFree;
+  return `${formatUzs(delivery.cost)}${copy.currencySuffix}`;
+}
+
+function formatPendingDeliveryCost(
+  result: OrderDeliveryEditorResult,
+  copy: OrderDetailCopy,
+): string {
+  if (result.mode === "unknown") return copy.delivery.costUnknown;
+  if (result.mode === "free") return copy.delivery.costFree;
+  return `${formatUzs(result.price)}${copy.currencySuffix}`;
 }
 
 export function OrderDetailView({
@@ -220,6 +253,12 @@ export function OrderDetailView({
   const [confirmKind, setConfirmKind] = useState<ConfirmKind | null>(null);
   const [saving, setSaving] = useState(false);
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
+  const [deliveryEditor, setDeliveryEditor] = useState<"edit" | "complete" | null>(
+    null,
+  );
+  const [deliverySaving, setDeliverySaving] = useState(false);
+  const [pendingCompleteDelivery, setPendingCompleteDelivery] =
+    useState<OrderDeliveryEditorResult | null>(null);
   const headerTitle = data
     ? copy.titleWithNumber.replace(
         "{number}",
@@ -231,6 +270,9 @@ export function OrderDetailView({
   useEffect(() => {
     setConfirmKind(null);
     setSaving(false);
+    setDeliveryEditor(null);
+    setPendingCompleteDelivery(null);
+    setDeliverySaving(false);
   }, [orderId]);
 
   const statusAtByKey = useMemo(() => {
@@ -252,17 +294,91 @@ export function OrderDetailView({
     if (!primary || saving) return;
     setSaving(true);
     try {
+      let latest = data;
+      if (
+        primary.action === "complete" &&
+        pendingCompleteDelivery &&
+        isCourierDeliveryMethod(data?.delivery?.method)
+      ) {
+        latest = await patchOrderDelivery(orderId, {
+          mode: pendingCompleteDelivery.mode,
+          price: pendingCompleteDelivery.price,
+        });
+        mutate(latest);
+      }
       const updated = await patchOrderStatus(orderId, { status: primary.next });
       mutate(updated);
       invalidateQueryCache(QUERY_KEYS.orders);
       showToast(copy.confirm[primary.action].success, "success");
       setConfirmKind(null);
+      setPendingCompleteDelivery(null);
     } catch {
       showToast(copy.actions.failed, "error");
     } finally {
       setSaving(false);
     }
-  }, [copy.actions.failed, copy.confirm, mutate, orderId, primary, saving]);
+  }, [
+    copy.actions.failed,
+    copy.confirm,
+    data,
+    mutate,
+    orderId,
+    pendingCompleteDelivery,
+    primary,
+    saving,
+  ]);
+
+  const onSaveOrderDelivery = useCallback(
+    async (result: OrderDeliveryEditorResult) => {
+      if (deliverySaving) return;
+      setDeliverySaving(true);
+      try {
+        const updated = await patchOrderDelivery(orderId, {
+          mode: result.mode,
+          price: result.price,
+        });
+        mutate(updated);
+        invalidateQueryCache(QUERY_KEYS.orders);
+        showToast(copy.delivery.editor.saved, "success");
+        setDeliveryEditor(null);
+      } catch {
+        showToast(copy.delivery.editor.saveFailed, "error");
+      } finally {
+        setDeliverySaving(false);
+      }
+    },
+    [
+      copy.delivery.editor.saved,
+      copy.delivery.editor.saveFailed,
+      deliverySaving,
+      mutate,
+      orderId,
+    ],
+  );
+
+  const onDeliveryEditorSubmit = useCallback(
+    (result: OrderDeliveryEditorResult) => {
+      if (deliveryEditor === "complete") {
+        setPendingCompleteDelivery(result);
+        setDeliveryEditor(null);
+        setConfirmKind("forward");
+        return;
+      }
+      void onSaveOrderDelivery(result);
+    },
+    [deliveryEditor, onSaveOrderDelivery],
+  );
+
+  const openForwardConfirm = useCallback(() => {
+    if (
+      primary?.action === "complete" &&
+      isCourierDeliveryMethod(data?.delivery?.method)
+    ) {
+      setDeliveryEditor("complete");
+      return;
+    }
+    setConfirmKind("forward");
+  }, [data?.delivery?.method, primary?.action]);
 
   const onCancelOrder = useCallback(async () => {
     if (!canCancel || saving) return;
@@ -290,7 +406,7 @@ export function OrderDetailView({
             variant="accent"
             className="h-10 min-h-10 shrink-0 rounded-full px-4 text-sm"
             disabled={saving}
-            onClick={() => setConfirmKind("forward")}
+            onClick={openForwardConfirm}
           >
             {copy.actions[primary.action]}
           </Button>
@@ -363,15 +479,23 @@ export function OrderDetailView({
     status !== "cancelled" ? copy.timeline[status] : null;
   const showStatusBadge = stageTitle == null || statusLabel !== stageTitle;
 
-  const deliveryDateValue = data.delivery?.date
-    ? formatLocaleDate(data.delivery.date, locale, { timeZone: reportingTz }) ||
-        copy.delivery.empty
-    : copy.delivery.empty;
-  const deliveryCostValue = (() => {
-    const cost = data.delivery?.cost?.trim() ?? "";
-    if (isZeroMoney(cost)) return copy.delivery.empty;
-    return `${formatUzs(cost)}${copy.currencySuffix}`;
-  })();
+  const deliveryCostValue = formatDeliveryCostLabel(data.delivery, copy);
+  const canEditDelivery =
+    status === "delivering" && isCourierDeliveryMethod(data.delivery?.method);
+  const forwardConfirmDescription =
+    primary && confirmKind === "forward"
+      ? (() => {
+          const base = copy.confirm[primary.action].description;
+          if (primary.action !== "complete" || !pendingCompleteDelivery) {
+            return base;
+          }
+          const deliveryLine = copy.confirm.complete.deliveryLine.replace(
+            "{cost}",
+            formatPendingDeliveryCost(pendingCompleteDelivery, copy),
+          );
+          return `${base}\n\n${deliveryLine}`;
+        })()
+      : "";
 
   const renderCustomerCard = (className?: string) =>
     customerId > 0 ? (
@@ -408,7 +532,7 @@ export function OrderDetailView({
       </Section>
     );
 
-  const renderDeliveryFields = (includeDate: boolean) => (
+  const renderDeliveryFields = () => (
     <div className="divide-y divide-border">
       <MetaRow
         label={copy.delivery.method}
@@ -423,10 +547,28 @@ export function OrderDetailView({
         value={deliveryMetaValue(data.delivery?.address, copy.delivery.empty)}
       />
       <MetaRow label={copy.delivery.cost} value={deliveryCostValue} />
-      {includeDate ? (
-        <MetaRow label={copy.delivery.date} value={deliveryDateValue} />
-      ) : null}
     </div>
+  );
+
+  const renderDeliverySection = (className?: string) => (
+    <Section
+      title={copy.delivery.title}
+      className={className}
+      action={
+        canEditDelivery ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="h-8 rounded-full px-3 text-xs font-semibold"
+            onClick={() => setDeliveryEditor("edit")}
+          >
+            {copy.delivery.edit}
+          </Button>
+        ) : null
+      }
+    >
+      {renderDeliveryFields()}
+    </Section>
   );
 
   const payment = data.payment ?? null;
@@ -516,9 +658,7 @@ export function OrderDetailView({
       const dateLabel = formatStepDate(step);
       // Current step is in progress — never show its entered-at date.
       const metaLabel = current
-        ? step === "confirmed" && status === "new"
-          ? copy.statusBox.awaitingConfirmation
-          : copy.statusBox.awaiting
+        ? copy.statusBox.awaiting
         : done || cancelHere
           ? dateLabel
           : null;
@@ -777,29 +917,15 @@ export function OrderDetailView({
               <tbody className="divide-y divide-border">
                 {data.items.map((item) => {
                   const sku = item.sku?.trim();
-                  const imageUrl = item.image_url?.trim() || null;
                   return (
                     <tr key={item.id}>
                       <td className="py-3.5 pr-3">
                         <div className="flex min-w-0 items-center gap-3">
-                          {imageUrl ? (
-                            <img
-                              src={imageUrl}
-                              alt=""
-                              className="h-10 w-10 shrink-0 rounded-xl object-cover"
-                              aria-hidden
-                            />
-                          ) : (
-                            <span
-                              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-xs font-bold text-white"
-                              style={{
-                                backgroundColor: item.tone || DEFAULT_TONE,
-                              }}
-                              aria-hidden
-                            >
-                              {item.name.slice(0, 1)}
-                            </span>
-                          )}
+                          <ProductCoverThumb
+                            name={item.name}
+                            coverUrl={item.image_url}
+                            tone={item.tone}
+                          />
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium text-ink">
                               {item.name}
@@ -854,9 +980,7 @@ export function OrderDetailView({
         {renderStatusSection()}
         <div className="grid gap-4 sm:grid-cols-2 sm:items-stretch">
           {renderCustomerCard()}
-          <Section title={copy.delivery.title} className="h-full">
-            {renderDeliveryFields(true)}
-          </Section>
+          {renderDeliverySection("h-full")}
         </div>
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] sm:items-start">
           {/* Mobile: items last; sm+: items left of payment (1-col cards via beside) */}
@@ -877,9 +1001,7 @@ export function OrderDetailView({
         </div>
         <div className="flex flex-col gap-4 xl:sticky xl:top-4 xl:self-start">
           {renderCustomerCard()}
-          <Section title={copy.delivery.title}>
-            {renderDeliveryFields(true)}
-          </Section>
+          {renderDeliverySection()}
           {renderPaymentSection()}
         </div>
       </div>
@@ -887,7 +1009,7 @@ export function OrderDetailView({
       <ConfirmModal
         open={confirmKind === "forward" && primary != null}
         title={primary ? copy.confirm[primary.action].title : ""}
-        description={primary ? copy.confirm[primary.action].description : ""}
+        description={forwardConfirmDescription}
         confirmLabel={copy.actions.modalConfirm}
         cancelLabel={copy.actions.cancel}
         loading={saving}
@@ -897,6 +1019,35 @@ export function OrderDetailView({
           if (!saving) setConfirmKind(null);
         }}
       />
+      {data ? (
+        <OrderDeliveryEditorModal
+          open={deliveryEditor !== null}
+          copy={{
+            title: copy.delivery.editor.title,
+            tashkentOnly: copy.delivery.editor.tashkentOnly,
+            modeFree: copy.delivery.editor.modeFree,
+            modeFixed: copy.delivery.editor.modeFixed,
+            modeUnknown: copy.delivery.editor.modeUnknown,
+            price: copy.delivery.editor.price,
+            currency: copy.delivery.editor.currency,
+            priceRequired: copy.delivery.editor.priceRequired,
+            fillData: copy.delivery.editor.fillData,
+            primary:
+              deliveryEditor === "complete"
+                ? copy.delivery.editor.continue
+                : copy.delivery.editor.save,
+            cancel: copy.delivery.editor.cancel,
+          }}
+          delivery={data.delivery}
+          allowUnknown={deliveryEditor === "edit"}
+          submitting={deliverySaving}
+          onSubmit={onDeliveryEditorSubmit}
+          onClose={() => {
+            if (!deliverySaving) setDeliveryEditor(null);
+          }}
+        />
+      ) : null}
+
       <ConfirmModal
         open={confirmKind === "cancel"}
         title={copy.confirm.cancel.title}

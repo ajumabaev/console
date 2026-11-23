@@ -31,6 +31,8 @@ import {
   MobileTableDetailRow,
 } from "@/components/dashboard/mobile-table-cards";
 import { PanelEmptyState } from "@/components/dashboard/panel-empty-state";
+import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
+import { ProductStockDisplay } from "@/components/dashboard/product-stock-display";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
@@ -43,6 +45,7 @@ import {
   TableRowsSkeleton,
 } from "@/components/ui/skeleton";
 import {
+  ANALYTICS_CUSTOMER_TYPE_ORDER,
   CUSTOMER_SERIES_ORDER,
   GRANULARITY_ORDER,
   PRODUCT_TABLE_ORDER,
@@ -54,6 +57,7 @@ import {
   type AnalyticsTabKey,
 } from "@/content/dashboard/analytics";
 import { getFilterCopy } from "@/content/dashboard/filters";
+import { getProductsPageCopy } from "@/content/dashboard/products";
 import {
   fetchAnalyticsCustomers,
   fetchAnalyticsOverview,
@@ -151,12 +155,14 @@ function PanelViewAllLink({
 function DonutStatPanel({
   title,
   centerLabel,
+  centerSubLabel,
   gradient,
   items,
   empty,
 }: {
   title: string;
   centerLabel: string;
+  centerSubLabel?: string;
   gradient: string;
   items: DonutLegendItem[];
   empty?: ReactNode;
@@ -177,10 +183,15 @@ function DonutStatPanel({
               aria-hidden
             >
               <div className="absolute inset-[18%] rounded-full bg-surface" />
-              <div className="absolute inset-0 flex items-center justify-center px-3 text-center">
+              <div className="absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
                 <p className="text-sm font-semibold tabular-nums text-ink">
                   {centerLabel}
                 </p>
+                {centerSubLabel ? (
+                  <p className="mt-0.5 text-[10px] font-medium text-muted">
+                    {centerSubLabel}
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>
@@ -359,10 +370,13 @@ function resolveKpiLabel(
   return kpis.find((item) => item.key === key)?.label ?? key;
 }
 
+const DEFAULT_PRODUCT_TONE = "#71717a";
+
 export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) {
   const router = useLocalizedRouter();
   const reportingTz = useUserTimezone();
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
+  const productsListCopy = useMemo(() => getProductsPageCopy(locale), [locale]);
   const [tab, setTab] = useDashboardTab(TAB_ORDER, "overview", initialTab);
   const [period, setPeriod] = useState<PeriodKey>("7d");
   const [periodOpen, setPeriodOpen] = useState(false);
@@ -599,6 +613,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
       name: row.name,
       qty: row.qty,
       revenue: row.revenue,
+      coverUrl: row.cover_url?.trim() || null,
       tone: row.tone || toneFromName(row.name),
       key: `top-product-${index}-${row.id ?? "x"}-${row.name}`,
     }));
@@ -627,8 +642,10 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
   const productTop = useMemo(() => {
     if (apiProducts == null) return [];
     return apiProducts.top.map((item) => ({
+      id: item.id ?? null,
       name: item.name,
       sold: item.sold,
+      coverUrl: item.cover_url?.trim() || null,
       tone: item.tone || toneFromName(item.name),
     }));
   }, [apiProducts]);
@@ -643,7 +660,8 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
       sold: row.sold ?? 0,
       revenue: row.revenue ?? "0",
       stock: row.stock ?? 0,
-      tone: toneFromName(row.name),
+      coverUrl: row.cover_url?.trim() || null,
+      tone: row.tone || toneFromName(row.name),
       key: `product-${index}-${row.id ?? "x"}-${row.name}`,
     }));
   }, [apiProducts]);
@@ -667,21 +685,32 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
   const showProductTableEmpty =
     !productTableBusy && displayProductTableRows.length === 0;
 
+  const customerTypesTotal = useMemo(() => {
+    if (apiCustomers == null) return "0";
+    const row = apiCustomers.kpis?.find((k) => k.key === "total");
+    return row?.value ?? "0";
+  }, [apiCustomers]);
+
   const customerTypes = useMemo(() => {
     if (apiCustomers == null) return [];
     const types = apiCustomers.types ?? [];
-    return types.map((item) => {
-      const labelIndex =
-        item.key === "new" ? 0 : item.key === "regular" ? 1 : item.key === "inactive" ? 2 : -1;
-      const copyType = labelIndex >= 0 ? customers.types[labelIndex] : undefined;
+    const byKey = new Map(types.map((item) => [item.key, item]));
+    const fallbackTone: Record<string, string> = {
+      new: "#3b82f6",
+      active: "#22c55e",
+      frozen: "#f59e0b",
+      blocked: "#ef4444",
+    };
+    return ANALYTICS_CUSTOMER_TYPE_ORDER.map((key) => {
+      const item = byKey.get(key);
       return {
-        key: item.key,
-        label: copyType?.label ?? item.key,
-        percent: item.percent,
-        tone: item.tone || copyType?.tone || "#71717a",
+        key,
+        label: customers.typeLabels[key],
+        percent: item?.percent ?? 0,
+        tone: item?.tone || fallbackTone[key] || "#71717a",
       };
     });
-  }, [apiCustomers, customers.types]);
+  }, [apiCustomers, customers.typeLabels]);
 
   const customerTypesGradient = useMemo(
     () => buildDonutGradient(customerTypes),
@@ -897,7 +926,17 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                         >
                           <MobileTableDetailRow
                             label={overview.topColumns.product}
-                            value={row.name}
+                            value={
+                              <span className="flex min-w-0 items-center justify-end gap-2">
+                                <ProductCoverThumb
+                                  name={row.name}
+                                  coverUrl={row.coverUrl}
+                                  tone={row.tone}
+                                  className="h-8 w-8 rounded-lg"
+                                />
+                                <span className="truncate">{row.name}</span>
+                              </span>
+                            }
                           />
                           <MobileTableDetailRow
                             label={overview.topColumns.qty}
@@ -941,13 +980,12 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                                   focusable
                                   className="flex items-center gap-2.5 py-3.5 pr-3"
                                 >
-                                  <span
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                                    style={{ backgroundColor: row.tone }}
-                                    aria-hidden
-                                  >
-                                    {row.name.slice(0, 1)}
-                                  </span>
+                                  <ProductCoverThumb
+                                    name={row.name}
+                                    coverUrl={row.coverUrl}
+                                    tone={row.tone}
+                                    className="h-8 w-8 rounded-lg"
+                                  />
                                   <span className="truncate text-sm font-medium text-ink transition-colors group-hover:text-accent">
                                     {row.name}
                                   </span>
@@ -1169,7 +1207,17 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                         >
                           <MobileTableDetailRow
                             label={products.tableColumns.product}
-                            value={row.name}
+                            value={
+                              <span className="flex min-w-0 items-center justify-end gap-2">
+                                <ProductCoverThumb
+                                  name={row.name}
+                                  coverUrl={row.coverUrl}
+                                  tone={row.tone}
+                                  className="h-8 w-8 rounded-lg"
+                                />
+                                <span className="truncate">{row.name}</span>
+                              </span>
+                            }
                           />
                           <MobileTableDetailRow
                             label={products.tableColumns.sold}
@@ -1189,7 +1237,10 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                           <MobileTableDetailRow
                             label={products.tableColumns.stock}
                             value={
-                              <span className="tabular-nums">{row.stock}</span>
+                              <ProductStockDisplay
+                                stock={row.stock}
+                                unlimitedLabel={productsListCopy.stockUnlimited}
+                              />
                             }
                           />
                         </MobileTableCard>
@@ -1220,13 +1271,12 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                                   focusable
                                   className="flex items-center gap-2.5 py-3.5 pr-3"
                                 >
-                                  <span
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                                    style={{ backgroundColor: row.tone }}
-                                    aria-hidden
-                                  >
-                                    {row.name.slice(0, 1)}
-                                  </span>
+                                  <ProductCoverThumb
+                                    name={row.name}
+                                    coverUrl={row.coverUrl}
+                                    tone={row.tone}
+                                    className="h-8 w-8 rounded-lg"
+                                  />
                                   <span className="truncate text-sm font-medium text-ink transition-colors group-hover:text-accent">
                                     {row.name}
                                   </span>
@@ -1252,9 +1302,12 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                               <td className="p-0">
                                 <TableRowLink
                                   href={href}
-                                  className="block py-3.5 text-sm tabular-nums text-ink"
+                                  className="block py-3.5 text-sm text-ink"
                                 >
-                                  {row.stock}
+                                  <ProductStockDisplay
+                                    stock={row.stock}
+                                    unlimitedLabel={productsListCopy.stockUnlimited}
+                                  />
                                 </TableRowLink>
                               </td>
                             </tr>
@@ -1334,7 +1387,8 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
             <div className="hidden h-full min-h-0 xl:block">
               <DonutStatPanel
                 title={customers.typesTitle}
-                centerLabel={`${customerTypes[0]?.percent ?? 0}%`}
+                centerLabel={customerTypesTotal}
+                centerSubLabel={customers.typesCenter}
                 gradient={customerTypesGradient}
                 items={customerTypes.map((item) => ({
                   key: item.key,
@@ -1501,7 +1555,8 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
             <div className="self-start max-sm:order-first sm:sticky sm:top-4 xl:hidden">
               <DonutStatPanel
                 title={customers.typesTitle}
-                centerLabel={`${customerTypes[0]?.percent ?? 0}%`}
+                centerLabel={customerTypesTotal}
+                centerSubLabel={customers.typesCenter}
                 gradient={customerTypesGradient}
                 items={customerTypes.map((item) => ({
                   key: item.key,

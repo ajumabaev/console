@@ -15,6 +15,11 @@ class OrderStatusPatchIn(Schema):
     comment: str | None = None
 
 
+class OrderDeliveryPatchIn(Schema):
+    mode: str
+    price: str | None = None
+
+
 class CustomerPatchIn(Schema):
     first_name: str | None = None
     last_name: str | None = None
@@ -69,6 +74,17 @@ def orders_patch(request, order_id: int, body: OrderStatusPatchIn):
         status=body.status,
         actor=user,
         comment=(body.comment or "").strip(),
+    )
+
+
+@router.patch("/orders/{order_id}/delivery")
+def orders_delivery_patch(request, order_id: int, body: OrderDeliveryPatchIn):
+    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    return orders_services.update_order_delivery(
+        store,
+        order_id,
+        mode=body.mode,
+        price=(body.price or "").strip(),
     )
 
 
