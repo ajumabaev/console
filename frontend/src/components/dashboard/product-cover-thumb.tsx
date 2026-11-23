@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 type ProductCoverThumbProps = {
   name: string;
   coverUrl?: string | null;
-  tone?: string;
+  tone?: string | null;
   className?: string;
 };
 
@@ -19,6 +19,7 @@ export function ProductCoverThumb({
 }: ProductCoverThumbProps) {
   const src = (coverUrl || "").trim();
   const initial = (name.trim().slice(0, 1) || "?").toUpperCase();
+  const fallbackTone = (tone || "").trim() || FALLBACK_TONE;
 
   if (src) {
     return (
@@ -42,7 +43,7 @@ export function ProductCoverThumb({
         "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white",
         className,
       )}
-      style={{ backgroundColor: tone }}
+      style={{ backgroundColor: fallbackTone }}
       aria-hidden
     >
       {initial}
