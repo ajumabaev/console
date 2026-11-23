@@ -411,7 +411,7 @@ def platform_overview(
         .aggregate(total=Sum("total"))["total"]
         or Decimal("0")
     )
-    from .period import money_str
+    from .money import money_str
 
     products_count = Product.objects.filter(store_id__in=store_ids).exclude(
         status=Product.Status.ARCHIVED
