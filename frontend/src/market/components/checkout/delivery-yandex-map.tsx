@@ -278,7 +278,11 @@ export function DeliveryYandexMap({
           disabled={locating}
           onClick={() => void locateMe()}
         >
-          {locating ? <Spinner size={18} /> : <NavigationArrow weight="fill" size={18} />}
+          {locating ? (
+            <Spinner size={18} className="text-black" />
+          ) : (
+            <NavigationArrow weight="fill" size={20} className="text-black" />
+          )}
         </button>
       </div>
     ) : null;

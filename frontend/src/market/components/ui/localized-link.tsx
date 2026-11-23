@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, type ComponentProps } from "react";
+import { useMemo, type ComponentProps, type MouseEvent } from "react";
 
 import { useLocaleContextOptional } from "@/market/components/locale-provider";
 import { useStoreSlugOptional } from "@/market/components/store-slug-provider";
@@ -12,6 +12,10 @@ import {
   localizePath,
   type Locale,
 } from "@/market/lib/i18n/locale";
+import {
+  hardNavigateTo,
+  preferHardStorefrontNavigation,
+} from "@/market/lib/storefront-navigation";
 
 type LocalizedLinkProps = ComponentProps<typeof Link>;
 
@@ -22,13 +26,48 @@ function useResolvedLocale(): Locale {
   return getLocaleFromPathname(pathname || "") || DEFAULT_LOCALE;
 }
 
-export function LocalizedLink({ href, prefetch = true, ...rest }: LocalizedLinkProps) {
+export function LocalizedLink({
+  href,
+  prefetch = true,
+  onClick,
+  ...rest
+}: LocalizedLinkProps) {
   const locale = useResolvedLocale();
   const storeSlug = useStoreSlugOptional();
+  const pathname = usePathname();
   const localizedHref =
     typeof href === "string" ? localizePath(href, locale, storeSlug) : href;
+  const hardNav = preferHardStorefrontNavigation();
+  const effectivePrefetch = hardNav ? false : prefetch;
 
-  return <Link href={localizedHref} prefetch={prefetch} {...rest} />;
+  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    onClick?.(event);
+    if (event.defaultPrevented) return;
+    if (!hardNav || typeof localizedHref !== "string") return;
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
+      return;
+    }
+    if (rest.target === "_blank") return;
+    const targetPath = localizedHref.split(/[?#]/)[0] || "";
+    if (!targetPath || targetPath === pathname) return;
+    event.preventDefault();
+    hardNavigateTo(localizedHref);
+  };
+
+  return (
+    <Link
+      href={localizedHref}
+      prefetch={effectivePrefetch}
+      onClick={handleClick}
+      {...rest}
+    />
+  );
 }
 
 export function useLocalizedRouter() {
@@ -36,17 +75,34 @@ export function useLocalizedRouter() {
   const locale = useResolvedLocale();
   const storeSlug = useStoreSlugOptional();
 
+  const hardNav = preferHardStorefrontNavigation();
+
   return useMemo(
     () => ({
-      push: (href: string, opts?: { scroll?: boolean }) =>
-        router.push(localizePath(href, locale, storeSlug), opts),
-      replace: (href: string, opts?: { scroll?: boolean }) =>
-        router.replace(localizePath(href, locale, storeSlug), opts),
+      push: (href: string, opts?: { scroll?: boolean }) => {
+        const path = localizePath(href, locale, storeSlug);
+        if (hardNav) {
+          hardNavigateTo(path);
+          return;
+        }
+        router.push(path, opts);
+      },
+      replace: (href: string, opts?: { scroll?: boolean }) => {
+        const path = localizePath(href, locale, storeSlug);
+        if (hardNav) {
+          hardNavigateTo(path);
+          return;
+        }
+        router.replace(path, opts);
+      },
       back: () => router.back(),
       forward: () => router.forward(),
       refresh: () => router.refresh(),
-      prefetch: (href: string) => router.prefetch(localizePath(href, locale, storeSlug)),
+      prefetch: (href: string) => {
+        if (hardNav) return;
+        router.prefetch(localizePath(href, locale, storeSlug));
+      },
     }),
-    [locale, router, storeSlug],
+    [hardNav, locale, router, storeSlug],
   );
 }

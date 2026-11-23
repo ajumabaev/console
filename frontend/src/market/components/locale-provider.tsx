@@ -23,6 +23,10 @@ import {
   writeStoredLocale,
 } from "@/market/lib/locale-preference";
 import { getLocaleFromPathname, swapLocale } from "@/market/lib/i18n/locale";
+import {
+  hardNavigateTo,
+  preferHardStorefrontNavigation,
+} from "@/market/lib/storefront-navigation";
 
 type LocaleContextValue = {
   locale: Locale;
@@ -35,6 +39,7 @@ const LocaleContext = createContext<LocaleContextValue | null>(null);
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const hardNav = preferHardStorefrontNavigation();
   const [locale, setLocaleState] = useState<Locale>(() => {
     const next = resolveBootLocale(pathname);
     setCurrentLocale(next);
@@ -74,7 +79,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       if (fromUrl && fromUrl !== stored) {
         const nextPath = swapLocale(pathname, stored);
         if (nextPath !== pathname) {
-          router.replace(nextPath);
+          if (hardNav) hardNavigateTo(nextPath);
+          else router.replace(nextPath);
           return;
         }
       }
@@ -88,12 +94,13 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     if (fromUrl && fromUrl !== detected) {
       const nextPath = swapLocale(pathname, detected);
       if (nextPath !== pathname) {
-        router.replace(nextPath);
+        if (hardNav) hardNavigateTo(nextPath);
+        else router.replace(nextPath);
         return;
       }
     }
     setReady(true);
-  }, [applyLocale, pathname, router]);
+  }, [applyLocale, hardNav, pathname, router]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -106,12 +113,13 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       applyLocale(next, true);
       const nextPath = swapLocale(pathname, next);
       if (nextPath !== pathname) {
-        router.push(nextPath);
+        if (hardNav) hardNavigateTo(nextPath);
+        else router.push(nextPath);
       } else {
         intendedLocaleRef.current = null;
       }
     },
-    [applyLocale, pathname, router],
+    [applyLocale, hardNav, pathname, router],
   );
 
   const value = useMemo(() => ({ locale, setLocale, ready }), [locale, setLocale, ready]);

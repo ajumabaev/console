@@ -66,11 +66,16 @@ export function stripLocale(pathname: string): string {
 function resolveStoreSlug(pathHint?: string, slugHint?: string | null): string | null {
   const hinted = (slugHint || "").trim().toLowerCase();
   if (hinted) return hinted;
-  return (
-    getActiveStoreSlug() ||
-    (pathHint ? storeSlugFromPathname(pathHint) : null) ||
-    (typeof window !== "undefined" ? storeSlugFromPathname(window.location.pathname) : null)
-  );
+
+  if (typeof window !== "undefined") {
+    const fromLocation = storeSlugFromPathname(window.location.pathname);
+    if (fromLocation) return fromLocation;
+  }
+
+  const active = getActiveStoreSlug();
+  if (active) return active;
+
+  return pathHint ? storeSlugFromPathname(pathHint) : null;
 }
 
 export function localizePath(
