@@ -11,6 +11,8 @@ import {
   getLocaleFromPathname,
 } from "@/lib/locale";
 
+const DEFAULT_ERROR_FALLBACK = "Something went wrong. Please try again.";
+
 type QueryErrorProps = {
   error?: unknown;
   onRetry?: () => void;
@@ -40,7 +42,8 @@ export function QueryError({
 
   if (!inline || !error) return null;
 
-  const text = message?.trim() || apiErrorMessage(error);
+  const text =
+    message?.trim() || apiErrorMessage(error, DEFAULT_ERROR_FALLBACK);
 
   return (
     <div
