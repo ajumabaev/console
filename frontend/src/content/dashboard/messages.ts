@@ -61,6 +61,9 @@ export type DashboardCopy = {
     /** Default toast when API detail is missing or systemic. */
     generic: string;
     notFound: string;
+    /** Full-page / inline query failure (dashboard lists and overview). */
+    loadFailed: string;
+    retry: string;
   };
   metrics: {
     orders: { label: string; value: string; delta: string };
@@ -249,6 +252,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     errors: {
       generic: "Something went wrong",
       notFound: "Not found",
+      loadFailed: "Could not load data. Please try again.",
+      retry: "Try again",
     },
     metrics: {
       orders: { label: "Orders", value: "247", delta: "+12%" },
@@ -446,6 +451,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     errors: {
       generic: "Что-то пошло не так",
       notFound: "Не найдено",
+      loadFailed: "Не удалось загрузить данные. Попробуйте ещё раз.",
+      retry: "Повторить",
     },
     metrics: {
       orders: { label: "Заказы", value: "247", delta: "+12%" },
@@ -643,6 +650,8 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
     errors: {
       generic: "Nimadir noto‘g‘ri ketdi",
       notFound: "Topilmadi",
+      loadFailed: "Ma’lumotni yuklab bo‘lmadi. Qayta urinib ko‘ring.",
+      retry: "Qayta urinish",
     },
     metrics: {
       orders: { label: "Buyurtmalar", value: "247", delta: "+12%" },

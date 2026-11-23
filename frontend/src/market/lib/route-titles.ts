@@ -11,6 +11,7 @@ export function resolveAppHeaderTitle(pathname: string, t: Record<string, string
   if (path === "/checkout/pickup") return t.pickupSelectTitle || t.fulfillmentPickup;
   if (path === "/checkout/delivery/search") return t.deliverySearchTitle || t.search;
   if (path === "/checkout/delivery") return t.deliverySelectTitle || t.fulfillmentCourier;
+  if (path === "/checkout/delivery/details") return t.deliveryDetailsTitle || t.deliverySelectTitle;
   if (path === "/checkout") return t.checkout;
   if (path === "/orders" || path.startsWith("/orders/")) {
     if (/^\/orders\/[^/]+\/success$/.test(path)) {

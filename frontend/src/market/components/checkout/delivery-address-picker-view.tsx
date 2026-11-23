@@ -131,10 +131,14 @@ export function DeliveryAddressPickerView() {
               }}
             />
             <div
-              className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-full drop-shadow-md"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-[92%]"
               aria-hidden
             >
-              <MapPin weight="fill" size={44} className="text-ink" />
+              <MapPin
+                weight="fill"
+                size={48}
+                className="text-gold drop-shadow-[0_3px_10px_color-mix(in_srgb,var(--gold)_40%,transparent)]"
+              />
             </div>
           </>
         ) : (
@@ -176,19 +180,30 @@ export function DeliveryAddressPickerView() {
         </button>
 
         {showMap && addressLabel.trim() ? (
-          <div className="space-y-3 rounded-2xl bg-cream/95 p-4 shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md">
-            <p className="line-clamp-2 font-sans text-[14px] font-normal leading-snug tracking-wide text-ink">
-              {addressLabel}
-            </p>
+          <>
+            <div
+              className={cn(
+                "mb-3 flex h-12 w-full items-center rounded-full bg-cream/95 px-4",
+                "shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
+              )}
+            >
+              <input
+                readOnly
+                tabIndex={-1}
+                value={addressLabel}
+                aria-label={t.addressLabel}
+                className="min-w-0 flex-1 truncate border-0 bg-transparent font-sans text-[14px] font-normal tracking-wide text-ink outline-none"
+              />
+            </div>
             <Button
-              className="h-12 w-full"
+              className="h-12 w-full rounded-full"
               disabled={!canConfirm}
               loading={resolving}
               onClick={onDeliverHere}
             >
               {t.deliveryConfirmCta}
             </Button>
-          </div>
+          </>
         ) : null}
       </nav>
     </>

@@ -95,21 +95,19 @@ export function DeliveryAddressDetailsView() {
 
   return (
     <main
-      className="fixed-frame mx-auto w-full max-w-lg px-4 pb-32 pt-[calc(var(--header-h)+env(safe-area-inset-top,0px)+1rem)]"
+      className="fixed-frame mx-auto w-full max-w-lg px-4 pb-32 pt-[calc(var(--header-h)+env(safe-area-inset-top,0px)+0.375rem)]"
     >
       <h1 className="sr-only">{t.deliveryDetailsTitle}</h1>
 
-      <div className="mb-6">
-        <label className="mb-2 block font-sans text-[11px] uppercase tracking-[0.2em] text-muted">
-          {t.addressLabel}
-        </label>
-        <div
-          tabIndex={-1}
-          className="w-full rounded-xl border border-stone bg-stone/40 px-4 py-3.5 font-sans text-[14px] leading-snug tracking-wide text-ink"
-        >
-          {addressLine}
-        </div>
-      </div>
+      <TextField
+        id="delivery-address-line"
+        className="mb-4"
+        label={t.addressLabel}
+        value={addressLine}
+        readOnly
+        tabIndex={-1}
+        aria-readonly
+      />
 
       <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-1">
         <TextField

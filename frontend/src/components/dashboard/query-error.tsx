@@ -6,12 +6,11 @@ import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { resolveDashboardQueryError } from "@/lib/dashboard-query-error";
+import { getDashboardCopy } from "@/content/dashboard/messages";
 import {
   DEFAULT_LOCALE,
   getLocaleFromPathname,
 } from "@/lib/locale";
-
-const DEFAULT_ERROR_FALLBACK = "Something went wrong. Please try again.";
 
 type QueryErrorProps = {
   error?: unknown;
@@ -24,10 +23,11 @@ export function QueryError({
   error,
   onRetry,
   message,
-  retryLabel = "Retry",
+  retryLabel,
 }: QueryErrorProps) {
   const pathname = usePathname();
   const locale = getLocaleFromPathname(pathname) ?? DEFAULT_LOCALE;
+  const errorsCopy = getDashboardCopy(locale).errors;
   const handled = useRef<unknown>(null);
   const [inline, setInline] = useState(false);
 
@@ -43,7 +43,11 @@ export function QueryError({
   if (!inline || !error) return null;
 
   const text =
-    message?.trim() || apiErrorMessage(error, DEFAULT_ERROR_FALLBACK);
+    message?.trim() ||
+    apiErrorMessage(error, errorsCopy.loadFailed, {
+      NOT_FOUND: errorsCopy.notFound,
+    });
+  const retryText = retryLabel ?? errorsCopy.retry;
 
   return (
     <div
@@ -53,7 +57,7 @@ export function QueryError({
       <p className="max-w-md text-sm text-muted-foreground">{text}</p>
       {onRetry ? (
         <Button type="button" variant="outline" className="h-9 rounded-full px-5" onClick={onRetry}>
-          {retryLabel}
+          {retryText}
         </Button>
       ) : null}
     </div>

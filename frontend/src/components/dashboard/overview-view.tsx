@@ -83,7 +83,14 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
   }
 
   if (error && !display) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
+    return (
+      <QueryError
+        error={error}
+        message={copy.errors.loadFailed}
+        retryLabel={copy.errors.retry}
+        onRetry={() => void reload()}
+      />
+    );
   }
 
   const aside = (

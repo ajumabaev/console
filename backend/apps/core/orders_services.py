@@ -54,15 +54,31 @@ def customer_access_status(customer: StoreCustomer) -> str:
 
 
 def _order_customer_name(order: Order) -> str:
-    return (order.customer_display_name or order.customer.display_name or "").strip()
+    snap = (order.customer_display_name or "").strip()
+    if snap:
+        return snap
+    customer = getattr(order, "customer", None)
+    if customer is not None:
+        return (getattr(customer, "display_name", None) or "").strip()
+    return ""
 
 
 def _order_customer_username(order: Order) -> str:
-    return (order.customer_username or order.customer.username or "").strip()
+    snap = (order.customer_username or "").strip()
+    if snap:
+        return snap
+    customer = getattr(order, "customer", None)
+    if customer is not None:
+        return (getattr(customer, "username", None) or "").strip()
+    return ""
 
 
 def _order_customer_phone(order: Order) -> str | None:
-    phone = (order.customer_phone or order.customer.phone or "").strip()
+    phone = (order.customer_phone or "").strip()
+    if not phone:
+        customer = getattr(order, "customer", None)
+        if customer is not None:
+            phone = (getattr(customer, "phone", None) or "").strip()
     return phone or None
 
 

@@ -23,9 +23,6 @@ export type NotifyTelegramModalCopy = {
   usernameRequired: string;
   usernameInvalid: string;
   saveFailed: string;
-  disconnect: string;
-  disconnected: string;
-  changeHint: string;
 };
 
 /** Telegram username: 5–32 chars, starts with a letter, [A-Za-z0-9_]. */
@@ -112,7 +109,6 @@ export function NotifyTelegramModal({
 
   const busy = saving || checking || submittingProp;
   const dirty = username !== baseline;
-  const connected = Boolean(baseline.trim());
   const botHref = telegramBotHref(botUsername);
 
   const validateUsername = (): string | null => {
@@ -163,11 +159,6 @@ export function NotifyTelegramModal({
     } finally {
       setSaving(false);
     }
-  };
-
-  const onDisconnect = async () => {
-    if (busy) return;
-    await applyNotifyPatch("");
   };
 
   const onSave = async () => {
@@ -251,8 +242,6 @@ export function NotifyTelegramModal({
             </div>
           </div>
 
-          <p className="text-sm leading-relaxed text-muted">{copy.changeHint}</p>
-
           <div className="flex flex-col gap-3 rounded-2xl bg-inset p-3 sm:flex-row sm:items-center sm:gap-3 sm:px-3.5 sm:py-3">
             <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center">
               <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-black text-muted">
@@ -278,40 +267,26 @@ export function NotifyTelegramModal({
           </div>
         </div>
 
-        <div className="flex shrink-0 flex-col gap-2 px-4 pb-4 pt-2 sm:px-5 sm:pb-5">
-          {connected ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 w-full rounded-full border-danger/40 px-4 text-sm font-semibold text-danger hover:bg-danger/5 sm:mr-auto sm:w-auto"
-              disabled={busy}
-              loading={saving}
-              onClick={() => void onDisconnect()}
-            >
-              {copy.disconnect}
-            </Button>
-          ) : null}
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-11 rounded-full px-4 text-sm font-semibold sm:min-w-[7rem]"
-              disabled={busy}
-              onClick={onClose}
-            >
-              {copy.cancel}
-            </Button>
-            <Button
-              type="button"
-              variant="accent"
-              className="h-11 rounded-full px-4 text-sm font-semibold sm:min-w-[7rem]"
-              loading={saving}
-              disabled={busy || !dirty}
-              onClick={() => void onSave()}
-            >
-              {copy.save}
-            </Button>
-          </div>
+        <div className="flex shrink-0 flex-col-reverse gap-2 px-4 pb-4 pt-2 sm:flex-row sm:justify-end sm:px-5 sm:pb-5">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 rounded-full px-4 text-sm font-semibold sm:min-w-[7rem]"
+            disabled={busy}
+            onClick={onClose}
+          >
+            {copy.cancel}
+          </Button>
+          <Button
+            type="button"
+            variant="accent"
+            className="h-11 rounded-full px-4 text-sm font-semibold sm:min-w-[7rem]"
+            loading={saving}
+            disabled={busy || !dirty}
+            onClick={() => void onSave()}
+          >
+            {copy.save}
+          </Button>
         </div>
       </div>
     </div>
