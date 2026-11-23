@@ -263,8 +263,8 @@ export function DeliveryYandexMap({
           type="button"
           className={cn(
             "pointer-events-auto absolute right-3 bottom-0",
-            "inline-flex h-11 w-11 items-center justify-center rounded-full bg-cream/95 text-ink",
-            "shadow-[0_6px_20px_rgba(18,18,18,0.16)] backdrop-blur-md",
+            "inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink",
+            "shadow-[0_6px_20px_rgba(18,18,18,0.16)]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
             locating && "opacity-60",
           )}
