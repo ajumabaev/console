@@ -34,6 +34,7 @@ import { PanelEmptyState } from "@/components/dashboard/panel-empty-state";
 import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
 import { ProductStockDisplay } from "@/components/dashboard/product-stock-display";
 import { QueryError } from "@/components/dashboard/query-error";
+import { StoreScopeFilter } from "@/components/dashboard/store-scope-filter";
 import { TrendChart } from "@/components/dashboard/trend-chart";
 import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import {
@@ -63,8 +64,14 @@ import {
   fetchAnalyticsOverview,
   fetchAnalyticsProducts,
   fetchAnalyticsSales,
+  fetchPlatformAnalyticsCustomers,
+  fetchPlatformAnalyticsOverview,
+  fetchPlatformAnalyticsProducts,
+  fetchPlatformAnalyticsSales,
 } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
+import { usePlatformStoreScope } from "@/lib/use-platform-store-scope";
 import {
   deltaToneClass,
   formatOrderRef,
@@ -276,13 +283,20 @@ function warmAnalyticsProductTable(
   period: string,
   key: AnalyticsProductTableKey,
   reportingTz: string,
+  isPlatformAdmin: boolean,
+  platformStoreId: number | null,
 ): void {
   const table = productTableApiKey(key);
-  const cacheKey = QUERY_KEYS.analyticsProducts(period, table, reportingTz);
+  const scope = platformStoreId ?? "all";
+  const cacheKey = isPlatformAdmin
+    ? `platform:analytics:products:${period}:${table}:${scope}:${reportingTz}`
+    : QUERY_KEYS.analyticsProducts(period, table, reportingTz);
   if (peekQueryCache(cacheKey) !== undefined) return;
-  void fetchQueryCache(cacheKey, () => fetchAnalyticsProducts(period, table)).catch(
-    () => undefined,
-  );
+  void fetchQueryCache(cacheKey, () =>
+    isPlatformAdmin
+      ? fetchPlatformAnalyticsProducts(period, table, platformStoreId)
+      : fetchAnalyticsProducts(period, table),
+  ).catch(() => undefined);
 }
 
 const DEFAULT_CATEGORY_TONES = ["#22c55e", "#3b82f6", "#eab308", "#a855f7", "#71717a"];
@@ -375,11 +389,15 @@ const DEFAULT_PRODUCT_TONE = "#71717a";
 export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) {
   const router = useLocalizedRouter();
   const reportingTz = useUserTimezone();
+  const isPlatformAdmin = useIsPlatformAdmin();
+  const { storeId: platformStoreId } = usePlatformStoreScope();
+  const platformScopeKey = platformStoreId ?? "all";
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const productsListCopy = useMemo(() => getProductsPageCopy(locale), [locale]);
   const [tab, setTab] = useDashboardTab(TAB_ORDER, "overview", initialTab);
   const [period, setPeriod] = useState<PeriodKey>("7d");
   const [periodOpen, setPeriodOpen] = useState(false);
+  const [storeMenuOpen, setStoreMenuOpen] = useState(false);
   const [granularity, setGranularity] = useState<AnalyticsGranularity>("day");
   const [productTable, setProductTable] = useState<AnalyticsProductTableKey>("profitable");
   const [customerSeries, setCustomerSeries] =
@@ -390,37 +408,67 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
   const apiPeriod = period === "all" ? "90d" : period;
 
   const overviewQuery = useCachedQuery(
-    tab === "overview" ? QUERY_KEYS.analyticsOverview(apiPeriod, reportingTz) : null,
-    () => fetchAnalyticsOverview(apiPeriod),
-    { staleMs: 45_000, enabled: tab === "overview" },
+    tab === "overview"
+      ? isPlatformAdmin
+        ? `platform:analytics:overview:${apiPeriod}:${platformScopeKey}:${reportingTz}`
+        : QUERY_KEYS.analyticsOverview(apiPeriod, reportingTz)
+      : null,
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformAnalyticsOverview(apiPeriod, platformStoreId)
+        : fetchAnalyticsOverview(apiPeriod),
+    { staleMs: 45_000, enabled: tab === "overview", platformScope: isPlatformAdmin },
   );
   const salesQuery = useCachedQuery(
-    tab === "sales" ? QUERY_KEYS.analyticsSales(apiPeriod, granularity, reportingTz) : null,
-    () => fetchAnalyticsSales(apiPeriod, granularity),
-    { staleMs: 45_000, enabled: tab === "sales" },
+    tab === "sales"
+      ? isPlatformAdmin
+        ? `platform:analytics:sales:${apiPeriod}:${granularity}:${platformScopeKey}:${reportingTz}`
+        : QUERY_KEYS.analyticsSales(apiPeriod, granularity, reportingTz)
+      : null,
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformAnalyticsSales(apiPeriod, granularity, platformStoreId)
+        : fetchAnalyticsSales(apiPeriod, granularity),
+    { staleMs: 45_000, enabled: tab === "sales", platformScope: isPlatformAdmin },
   );
   const productTableApi = productTableApiKey(productTable);
   const productsQuery = useCachedQuery(
     tab === "products"
-      ? QUERY_KEYS.analyticsProducts(apiPeriod, productTableApi, reportingTz)
+      ? isPlatformAdmin
+        ? `platform:analytics:products:${apiPeriod}:${productTableApi}:${platformScopeKey}:${reportingTz}`
+        : QUERY_KEYS.analyticsProducts(apiPeriod, productTableApi, reportingTz)
       : null,
-    () => fetchAnalyticsProducts(apiPeriod, productTableApi),
-    { staleMs: 45_000, enabled: tab === "products" },
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformAnalyticsProducts(apiPeriod, productTableApi, platformStoreId)
+        : fetchAnalyticsProducts(apiPeriod, productTableApi),
+    { staleMs: 45_000, enabled: tab === "products", platformScope: isPlatformAdmin },
   );
   const customersQuery = useCachedQuery(
     tab === "customers"
-      ? QUERY_KEYS.analyticsCustomers(apiPeriod, customerSeries, reportingTz)
+      ? isPlatformAdmin
+        ? `platform:analytics:customers:${apiPeriod}:${customerSeries}:${platformScopeKey}:${reportingTz}`
+        : QUERY_KEYS.analyticsCustomers(apiPeriod, customerSeries, reportingTz)
       : null,
-    () => fetchAnalyticsCustomers(apiPeriod, customerSeries),
-    { staleMs: 45_000, enabled: tab === "customers" },
+    () =>
+      isPlatformAdmin
+        ? fetchPlatformAnalyticsCustomers(apiPeriod, customerSeries, platformStoreId)
+        : fetchAnalyticsCustomers(apiPeriod, customerSeries),
+    { staleMs: 45_000, enabled: tab === "customers", platformScope: isPlatformAdmin },
   );
 
   useEffect(() => {
     if (tab !== "products") return;
     for (const key of PRODUCT_TABLE_ORDER) {
-      warmAnalyticsProductTable(apiPeriod, key, reportingTz);
+      warmAnalyticsProductTable(
+        apiPeriod,
+        key,
+        reportingTz,
+        isPlatformAdmin,
+        platformStoreId,
+      );
     }
-  }, [tab, apiPeriod, reportingTz]);
+  }, [tab, apiPeriod, reportingTz, isPlatformAdmin, platformStoreId]);
 
   const activeQuery =
     tab === "overview"
@@ -773,18 +821,27 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
           );
         })}
         actions={
-          <FilterMenu
-            label={filters.periods[period]}
-            sheetTitle={filters.sheetPeriod}
-            value={period}
-            options={periodOptions}
-            open={periodOpen}
-            onOpenChange={setPeriodOpen}
-            onChange={(value) => setPeriod(value as PeriodKey)}
-            icon={
-              <Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-            }
-          />
+          <div className="flex items-center gap-2">
+            {isPlatformAdmin ? (
+              <StoreScopeFilter
+                locale={locale}
+                open={storeMenuOpen}
+                onOpenChange={setStoreMenuOpen}
+              />
+            ) : null}
+            <FilterMenu
+              label={filters.periods[period]}
+              sheetTitle={filters.sheetPeriod}
+              value={period}
+              options={periodOptions}
+              open={periodOpen}
+              onOpenChange={setPeriodOpen}
+              onChange={(value) => setPeriod(value as PeriodKey)}
+              icon={
+                <Calendar className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+              }
+            />
+          </div>
         }
       />
 
@@ -1150,10 +1207,22 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                         aria-selected={active}
                         onClick={() => setProductTable(key)}
                         onPointerEnter={() =>
-                          warmAnalyticsProductTable(apiPeriod, key, reportingTz)
+                          warmAnalyticsProductTable(
+                            apiPeriod,
+                            key,
+                            reportingTz,
+                            isPlatformAdmin,
+                            platformStoreId,
+                          )
                         }
                         onFocus={() =>
-                          warmAnalyticsProductTable(apiPeriod, key, reportingTz)
+                          warmAnalyticsProductTable(
+                            apiPeriod,
+                            key,
+                            reportingTz,
+                            isPlatformAdmin,
+                            platformStoreId,
+                          )
                         }
                         className={cn(
                           "inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-medium transition-colors",

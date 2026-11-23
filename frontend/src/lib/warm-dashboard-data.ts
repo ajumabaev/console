@@ -24,6 +24,10 @@ import {
   fetchPlatformOrdersList,
   fetchPlatformOverview,
   fetchPlatformProductsList,
+  fetchPlatformAnalyticsOverview,
+  fetchPlatformAnalyticsSales,
+  fetchPlatformAnalyticsProducts,
+  fetchPlatformAnalyticsCustomers,
   fetchProduct,
   fetchProductsList,
 } from "@/lib/api-queries";
@@ -106,6 +110,25 @@ export function warmDashboardRoute(href: string): void {
           fetchPlatformCustomersList(),
         ),
       );
+    }
+    if (bare === "/dashboard/analytics") {
+      const tz = getReportingTimezone();
+      run(async () => {
+        await Promise.allSettled([
+          fetchQueryCache(`platform:analytics:overview:7d:all:${tz}`, () =>
+            fetchPlatformAnalyticsOverview("7d"),
+          ),
+          fetchQueryCache(`platform:analytics:sales:7d:day:all:${tz}`, () =>
+            fetchPlatformAnalyticsSales("7d", "day"),
+          ),
+          fetchQueryCache(`platform:analytics:products:7d:profitable:all:${tz}`, () =>
+            fetchPlatformAnalyticsProducts("7d", "profitable"),
+          ),
+          fetchQueryCache(`platform:analytics:customers:7d:new:all:${tz}`, () =>
+            fetchPlatformAnalyticsCustomers("7d", "new"),
+          ),
+        ]);
+      });
     }
     return;
   }
@@ -272,9 +295,13 @@ export function warmDashboardSecondary(): void {
   if (typeof window === "undefined") return;
   if (peekPlatformAdmin()) {
     if (!isPlatformDataEnabled()) return;
+  } else {
+    if (!isStoreDataEnabled()) return;
+    for (const href of DASHBOARD_SECONDARY_ROUTES) {
+      warmDashboardRoute(href);
+    }
     return;
   }
-  if (!isStoreDataEnabled()) return;
   for (const href of DASHBOARD_SECONDARY_ROUTES) {
     warmDashboardRoute(href);
   }

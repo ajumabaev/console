@@ -757,6 +757,92 @@ export function fetchPlatformBotsList(
   return apiFetch<PlatformBotsListResponse>(`/api/platform/bots${qs}`);
 }
 
+export function fetchPlatformAnalyticsOverview(
+  period: string,
+  storeId?: number | null,
+): Promise<AnalyticsOverviewResponse> {
+  const qs = buildQuery(
+    { period, store_id: storeId ?? undefined },
+    { includeReportingTz: true },
+  );
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsOverviewResponse>(`/api/platform/analytics/overview${qs}`),
+    {
+      kpis: [],
+      dynamics: { value: "0", delta: "0", labels: [], series: [] },
+      growth_pct: "0",
+      repeat_pct: "0",
+      conversion_pct: "0",
+      categories: [],
+      top_products: [],
+    },
+  );
+}
+
+export function fetchPlatformAnalyticsSales(
+  period: string,
+  granularity: string,
+  storeId?: number | null,
+): Promise<AnalyticsSalesResponse> {
+  const qs = buildQuery(
+    { period, granularity, store_id: storeId ?? undefined },
+    { includeReportingTz: true },
+  );
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsSalesResponse>(`/api/platform/analytics/sales${qs}`),
+    {
+      kpis: [],
+      dynamics: { value: "0", delta: "0", labels: [], series: [] },
+      statuses: [],
+      statuses_total: 0,
+      recent_orders: [],
+    },
+  );
+}
+
+export function fetchPlatformAnalyticsProducts(
+  period: string,
+  table: string,
+  storeId?: number | null,
+): Promise<AnalyticsProductsResponse> {
+  const qs = buildQuery(
+    { period, table, store_id: storeId ?? undefined },
+    { includeReportingTz: true },
+  );
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsProductsResponse>(`/api/platform/analytics/products${qs}`),
+    {
+      kpis: [],
+      dynamics: { value: "0", delta: "0%", labels: [], series: [] },
+      categories: [],
+      categories_total: 0,
+      top: [],
+      table_rows: [],
+    },
+  );
+}
+
+export function fetchPlatformAnalyticsCustomers(
+  period: string,
+  series: string,
+  storeId?: number | null,
+): Promise<AnalyticsCustomersResponse> {
+  const qs = buildQuery(
+    { period, series, store_id: storeId ?? undefined },
+    { includeReportingTz: true },
+  );
+  return fetchOrEmptyList(
+    () => apiFetch<AnalyticsCustomersResponse>(`/api/platform/analytics/customers${qs}`),
+    {
+      kpis: [],
+      series: { labels: [], values: [] },
+      dynamics: { value: "0", delta: "0%", labels: [], series: [] },
+      types: [],
+      top_customers: [],
+    },
+  );
+}
+
 function buildQuery(
   params: Record<string, string | number | undefined | null>,
   opts?: { includeReportingTz?: boolean },

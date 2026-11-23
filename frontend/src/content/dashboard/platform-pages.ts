@@ -14,6 +14,19 @@ export type PlatformPagesCopy = {
     stopped: string;
     empty: { title: string; description: string };
     emptySearch: { title: string; description: string };
+    detail: {
+      back: string;
+      notFound: { title: string; description: string };
+      fields: {
+        store: string;
+        displayName: string;
+        username: string;
+        status: string;
+        token: string;
+        tokenOk: string;
+        tokenMissing: string;
+      };
+    };
   };
 };
 
@@ -44,6 +57,22 @@ const copy: Record<Locale, PlatformPagesCopy> = {
         title: "No bots found",
         description: "Try another search or clear the store filter.",
       },
+      detail: {
+        back: "All bots",
+        notFound: {
+          title: "Bot not found",
+          description: "This store may not have a bot yet.",
+        },
+        fields: {
+          store: "Store",
+          displayName: "Display name",
+          username: "Username",
+          status: "Status",
+          token: "Token",
+          tokenOk: "Connected",
+          tokenMissing: "Not connected",
+        },
+      },
     },
   },
   ru: {
@@ -72,6 +101,22 @@ const copy: Record<Locale, PlatformPagesCopy> = {
         title: "Боты не найдены",
         description: "Смените поиск или сбросьте фильтр магазина.",
       },
+      detail: {
+        back: "Все боты",
+        notFound: {
+          title: "Бот не найден",
+          description: "У этого магазина, возможно, ещё нет бота.",
+        },
+        fields: {
+          store: "Магазин",
+          displayName: "Название в Telegram",
+          username: "Юзернейм",
+          status: "Статус",
+          token: "Токен",
+          tokenOk: "Подключён",
+          tokenMissing: "Не подключён",
+        },
+      },
     },
   },
   uz: {
@@ -99,6 +144,22 @@ const copy: Record<Locale, PlatformPagesCopy> = {
       emptySearch: {
         title: "Bot topilmadi",
         description: "Qidiruvni o‘zgartiring yoki do‘kon filtrini tozalang.",
+      },
+      detail: {
+        back: "Barcha botlar",
+        notFound: {
+          title: "Bot topilmadi",
+          description: "Bu do‘konda hali bot bo‘lmasligi mumkin.",
+        },
+        fields: {
+          store: "Do‘kon",
+          displayName: "Telegramdagi nomi",
+          username: "Username",
+          status: "Holat",
+          token: "Token",
+          tokenOk: "Ulangan",
+          tokenMissing: "Ulanmagan",
+        },
       },
     },
   },

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ninja import Router
 
-from . import platform_services
+from . import platform_analytics_services, platform_services
 from .api_helpers import require_platform_admin, resolve_reporting_timezone
 
 router = Router(tags=["platform"])
@@ -112,4 +112,66 @@ def platform_categories_list(
     require_platform_admin(request)
     return platform_services.platform_list_categories(
         store_id=store_id, q=q, page=page, page_size=page_size
+    )
+
+
+@router.get("/platform/analytics/overview")
+def platform_analytics_overview(
+    request,
+    period: str | None = None,
+    store_id: int | None = None,
+    timezone: str | None = None,
+):
+    user = require_platform_admin(request)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
+    return platform_analytics_services.platform_analytics_overview(
+        store_id=store_id, period=period, reporting_tz=tz
+    )
+
+
+@router.get("/platform/analytics/sales")
+def platform_analytics_sales(
+    request,
+    period: str | None = None,
+    granularity: str | None = None,
+    store_id: int | None = None,
+    timezone: str | None = None,
+):
+    user = require_platform_admin(request)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
+    return platform_analytics_services.platform_analytics_sales(
+        store_id=store_id,
+        period=period,
+        granularity=granularity,
+        reporting_tz=tz,
+    )
+
+
+@router.get("/platform/analytics/products")
+def platform_analytics_products(
+    request,
+    period: str | None = None,
+    table: str | None = None,
+    store_id: int | None = None,
+    timezone: str | None = None,
+):
+    user = require_platform_admin(request)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
+    return platform_analytics_services.platform_analytics_products(
+        store_id=store_id, period=period, table=table, reporting_tz=tz
+    )
+
+
+@router.get("/platform/analytics/customers")
+def platform_analytics_customers(
+    request,
+    period: str | None = None,
+    series: str | None = None,
+    store_id: int | None = None,
+    timezone: str | None = None,
+):
+    user = require_platform_admin(request)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
+    return platform_analytics_services.platform_analytics_customers(
+        store_id=store_id, period=period, series=series, reporting_tz=tz
     )
