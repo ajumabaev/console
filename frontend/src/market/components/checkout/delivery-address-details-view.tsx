@@ -95,7 +95,7 @@ export function DeliveryAddressDetailsView() {
 
   return (
     <main
-      className="fixed-frame mx-auto w-full max-w-lg px-4 pb-32 pt-[calc(var(--header-h)+env(safe-area-inset-top,0px)+0.375rem)]"
+      className="fixed-frame mx-auto w-full max-w-lg px-4 pb-32 pt-6"
     >
       <h1 className="sr-only">{t.deliveryDetailsTitle}</h1>
 

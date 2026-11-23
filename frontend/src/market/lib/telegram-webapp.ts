@@ -144,6 +144,32 @@ export type DeviceLocation = { latitude: number; longitude: number };
  * Must be called from a user gesture. Opens Telegram location settings when
  * access was previously denied.
  */
+/** Skip auto-locate when TG reports device location unavailable (`location_checked`). */
+export function isDeviceLocationRequestEnabled(): boolean {
+  const tg = getTelegramWebApp();
+  const lm = tg?.LocationManager;
+  if (lm && tgVersionAtLeast(tg, "8.0")) {
+    return Boolean(lm.isLocationAvailable);
+  }
+  return true;
+}
+
+/** Browser GPS only outside Telegram LocationManager (Caddy allows geolocation=(self)). */
+function canUseBrowserGeolocation(): boolean {
+  const tg = getTelegramWebApp();
+  if (tg && tgVersionAtLeast(tg, "8.0") && tg.LocationManager) {
+    return false;
+  }
+  return true;
+}
+
+function browserGeolocationFallback(): Promise<DeviceLocation | null> {
+  if (!canUseBrowserGeolocation()) {
+    return Promise.resolve(null);
+  }
+  return browserGeolocation();
+}
+
 export function requestDeviceLocation(): Promise<DeviceLocation | null> {
   const tg = getTelegramWebApp();
   const lm = tg?.LocationManager;
@@ -154,7 +180,12 @@ export function requestDeviceLocation(): Promise<DeviceLocation | null> {
 
       const ask = () => {
         if (!lm.isLocationAvailable) {
-          void browserGeolocation().then(finish);
+          try {
+            lm.openSettings?.();
+          } catch {
+            // ignore
+          }
+          finish(null);
           return;
         }
         if (lm.isAccessRequested && !lm.isAccessGranted) {
@@ -183,7 +214,7 @@ export function requestDeviceLocation(): Promise<DeviceLocation | null> {
             finish(null);
           });
         } catch {
-          void browserGeolocation().then(finish);
+          void browserGeolocationFallback().then(finish);
         }
       };
 
@@ -194,7 +225,7 @@ export function requestDeviceLocation(): Promise<DeviceLocation | null> {
       try {
         lm.init(() => ask());
       } catch {
-        void browserGeolocation().then(finish);
+        void browserGeolocationFallback().then(finish);
       }
     });
   }

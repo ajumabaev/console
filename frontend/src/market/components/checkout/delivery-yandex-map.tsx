@@ -7,7 +7,10 @@ import { createPortal } from "react-dom";
 import { Spinner } from "@/market/components/ui/spinner";
 import { cn } from "@/market/lib/cn";
 import { dictionaries } from "@/market/lib/i18n";
-import { requestDeviceLocation } from "@/market/lib/telegram-webapp";
+import {
+  isDeviceLocationRequestEnabled,
+  requestDeviceLocation,
+} from "@/market/lib/telegram-webapp";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import {
   isYmapsReady,
@@ -237,6 +240,10 @@ export function DeliveryYandexMap({
       autoLocatedRef.current = true;
       return;
     }
+    if (!isDeviceLocationRequestEnabled()) {
+      autoLocatedRef.current = true;
+      return;
+    }
     autoLocatedRef.current = true;
     setLocating(true);
     void (async () => {
@@ -257,7 +264,6 @@ export function DeliveryYandexMap({
           "fixed-frame pointer-events-none fixed inset-x-0 z-[55]",
           "bottom-[calc(9.5rem+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
         )}
-        aria-hidden
       >
         <button
           type="button"
