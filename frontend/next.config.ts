@@ -6,6 +6,12 @@ const apiProxyTarget = (
   "http://localhost:8000"
 ).replace(/\/$/, "");
 
+function mediaCdnRemotePatterns(): { protocol: "https"; hostname: string; pathname: string }[] {
+  const host = (process.env.NEXT_PUBLIC_MEDIA_CDN_HOST || "").trim();
+  if (!host) return [];
+  return [{ protocol: "https", hostname: host.replace(/^https?:\/\//, "").split("/")[0], pathname: "/**" }];
+}
+
 /** Next 15 blocks cross-origin HMR unless the tunnel host is listed here. */
 function devAllowedOrigins(): string[] {
   const hosts = new Set(["127.0.0.1", "localhost"]);
@@ -47,6 +53,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "**.telegram.org", pathname: "/**" },
       { protocol: "http", hostname: "127.0.0.1", pathname: "/**" },
       { protocol: "http", hostname: "localhost", pathname: "/**" },
+      ...mediaCdnRemotePatterns(),
     ],
   },
   experimental: {

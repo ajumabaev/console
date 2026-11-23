@@ -75,6 +75,17 @@ function goDashboard(locale: Locale, opts?: { planRequired?: boolean }) {
   }
 }
 
+function goLogin(locale: Locale): void {
+  if (typeof window === "undefined") return;
+  const returnTo = `${window.location.pathname}${window.location.search}`;
+  const base = localizePath("/login", locale);
+  const href =
+    returnTo && !returnTo.includes("/login")
+      ? `${base}?reason=auth&next=${encodeURIComponent(returnTo)}`
+      : `${base}?reason=auth`;
+  window.location.assign(href);
+}
+
 function isPlanError(error: ApiError): boolean {
   if (error.code === "PLAN_REQUIRED") return true;
   if (error.status === 403 && /plan/i.test(error.code + error.detail)) return true;
@@ -99,6 +110,27 @@ export async function resolveDashboardQueryError(
       goDashboard(locale, { planRequired: true });
       return true;
     }
+    if (error.status === 401 || error.code === "AUTH_REQUIRED") {
+      goLogin(locale);
+      return true;
+    }
+    if (error.status === 403) {
+      if (
+        error.code === "DASHBOARD_FORBIDDEN" ||
+        error.code === "FORBIDDEN" ||
+        error.code === "USER_BLOCKED"
+      ) {
+        goLogin(locale);
+        return true;
+      }
+      if (error.code === "STORE_NOT_FOUND") {
+        goStatus(locale, "not_found");
+        return true;
+      }
+      // Other 403 (store context, permissions) — stay on dashboard, don't fatal.
+      goDashboard(locale, { planRequired: /plan/i.test(error.code + error.detail) });
+      return true;
+    }
     if (error.status === 404) {
       goStatus(locale, "not_found");
       return true;
@@ -108,6 +140,8 @@ export async function resolveDashboardQueryError(
       goStatus(locale, healthy ? "fatal" : "offline");
       return true;
     }
+    // 422 / other client errors — don't bounce to fatal.
+    return false;
   }
 
   const healthy = await checkBackendHealth();

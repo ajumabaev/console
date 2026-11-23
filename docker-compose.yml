@@ -158,6 +158,7 @@ services:
       # Build args: public only. Never ARG USMS_* / SECRET_KEY / DB / Redis.
       args:
         NEXT_PUBLIC_SITE_URL: ${PUBLIC_ORIGIN}
+        NEXT_PUBLIC_MEDIA_CDN_HOST: ${AWS_S3_PUBLIC_CUSTOM_DOMAIN:-}
     # No env_file — secrets from host .env must not enter the Next container.
     environment:
       ENVIRONMENT: ${ENVIRONMENT}
@@ -165,6 +166,7 @@ services:
       API_INTERNAL_URL: http://backend:8000
       API_PROXY_TARGET: http://backend:8000
       NEXT_PUBLIC_SITE_URL: ${PUBLIC_ORIGIN}
+      NEXT_PUBLIC_MEDIA_CDN_HOST: ${AWS_S3_PUBLIC_CUSTOM_DOMAIN:-}
       STOREFRONT_BASE_DOMAIN: ${STOREFRONT_BASE_DOMAIN:-}
       # BFF→Django only (not a USMS/SMS secret).
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}

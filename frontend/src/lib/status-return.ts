@@ -2,9 +2,32 @@ import { localizePath } from "@/lib/locale";
 import type { Locale } from "@/types/landing";
 
 const STATUS_RETURN_KEY = "storebox:status_return";
+/** Prevents fatal ↔ dashboard ping-pong when dashboard APIs still fail. */
+const FATAL_AUTO_BACK_KEY = "storebox:fatal_auto_back_at";
+const FATAL_AUTO_BACK_COOLDOWN_MS = 12_000;
 
 function isStatusPath(pathname: string): boolean {
   return /\/status(?:\/|$)/.test(pathname);
+}
+
+export function canAutoReturnFromFatal(): boolean {
+  if (typeof window === "undefined") return true;
+  try {
+    const last = Number(sessionStorage.getItem(FATAL_AUTO_BACK_KEY) || "0");
+    if (!last) return true;
+    return Date.now() - last >= FATAL_AUTO_BACK_COOLDOWN_MS;
+  } catch {
+    return true;
+  }
+}
+
+export function markFatalAutoReturn(): void {
+  if (typeof window === "undefined") return;
+  try {
+    sessionStorage.setItem(FATAL_AUTO_BACK_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
 }
 
 /** Remember where the user was before a status redirect. */

@@ -110,6 +110,7 @@ export default async function DashboardLayout({
       <DashboardShell
         copy={copy}
         locale={lang}
+        meShellLoaded={meLoaded}
         permissions={permissions}
         isPlatformAdmin={isPlatformAdmin}
         stores={storeItems}

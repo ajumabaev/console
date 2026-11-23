@@ -253,6 +253,7 @@ export function OrderDetailView({
   const [confirmKind, setConfirmKind] = useState<ConfirmKind | null>(null);
   const [saving, setSaving] = useState(false);
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
+  const [receiptImageSrc, setReceiptImageSrc] = useState<string | null>(null);
   const [deliveryEditor, setDeliveryEditor] = useState<"edit" | "complete" | null>(
     null,
   );
@@ -273,7 +274,36 @@ export function OrderDetailView({
     setDeliveryEditor(null);
     setPendingCompleteDelivery(null);
     setDeliverySaving(false);
+    setReceiptPreviewOpen(false);
+    setReceiptImageSrc(null);
   }, [orderId]);
+
+  useEffect(() => {
+    if (!data?.payment?.has_receipt) {
+      setReceiptImageSrc(null);
+      return;
+    }
+    let cancelled = false;
+    let objectUrl: string | null = null;
+    const fallback = orderPaymentReceiptSrc(orderId);
+    void fetch(fallback, { credentials: "include" })
+      .then((res) => {
+        if (!res.ok) throw new Error("receipt_fetch_failed");
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setReceiptImageSrc(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setReceiptImageSrc(fallback);
+      });
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [data?.payment?.has_receipt, orderId]);
 
   const statusAtByKey = useMemo(() => {
     const map = new Map<string, string>();
@@ -620,10 +650,11 @@ export function OrderDetailView({
                 disabled={!canOpenReceipt}
                 className={cn(
                   "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
-                  !canOpenReceipt && "cursor-not-allowed opacity-40",
+                  (!canOpenReceipt || !receiptImageSrc) &&
+                    "cursor-not-allowed opacity-40",
                 )}
                 onClick={() => {
-                  if (!canOpenReceipt) return;
+                  if (!canOpenReceipt || !receiptImageSrc) return;
                   setReceiptPreviewOpen(true);
                 }}
               >
@@ -634,12 +665,14 @@ export function OrderDetailView({
           <MetaRow label={copy.payment.date} value={paymentDateValue} />
         </div>
       </Section>
-      <ReceiptFloatingPreview
-        open={receiptPreviewOpen}
-        src={orderPaymentReceiptSrc(orderId)}
-        onClose={() => setReceiptPreviewOpen(false)}
-        closeLabel={copy.actions.cancel}
-      />
+      {receiptImageSrc ? (
+        <ReceiptFloatingPreview
+          open={receiptPreviewOpen}
+          src={receiptImageSrc}
+          onClose={() => setReceiptPreviewOpen(false)}
+          closeLabel={copy.actions.cancel}
+        />
+      ) : null}
     </>
   );
 

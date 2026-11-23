@@ -12,6 +12,7 @@ import {
 import { usePathname } from "next/navigation";
 
 import { DashboardContactFab } from "@/components/dashboard/contact-fab";
+import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
 import { PreferenceSync } from "@/components/dashboard/preference-sync";
@@ -116,6 +117,8 @@ function formatUserDisplayName(
 type DashboardShellProps = {
   copy: DashboardCopy;
   locale: Locale;
+  /** False when RSC /api/me failed — client will bootstrap before store/platform APIs run. */
+  meShellLoaded?: boolean;
   permissions?: readonly string[] | null;
   isPlatformAdmin?: boolean;
   stores?: readonly MeStoreSummary[];
@@ -212,8 +215,9 @@ export function DashboardShell(props: DashboardShellProps) {
 function DashboardShellInner({
   copy,
   locale,
+  meShellLoaded = true,
   permissions = null,
-  isPlatformAdmin = false,
+  isPlatformAdmin: isPlatformAdminProp = false,
   stores = [],
   currentStoreId = null,
   plan: planProp = null,
@@ -250,6 +254,40 @@ function DashboardShellInner({
   const [userDisplayName, setUserDisplayName] = useState(() =>
     formatUserDisplayName(userFirstName, userLastName),
   );
+  const [identityReady, setIdentityReady] = useState(meShellLoaded);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(isPlatformAdminProp);
+
+  useEffect(() => {
+    setIsPlatformAdmin(isPlatformAdminProp);
+  }, [isPlatformAdminProp]);
+
+  useEffect(() => {
+    if (meShellLoaded) {
+      setIdentityReady(true);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const next = await fetchMeShell();
+        if (cancelled) return;
+        writeQueryCache(QUERY_KEYS.meShell, next);
+        setIsPlatformAdmin(next.is_platform_admin);
+        setPlan((prev) => next.plan ?? prev);
+        setNavBadges(next.nav_badges);
+        setMarketSetup(next.market_setup ?? EMPTY_MARKET_SETUP);
+        setUserDisplayName(
+          formatUserDisplayName(next.first_name, next.last_name),
+        );
+        setIdentityReady(true);
+      } catch {
+        if (!cancelled) setIdentityReady(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [meShellLoaded]);
 
   useLayoutEffect(() => {
     const width = getClientSidebarWidth();
@@ -359,13 +397,16 @@ function DashboardShellInner({
     (!planLocked && !holdPlanSuccess && holdMarketFirstProduct);
   const marketLocked = marketSetupRequired;
   const blockingModal = planLocked && !holdPlanSuccess;
-  const platformQueriesEnabled = computePlatformQueriesEnabled(isPlatformAdmin);
-  const storeQueriesEnabled = computeStoreQueriesEnabled(
-    plan,
-    forcePlanModal,
-    marketSetup,
-    isPlatformAdmin,
-  );
+  const platformQueriesEnabled =
+    identityReady && computePlatformQueriesEnabled(isPlatformAdmin);
+  const storeQueriesEnabled =
+    identityReady &&
+    computeStoreQueriesEnabled(
+      plan,
+      forcePlanModal,
+      marketSetup,
+      isPlatformAdmin,
+    );
 
   useLayoutEffect(() => {
     setStoreDataEnabled(storeQueriesEnabled);
@@ -419,6 +460,7 @@ function DashboardShellInner({
     markQueryCacheStale(QUERY_KEYS.meShell);
     const next = await fetchMeShell();
     writeQueryCache(QUERY_KEYS.meShell, next);
+    setIsPlatformAdmin(next.is_platform_admin);
     // Keep prior active plan if shell briefly omits it (cache race / partial payload).
     setPlan((prev) => {
       if (next.plan) return next.plan;
@@ -430,6 +472,7 @@ function DashboardShellInner({
     setUserDisplayName(
       formatUserDisplayName(next.first_name, next.last_name),
     );
+    setIdentityReady(true);
     return next;
   };
 
@@ -683,7 +726,11 @@ function DashboardShellInner({
               userDisplayName={userDisplayName}
             />
             <main className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5">
-              {showChildren ? children : null}
+              {!identityReady ? (
+                <DashboardPageSkeleton label="Loading dashboard" />
+              ) : showChildren ? (
+                children
+              ) : null}
             </main>
           </div>
         </div>

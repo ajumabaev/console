@@ -11,7 +11,11 @@ import {
 import { checkBackendHealth } from "@/lib/dashboard-query-error";
 import { cn } from "@/lib/cn";
 import { localizePath } from "@/lib/locale";
-import { consumeStatusReturn } from "@/lib/status-return";
+import {
+  canAutoReturnFromFatal,
+  consumeStatusReturn,
+  markFatalAutoReturn,
+} from "@/lib/status-return";
 import type { Locale } from "@/types/landing";
 
 type StatusPageProps = {
@@ -40,6 +44,7 @@ export function StatusPage({
   const recoveringRef = useRef(false);
 
   const goBack = useCallback(() => {
+    markFatalAutoReturn();
     window.location.assign(consumeStatusReturn(locale));
   }, [locale]);
 
@@ -58,6 +63,9 @@ export function StatusPage({
         return true;
       }
       if (kind === "fatal" || kind === "maintenance") {
+        if (kind === "fatal" && !canAutoReturnFromFatal()) {
+          return false;
+        }
         const healthy = await checkBackendHealth({ force: true });
         if (!healthy) return false;
         goBack();
@@ -76,6 +84,7 @@ export function StatusPage({
 
     const run = () => {
       if (cancelled) return;
+      if (kind === "fatal" && !canAutoReturnFromFatal()) return;
       void tryRecover();
     };
 

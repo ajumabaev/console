@@ -193,8 +193,9 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
 
 
 def get_order_payment_receipt(store: Store, order_id: int):
-    from django.core.files.storage import default_storage
     from django.http import FileResponse
+
+    from .storage_access import get_private_storage
 
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     if order is None:
@@ -208,10 +209,13 @@ def get_order_payment_receipt(store: Store, order_id: int):
         raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
     meta = payment.metadata if isinstance(payment.metadata, dict) else {}
     receipt_path = str(meta.get("receipt_path") or "").strip()
-    if not receipt_path or not default_storage.exists(receipt_path):
+    storage = get_private_storage()
+    if not receipt_path or not storage.exists(receipt_path):
         raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
-    handle = default_storage.open(receipt_path, "rb")
-    return FileResponse(handle, content_type="image/jpeg")
+    handle = storage.open(receipt_path, "rb")
+    response = FileResponse(handle, content_type="image/jpeg")
+    response["Cache-Control"] = "private, max-age=3600"
+    return response
 
 
 def _record_status_event(

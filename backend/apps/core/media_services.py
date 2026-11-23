@@ -156,7 +156,16 @@ def media_asset_url(asset: MediaAsset | None, *, absolute: bool = False) -> str:
     url = (asset.url or "").strip()
     if not url:
         return ""
+    if url.startswith(("http://", "https://")):
+        return url
     if absolute and url.startswith("/"):
+        cdn = (getattr(settings, "AWS_S3_PUBLIC_CUSTOM_DOMAIN", "") or "").strip()
+        if cdn and getattr(settings, "USE_R2_MEDIA", False):
+            from config.storage_backends import public_object_in_r2
+
+            key = url.removeprefix("/media/").lstrip("/")
+            if public_object_in_r2(key):
+                return f"https://{cdn.rstrip('/')}/{key}"
         origin = (getattr(settings, "PUBLIC_ORIGIN", "") or "").rstrip("/")
         return f"{origin}{url}" if origin else url
     return url

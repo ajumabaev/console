@@ -485,7 +485,10 @@ def get_storefront_card_checkout(slug: str, payment_id: str) -> dict[str, Any]:
 
 def _save_card_receipt(store_id: int, payment_id: UUID, upload) -> str:
     from django.core.files.base import ContentFile
-    from django.core.files.storage import default_storage
+
+    from .storage_access import get_private_storage
+
+    storage = get_private_storage()
 
     content_type = str(getattr(upload, "content_type", "") or "").lower()
     if content_type and not content_type.startswith("image/"):
@@ -498,9 +501,9 @@ def _save_card_receipt(store_id: int, payment_id: UUID, upload) -> str:
     if len(raw) < 64:
         raise ClientError("VALIDATION_ERROR", "Image is too small", 422)
     path = f"storebox/receipts/{store_id}/{payment_id}.jpg"
-    if default_storage.exists(path):
-        default_storage.delete(path)
-    default_storage.save(path, ContentFile(raw))
+    if storage.exists(path):
+        storage.delete(path)
+    storage.save(path, ContentFile(raw))
     return path
 
 

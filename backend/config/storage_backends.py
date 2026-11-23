@@ -1,0 +1,234 @@
+"""S3-compatible object storage (Cloudflare R2) with gradual VPS → bucket migration."""
+
+from __future__ import annotations
+
+import mimetypes
+from functools import lru_cache
+from typing import IO
+
+from django.conf import settings
+from django.core.files.base import File
+from django.core.files.storage import FileSystemStorage, Storage
+from django.utils.deconstruct import deconstructible
+
+
+def _s3_common_options() -> dict:
+    return {
+        "access_key": settings.AWS_ACCESS_KEY_ID,
+        "secret_key": settings.AWS_SECRET_ACCESS_KEY,
+        "endpoint_url": settings.AWS_S3_ENDPOINT_URL,
+        "region_name": settings.AWS_S3_REGION_NAME or "auto",
+        "signature_version": "s3v4",
+        "addressing_style": "path",
+        "file_overwrite": False,
+        "default_acl": None,
+        "object_parameters": {
+            "CacheControl": "public, max-age=86400, stale-while-revalidate=604800",
+        },
+    }
+
+
+@deconstructible
+class PublicR2Storage(Storage):
+    """Public library assets — served via Cloudflare CDN custom domain."""
+
+    def __init__(self):
+        from storages.backends.s3 import S3Storage
+
+        opts = _s3_common_options()
+        opts.update(
+            {
+                "bucket_name": settings.AWS_PUBLIC_BUCKET_NAME,
+                "custom_domain": (settings.AWS_S3_PUBLIC_CUSTOM_DOMAIN or "").strip() or None,
+                "querystring_auth": False,
+                "url_protocol": "https:",
+            }
+        )
+        self._backend = S3Storage(**opts)
+
+    def open(self, name: str, mode: str = "rb") -> IO:
+        return self._backend.open(name, mode)
+
+    def save(self, name: str, content: File, max_length: int | None = None) -> str:
+        return self._backend.save(name, content, max_length=max_length)
+
+    def delete(self, name: str) -> None:
+        self._backend.delete(name)
+
+    def exists(self, name: str) -> bool:
+        return self._backend.exists(name)
+
+    def listdir(self, path: str):
+        return self._backend.listdir(path)
+
+    def size(self, name: str) -> int:
+        return self._backend.size(name)
+
+    def url(self, name: str) -> str:
+        return self._backend.url(name)
+
+    def get_available_name(self, name: str, max_length: int | None = None) -> str:
+        return self._backend.get_available_name(name, max_length=max_length)
+
+
+@deconstructible
+class PrivateR2Storage(Storage):
+    """Private bucket (receipts) — backend-only access, never public CDN."""
+
+    def __init__(self):
+        from storages.backends.s3 import S3Storage
+
+        opts = _s3_common_options()
+        opts.update(
+            {
+                "bucket_name": settings.AWS_PRIVATE_BUCKET_NAME,
+                "custom_domain": None,
+                "querystring_auth": False,
+            }
+        )
+        self._backend = S3Storage(**opts)
+
+    def open(self, name: str, mode: str = "rb") -> IO:
+        return self._backend.open(name, mode)
+
+    def save(self, name: str, content: File, max_length: int | None = None) -> str:
+        return self._backend.save(name, content, max_length=max_length)
+
+    def delete(self, name: str) -> None:
+        self._backend.delete(name)
+
+    def exists(self, name: str) -> bool:
+        return self._backend.exists(name)
+
+    def size(self, name: str) -> int:
+        return self._backend.size(name)
+
+    def get_available_name(self, name: str, max_length: int | None = None) -> str:
+        return self._backend.get_available_name(name, max_length=max_length)
+
+
+@lru_cache(maxsize=1)
+def _local_media_storage() -> FileSystemStorage:
+    return FileSystemStorage(location=settings.MEDIA_ROOT, base_url=settings.MEDIA_URL)
+
+
+@lru_cache(maxsize=1)
+def _public_r2_storage() -> PublicR2Storage:
+    return PublicR2Storage()
+
+
+@lru_cache(maxsize=1)
+def _private_r2_storage() -> PrivateR2Storage:
+    return PrivateR2Storage()
+
+
+def public_object_in_r2(name: str) -> bool:
+    if not getattr(settings, "USE_R2_MEDIA", False):
+        return False
+    name = (name or "").lstrip("/")
+    if not name:
+        return False
+    try:
+        return _public_r2_storage().exists(name)
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def public_cdn_url(path: str) -> str:
+    """Absolute HTTPS URL on the public CDN host (no auth)."""
+    domain = (getattr(settings, "AWS_S3_PUBLIC_CUSTOM_DOMAIN", "") or "").strip().rstrip("/")
+    if not domain:
+        return ""
+    key = (path or "").lstrip("/")
+    if not key:
+        return ""
+    return f"https://{domain}/{key}"
+
+
+@deconstructible
+class GradualPublicStorage(Storage):
+    """New uploads → R2; reads prefer R2 then local disk until migration completes."""
+
+    def _remote(self) -> PublicR2Storage:
+        return _public_r2_storage()
+
+    def _local(self) -> FileSystemStorage:
+        return _local_media_storage()
+
+    def open(self, name: str, mode: str = "rb") -> IO:
+        if self._remote().exists(name):
+            return self._remote().open(name, mode)
+        return self._local().open(name, mode)
+
+    def save(self, name: str, content: File, max_length: int | None = None) -> str:
+        return self._remote().save(name, content, max_length=max_length)
+
+    def delete(self, name: str) -> None:
+        if self._remote().exists(name):
+            self._remote().delete(name)
+        if self._local().exists(name):
+            self._local().delete(name)
+
+    def exists(self, name: str) -> bool:
+        return self._remote().exists(name) or self._local().exists(name)
+
+    def listdir(self, path: str):
+        # Migration tooling only — prefer remote listing.
+        try:
+            return self._remote().listdir(path)
+        except Exception:  # noqa: BLE001
+            return self._local().listdir(path)
+
+    def size(self, name: str) -> int:
+        if self._remote().exists(name):
+            return self._remote().size(name)
+        return self._local().size(name)
+
+    def url(self, name: str) -> str:
+        if self._remote().exists(name):
+            return self._remote().url(name)
+        return self._local().url(name)
+
+    def get_available_name(self, name: str, max_length: int | None = None) -> str:
+        return self._remote().get_available_name(name, max_length=max_length)
+
+
+@deconstructible
+class GradualPrivateStorage(Storage):
+    """Receipts: new → private R2; legacy files may still be on local MEDIA_ROOT."""
+
+    def _remote(self) -> PrivateR2Storage:
+        return _private_r2_storage()
+
+    def _local(self) -> FileSystemStorage:
+        return _local_media_storage()
+
+    def open(self, name: str, mode: str = "rb") -> IO:
+        if self._remote().exists(name):
+            return self._remote().open(name, mode)
+        return self._local().open(name, mode)
+
+    def save(self, name: str, content: File, max_length: int | None = None) -> str:
+        return self._remote().save(name, content, max_length=max_length)
+
+    def delete(self, name: str) -> None:
+        if self._remote().exists(name):
+            self._remote().delete(name)
+        if self._local().exists(name):
+            self._local().delete(name)
+
+    def exists(self, name: str) -> bool:
+        return self._remote().exists(name) or self._local().exists(name)
+
+    def size(self, name: str) -> int:
+        if self._remote().exists(name):
+            return self._remote().size(name)
+        return self._local().size(name)
+
+    def get_available_name(self, name: str, max_length: int | None = None) -> str:
+        return self._remote().get_available_name(name, max_length=max_length)
+
+
+def guess_content_type(path: str) -> str:
+    content_type, _ = mimetypes.guess_type(path)
+    return content_type or "application/octet-stream"

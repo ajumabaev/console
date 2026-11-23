@@ -28,7 +28,7 @@ docker run --rm -v storebox_backend_media:/data -v "$PWD":/backup alpine \
   tar czf /backup/media-$(date +%Y%m%d).tgz -C /data .
 ```
 
-When `AWS_STORAGE_BUCKET_NAME` is set, media lives in object storage — use bucket versioning + lifecycle instead.
+When `USE_R2_MEDIA` is set (public + private buckets), media lives in Cloudflare R2 — use bucket versioning + lifecycle instead of the `backend_media` volume tarball.
 
 ## Celery / Redis
 

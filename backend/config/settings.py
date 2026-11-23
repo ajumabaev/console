@@ -75,7 +75,10 @@ MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+        "OPTIONS": {"location": str(MEDIA_ROOT), "base_url": MEDIA_URL},
+    },
     "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
 }
 
@@ -106,12 +109,28 @@ CACHES = {
 CELERY_BROKER_URL = REDIS_CELERY_URL
 CELERY_RESULT_BACKEND = REDIS_CELERY_URL
 
-# Optional S3-compatible media (when unset, local MEDIA_ROOT / volume is used).
-AWS_STORAGE_BUCKET_NAME = envcfg.env("AWS_STORAGE_BUCKET_NAME")
+# Cloudflare R2 (S3 API) — public CDN bucket + private bucket; gradual migration off VPS disk.
+AWS_STORAGE_BUCKET_NAME = envcfg.env("AWS_STORAGE_BUCKET_NAME")  # legacy alias → public
+AWS_PUBLIC_BUCKET_NAME = envcfg.env("AWS_PUBLIC_BUCKET_NAME") or AWS_STORAGE_BUCKET_NAME
+AWS_PRIVATE_BUCKET_NAME = envcfg.env("AWS_PRIVATE_BUCKET_NAME")
 AWS_S3_ENDPOINT_URL = envcfg.env("AWS_S3_ENDPOINT_URL")
 AWS_ACCESS_KEY_ID = envcfg.env("AWS_ACCESS_KEY_ID")
 AWS_SECRET_ACCESS_KEY = envcfg.env("AWS_SECRET_ACCESS_KEY")
-USE_S3_MEDIA = bool(AWS_STORAGE_BUCKET_NAME and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY)
+AWS_S3_REGION_NAME = envcfg.env("AWS_S3_REGION_NAME", "auto")
+AWS_S3_PUBLIC_CUSTOM_DOMAIN = envcfg.env("AWS_S3_PUBLIC_CUSTOM_DOMAIN")
+_r2_credentials = bool(
+    AWS_S3_ENDPOINT_URL and AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY
+)
+USE_R2_MEDIA = _r2_credentials and bool(AWS_PUBLIC_BUCKET_NAME and AWS_PRIVATE_BUCKET_NAME)
+USE_S3_MEDIA = USE_R2_MEDIA  # backward-compatible flag for backup/docs
+
+if USE_R2_MEDIA:
+    STORAGES["default"] = {
+        "BACKEND": "config.storage_backends.GradualPublicStorage",
+    }
+    STORAGES["private"] = {
+        "BACKEND": "config.storage_backends.GradualPrivateStorage",
+    }
 
 CELERY_TASK_ACKS_LATE = True
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
