@@ -270,6 +270,10 @@ export function warmDashboardApp(): void {
 /** Secondary idle layer: analytics / bot / settings payloads. */
 export function warmDashboardSecondary(): void {
   if (typeof window === "undefined") return;
+  if (peekPlatformAdmin()) {
+    if (!isPlatformDataEnabled()) return;
+    return;
+  }
   if (!isStoreDataEnabled()) return;
   for (const href of DASHBOARD_SECONDARY_ROUTES) {
     warmDashboardRoute(href);
@@ -279,6 +283,11 @@ export function warmDashboardSecondary(): void {
 /** Warm routes near the current nav item (prev/next + current). */
 export function warmDashboardNeighbors(currentHref: string): void {
   if (typeof window === "undefined") return;
+  if (peekPlatformAdmin()) {
+    if (!isPlatformDataEnabled()) return;
+    warmDashboardRoute(currentHref);
+    return;
+  }
   if (!isStoreDataEnabled()) return;
   const order = [
     ...DASHBOARD_PRIMARY_ROUTES,

@@ -70,6 +70,16 @@ function shippingAddressFields(address: OrderAddress, t: (typeof dictionaries)["
   if (fullName) fields.push({ label: t.recipientLabel, value: fullName });
   if (branch) fields.push({ label: t.branchLabel, value: branch });
   if (line1) fields.push({ label: t.addressLabel, value: line1 });
+  const apt = address.apartment?.trim();
+  const ent = address.entrance?.trim();
+  const fl = address.floor?.trim();
+  const ic = address.intercom_code?.trim();
+  const comment = address.courier_comment?.trim();
+  if (apt) fields.push({ label: t.deliveryApartment, value: apt });
+  if (ent) fields.push({ label: t.deliveryEntrance, value: ent });
+  if (fl) fields.push({ label: t.deliveryFloor, value: fl });
+  if (ic) fields.push({ label: t.deliveryIntercom, value: ic });
+  if (comment) fields.push({ label: t.deliveryCourierComment, value: comment });
   if (line2) fields.push({ label: t.addressExtra, value: line2 });
   if (district) fields.push({ label: t.districtLabel, value: district });
 

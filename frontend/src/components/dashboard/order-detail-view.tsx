@@ -562,23 +562,52 @@ export function OrderDetailView({
       </Section>
     );
 
-  const renderDeliveryFields = () => (
-    <div className="divide-y divide-border">
-      <MetaRow
-        label={copy.delivery.method}
-        value={formatDeliveryMethod(
-          data.delivery?.method,
-          copy.delivery.methods,
-          copy.delivery.empty,
-        )}
-      />
-      <MetaRow
-        label={copy.delivery.address}
-        value={deliveryMetaValue(data.delivery?.address, copy.delivery.empty)}
-      />
-      <MetaRow label={copy.delivery.cost} value={deliveryCostValue} />
-    </div>
-  );
+  const renderDeliveryFields = () => {
+    const details = data.delivery?.address_details;
+    const detailRow = (label: string, value: string | null | undefined) => {
+      const trimmed = (value ?? "").trim();
+      if (!trimmed) return null;
+      return <MetaRow key={label} label={label} value={trimmed} />;
+    };
+    return (
+      <div className="divide-y divide-border">
+        <MetaRow
+          label={copy.delivery.method}
+          value={formatDeliveryMethod(
+            data.delivery?.method,
+            copy.delivery.methods,
+            copy.delivery.empty,
+          )}
+        />
+        <MetaRow
+          label={copy.delivery.address}
+          value={deliveryMetaValue(
+            details?.line1 || data.delivery?.address,
+            copy.delivery.empty,
+          )}
+        />
+        {detailRow(copy.delivery.detailApartment, details?.apartment)}
+        {detailRow(copy.delivery.detailEntrance, details?.entrance)}
+        {detailRow(copy.delivery.detailFloor, details?.floor)}
+        {detailRow(copy.delivery.detailIntercom, details?.intercom_code)}
+        {detailRow(copy.delivery.detailCourierComment, details?.courier_comment)}
+        {data.delivery?.map_url ? (
+          <div className="flex items-center justify-between gap-3 py-3 text-sm">
+            <span className="text-muted-foreground">{copy.delivery.openMap}</span>
+            <a
+              href={data.delivery.map_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary underline-offset-2 hover:underline"
+            >
+              Yandex Maps
+            </a>
+          </div>
+        ) : null}
+        <MetaRow label={copy.delivery.cost} value={deliveryCostValue} />
+      </div>
+    );
+  };
 
   const renderDeliverySection = (className?: string) => (
     <Section

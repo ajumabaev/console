@@ -64,6 +64,9 @@ export type BotSettingsCopy = {
     usernameInvalid: string;
     saveFailed: string;
     saved: string;
+    disconnected: string;
+    disconnect: string;
+    changeHint: string;
   };
   deliveryModal: {
     title: string;
@@ -162,6 +165,10 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       usernameInvalid: "Enter a valid Telegram username",
       saveFailed: "Could not save notifications",
       saved: "Notifications saved",
+      disconnect: "Disconnect",
+      disconnected: "Notifications disconnected",
+      changeHint:
+        "You can change or disconnect this at any time. Binding uses your Telegram user id; @username is only for verification.",
     },
     deliveryModal: {
       title: "Delivery",
@@ -258,6 +265,10 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       usernameInvalid: "Укажите корректный юзернейм Telegram",
       saveFailed: "Не удалось сохранить уведомления",
       saved: "Уведомления сохранены",
+      disconnect: "Отключить",
+      disconnected: "Уведомления отключены",
+      changeHint:
+        "Можно изменить или отключить в любой момент. Привязка по Telegram ID; @username — только для проверки.",
     },
     deliveryModal: {
       title: "Доставка",
@@ -354,6 +365,10 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       usernameInvalid: "To‘g‘ri Telegram username kiriting",
       saveFailed: "Bildirishnomalarni saqlab bo‘lmadi",
       saved: "Bildirishnomalar saqlandi",
+      disconnect: "Uzish",
+      disconnected: "Bildirishnomalar uzildi",
+      changeHint:
+        "Istalgan vaqtda o‘zgartirish yoki uzish mumkin. Bog‘lash Telegram ID bo‘yicha; @username faqat tekshiruv uchun.",
     },
     deliveryModal: {
       title: "Yetkazib berish",

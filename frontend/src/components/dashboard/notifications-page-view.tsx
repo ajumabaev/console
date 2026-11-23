@@ -15,9 +15,11 @@ import {
   fetchNotifications,
   markNotificationRead,
 } from "@/lib/api-queries";
+import { useIsPlatformAdmin } from "@/lib/dashboard-identity";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import { peekQueryCache, QUERY_KEYS } from "@/lib/query-cache";
+import type { MeShellResponse } from "@/types/api";
 import { localizePath } from "@/lib/locale";
-import { QUERY_KEYS } from "@/lib/query-cache";
 import { useDashboardPhone } from "@/lib/use-dashboard-mobile";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import type { NotificationListItem } from "@/types/api";
@@ -35,15 +37,25 @@ export function NotificationsPageView({ locale }: NotificationsPageViewProps) {
   const settingsHref = "/dashboard/settings?tab=notifications";
   const dashboardHref = localizePath("/dashboard", locale);
 
+  const isPlatformAdmin = useIsPlatformAdmin();
+  const me = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+  const notificationsEnabled =
+    !isPlatformAdmin || me?.current_store?.id != null;
+
   const {
     data: notifications,
     loading,
     error,
     mutate: mutateNotifications,
     reload,
-  } = useCachedQuery(QUERY_KEYS.notifications, () => fetchNotifications(), {
-    staleMs: 30_000,
-  });
+  } = useCachedQuery(
+    notificationsEnabled ? QUERY_KEYS.notifications : null,
+    () => fetchNotifications(),
+    {
+      staleMs: 30_000,
+      enabled: notificationsEnabled,
+    },
+  );
 
   useEffect(() => {
     if (phone !== false) return;
@@ -89,6 +101,11 @@ export function NotificationsPageView({ locale }: NotificationsPageViewProps) {
   };
 
   if (phone !== true) {
+    return <DashboardPageSkeleton label="Loading notifications" />;
+  }
+
+  if (!notificationsEnabled) {
+    router.replace(dashboardHref);
     return <DashboardPageSkeleton label="Loading notifications" />;
   }
 

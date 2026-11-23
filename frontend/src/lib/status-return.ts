@@ -4,7 +4,7 @@ import type { Locale } from "@/types/landing";
 const STATUS_RETURN_KEY = "storebox:status_return";
 /** Prevents fatal ↔ dashboard ping-pong when dashboard APIs still fail. */
 const FATAL_AUTO_BACK_KEY = "storebox:fatal_auto_back_at";
-const FATAL_AUTO_BACK_COOLDOWN_MS = 12_000;
+const FATAL_AUTO_BACK_COOLDOWN_MS = 120_000;
 
 function isStatusPath(pathname: string): boolean {
   return /\/status(?:\/|$)/.test(pathname);

@@ -262,6 +262,7 @@ class Store(models.Model):
     slug = models.SlugField(max_length=140, unique=True, db_index=True)
     description = models.CharField(max_length=200, blank=True, default="")
     notify_telegram = models.CharField(max_length=64, blank=True, default="")
+    notify_telegram_id = models.BigIntegerField(null=True, blank=True, db_index=True)
     # Courier delivery (Tashkent only). Free by default; otherwise flat fee in store currency.
     delivery_free = models.BooleanField(default=True)
     delivery_price = models.DecimalField(max_digits=18, decimal_places=2, default=0)
@@ -589,6 +590,7 @@ class Order(models.Model):
     customer_email = models.CharField(max_length=254, blank=True, default="")
     delivery_method = models.CharField(max_length=64, blank=True, default="")
     delivery_address = models.CharField(max_length=512, blank=True, default="")
+    delivery_address_meta = models.JSONField(default=dict, blank=True)
     delivery_cost = models.DecimalField(max_digits=18, decimal_places=2, default=0)
     delivery_cost_unknown = models.BooleanField(default=False)
     delivery_date = models.DateField(null=True, blank=True)

@@ -39,6 +39,7 @@ import {
 import { formatUzPhone, isCompleteUzPhone } from "@/market/lib/phone-uz";
 import { readCheckoutRecipient, saveCheckoutRecipient } from "@/market/lib/checkout-memory";
 import {
+  formatDeliveryDetailsShort,
   readDeliveryAddress,
   type DeliveryAddressSelection,
 } from "@/market/lib/delivery-selection";
@@ -345,8 +346,9 @@ export function CheckoutView() {
   ]
     .filter(Boolean)
     .join(" · ");
-  const deliveryValue = deliveryAddress?.label || t.deliveryAddressNotSelected;
-  const deliveryDetail = deliveryAddress?.city || "";
+  const deliveryValue = deliveryAddress?.line1 || deliveryAddress?.label || t.deliveryAddressNotSelected;
+  const deliveryDetail =
+    formatDeliveryDetailsShort(deliveryAddress) || deliveryAddress?.city || "";
   const recipientPhoneDisplay = phone.trim() ? formatUzPhone(phone) : "";
 
   const freezeCheckoutUi = useCallback(() => {
@@ -485,6 +487,11 @@ export function CheckoutView() {
 
   const shippingPayload = (): ShippingAddress => {
     if (method === "courier") {
+      const apt = (deliveryAddress?.apartment || "").trim();
+      const ent = (deliveryAddress?.entrance || "").trim();
+      const fl = (deliveryAddress?.floor || "").trim();
+      const ic = (deliveryAddress?.intercom || "").trim();
+      const line2 = [apt, ent, fl, ic].filter(Boolean).join(", ");
       return {
         full_name: fullName,
         phone: phone.trim(),
@@ -492,8 +499,15 @@ export function CheckoutView() {
         country: "UZ",
         city: deliveryAddress?.city || "",
         line1: deliveryAddress?.line1 || deliveryAddress?.label || "",
-        line2: "",
+        line2,
         delivery_method: "courier",
+        lat: deliveryAddress?.lat,
+        lng: deliveryAddress?.lng,
+        apartment: apt,
+        entrance: ent,
+        floor: fl,
+        intercom_code: ic,
+        courier_comment: (deliveryAddress?.courier_comment || "").trim(),
       };
     }
     const line1 = (pickup?.branch_address || pickup?.branch_name || "").trim();

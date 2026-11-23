@@ -12,7 +12,26 @@ export type DeliveryAddressSelection = {
   lat: number;
   lng: number;
   uri?: string;
+  apartment?: string;
+  entrance?: string;
+  floor?: string;
+  intercom?: string;
+  courier_comment?: string;
 };
+
+const DETAIL_LIMITS = {
+  apartment: 32,
+  entrance: 16,
+  floor: 16,
+  intercom: 24,
+  courier_comment: 280,
+} as const;
+
+function trimDetail(value: unknown, max: number): string | undefined {
+  const s = String(value ?? "").trim();
+  if (!s) return undefined;
+  return s.slice(0, max);
+}
 
 function normalize(parsed: Partial<DeliveryAddressSelection>): DeliveryAddressSelection | null {
   const label = String(parsed.label || parsed.line1 || "").trim();
@@ -27,7 +46,21 @@ function normalize(parsed: Partial<DeliveryAddressSelection>): DeliveryAddressSe
     lat,
     lng,
     uri: parsed.uri ? String(parsed.uri) : undefined,
+    apartment: trimDetail(parsed.apartment, DETAIL_LIMITS.apartment),
+    entrance: trimDetail(parsed.entrance, DETAIL_LIMITS.entrance),
+    floor: trimDetail(parsed.floor, DETAIL_LIMITS.floor),
+    intercom: trimDetail(parsed.intercom, DETAIL_LIMITS.intercom),
+    courier_comment: trimDetail(parsed.courier_comment, DETAIL_LIMITS.courier_comment),
   };
+}
+
+/** Short suffix for checkout summary — apartment, entrance, floor. */
+export function formatDeliveryDetailsShort(row: DeliveryAddressSelection | null): string {
+  if (!row) return "";
+  const parts = [row.apartment, row.entrance, row.floor, row.intercom]
+    .map((p) => (p || "").trim())
+    .filter(Boolean);
+  return parts.join(", ");
 }
 
 function storageKey(accountId: string | null = getActiveAccountId()): string {

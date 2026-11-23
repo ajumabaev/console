@@ -68,13 +68,19 @@ export function DashboardTopbar({
     userDisplayName?.trim() || accountCopy.fallbackName;
   const notificationsHref = localizePath("/dashboard/notifications", locale);
 
+  const notificationsEnabled = !isPlatformAdmin || currentStoreId != null;
   const {
     data: notifications,
     mutate: mutateNotifications,
-  } = useCachedQuery(QUERY_KEYS.notifications, () => fetchNotifications(), {
-    staleMs: 30_000,
-    bypassStoreGate: true,
-  });
+  } = useCachedQuery(
+    notificationsEnabled ? QUERY_KEYS.notifications : null,
+    () => fetchNotifications(),
+    {
+      staleMs: 30_000,
+      bypassStoreGate: true,
+      enabled: notificationsEnabled,
+    },
+  );
 
   const isMobile = mobile === true;
   const isPhone = phone === true;
@@ -165,6 +171,7 @@ export function DashboardTopbar({
               {headerActions}
             </div>
           ) : null}
+          {notificationsEnabled ? (
           <button
             id="dashboard-notifications-trigger"
             type="button"
@@ -200,8 +207,9 @@ export function DashboardTopbar({
               />
             ) : null}
           </button>
+          ) : null}
 
-          {notificationsAsPanel ? (
+          {notificationsEnabled && notificationsAsPanel ? (
             <NotificationsPanel
               copy={notificationsCopy}
               items={items}

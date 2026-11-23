@@ -96,6 +96,7 @@ function keepsBottomCta(path: string): boolean {
     path.startsWith("/product/") ||
     path === "/cart" ||
     path === "/checkout" ||
+    path === "/checkout/delivery/details" ||
     /^\/orders\/[^/]+$/.test(path)
   );
 }

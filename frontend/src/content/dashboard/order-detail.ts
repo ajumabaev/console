@@ -43,6 +43,12 @@ export type OrderDetailCopy = {
     title: string;
     method: string;
     address: string;
+    detailApartment: string;
+    detailEntrance: string;
+    detailFloor: string;
+    detailIntercom: string;
+    detailCourierComment: string;
+    openMap: string;
     cost: string;
     costFree: string;
     costUnknown: string;
@@ -223,6 +229,12 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       title: "Delivery",
       method: "Method",
       address: "Address",
+      detailApartment: "Apt / office",
+      detailEntrance: "Entrance",
+      detailFloor: "Floor",
+      detailIntercom: "Door code",
+      detailCourierComment: "Courier note",
+      openMap: "Open on map",
       cost: "Cost",
       costFree: "Free",
       costUnknown: "To be confirmed",
@@ -342,6 +354,12 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       title: "Доставка",
       method: "Способ",
       address: "Адрес",
+      detailApartment: "Квартира / офис",
+      detailEntrance: "Подъезд",
+      detailFloor: "Этаж",
+      detailIntercom: "Домофон",
+      detailCourierComment: "Комментарий для курьера",
+      openMap: "Открыть на карте",
       cost: "Стоимость",
       costFree: "Бесплатно",
       costUnknown: "Уточняется",
@@ -461,6 +479,12 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       title: "Yetkazib berish",
       method: "Usul",
       address: "Manzil",
+      detailApartment: "Xonadon / ofis",
+      detailEntrance: "Kirish",
+      detailFloor: "Qavat",
+      detailIntercom: "Domofon",
+      detailCourierComment: "Kuryer uchun izoh",
+      openMap: "Xaritada ochish",
       cost: "Narx",
       costFree: "Bepul",
       costUnknown: "Aniqlanadi",

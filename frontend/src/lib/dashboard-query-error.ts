@@ -1,6 +1,7 @@
 "use client";
 
 import { ApiError, apiFetch } from "@/lib/api-client";
+import { peekIsPlatformAdmin } from "@/lib/use-platform-admin";
 import { localizePath } from "@/lib/locale";
 import { rememberStatusReturn } from "@/lib/status-return";
 import type { Locale } from "@/types/landing";
@@ -31,12 +32,7 @@ export async function checkBackendHealth(opts?: {
 }): Promise<boolean> {
   const now = Date.now();
   const last = readHealthAt();
-  if (
-    !opts?.force &&
-    last &&
-    now - last < HEALTH_MIN_INTERVAL_MS
-  ) {
-    // Assume still ok within window — avoid hammering.
+  if (!opts?.force && last && now - last < HEALTH_MIN_INTERVAL_MS) {
     return true;
   }
   writeHealthAt(now);
@@ -92,9 +88,24 @@ function isPlanError(error: ApiError): boolean {
   return false;
 }
 
+function isMissingStoreContext(error: ApiError): boolean {
+  return (
+    error.status === 404 &&
+    (error.code === "STORE_REQUIRED" || error.code === "STORE_NOT_FOUND")
+  );
+}
+
+/** Store-scoped endpoints fail without a tenant — normal for platform admin. */
+function isSoftDashboardError(error: ApiError): boolean {
+  if (isMissingStoreContext(error)) return true;
+  if (error.status === 403 && error.code === "PLAN_REQUIRED") return true;
+  return false;
+}
+
 /**
- * Route dashboard API failures: plan → home + modal; 404/5xx → status pages.
- * Health is rate-limited. Returns true if navigation was triggered.
+ * Route dashboard API failures: plan → home + modal; auth → login.
+ * Soft store errors stay inline. Fatal only when backend health is down.
+ * Returns true if a full-page navigation was triggered.
  */
 export async function resolveDashboardQueryError(
   error: unknown,
@@ -106,6 +117,9 @@ export async function resolveDashboardQueryError(
   }
 
   if (error instanceof ApiError) {
+    if (isSoftDashboardError(error) && peekIsPlatformAdmin()) {
+      return false;
+    }
     if (isPlanError(error)) {
       goDashboard(locale, { planRequired: true });
       return true;
@@ -127,20 +141,26 @@ export async function resolveDashboardQueryError(
         goStatus(locale, "not_found");
         return true;
       }
-      // Other 403 (store context, permissions) — stay on dashboard, don't fatal.
-      goDashboard(locale, { planRequired: /plan/i.test(error.code + error.detail) });
+      goDashboard(locale, {
+        planRequired: /plan/i.test(error.code + error.detail),
+      });
       return true;
     }
     if (error.status === 404) {
+      if (isMissingStoreContext(error)) {
+        return false;
+      }
       goStatus(locale, "not_found");
       return true;
     }
     if (error.status >= 500) {
       const healthy = await checkBackendHealth();
-      goStatus(locale, healthy ? "fatal" : "offline");
+      if (healthy) {
+        return false;
+      }
+      goStatus(locale, "offline");
       return true;
     }
-    // 422 / other client errors — don't bounce to fatal.
     return false;
   }
 
@@ -149,7 +169,5 @@ export async function resolveDashboardQueryError(
     goStatus(locale, "offline");
     return true;
   }
-
-  goStatus(locale, "fatal");
-  return true;
+  return false;
 }

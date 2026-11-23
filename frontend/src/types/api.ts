@@ -156,6 +156,7 @@ export type MarketSetup = {
   has_payment_method: boolean;
   payment_method: PaymentMethodPublic | null;
   notify_telegram: string;
+  notify_telegram_id?: number | null;
   /** Courier delivery (Tashkent). Defaults to free when omitted by older payloads. */
   delivery?: StoreDeliverySettings;
 };
@@ -195,6 +196,7 @@ export type StoreNotifyPatchRequest = {
 
 export type StoreNotifyPatchResponse = {
   notify_telegram: string;
+  notify_telegram_id?: number | null;
   verified: boolean;
 };
 
@@ -205,7 +207,9 @@ export type StoreNotifyVerifyRequest = {
 export type StoreNotifyVerifyResponse = {
   ok: true;
   notify_telegram: string;
+  notify_telegram_id?: number;
   verified: true;
+  customer_id?: number;
 };
 
 export type NotificationPrefs = {
@@ -648,9 +652,24 @@ export type OrderDetailCustomer = {
   email: string | null;
 };
 
+export type OrderDeliveryAddressDetails = {
+  line1?: string | null;
+  city?: string | null;
+  label?: string | null;
+  apartment?: string | null;
+  entrance?: string | null;
+  floor?: string | null;
+  intercom_code?: string | null;
+  courier_comment?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+};
+
 export type OrderDetailDelivery = {
   method: string | null;
   address: string | null;
+  address_details?: OrderDeliveryAddressDetails | null;
+  map_url?: string | null;
   /** Money string; may be "0". */
   cost: string;
   /** True when courier fee is not finalized yet. */

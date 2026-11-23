@@ -27,6 +27,7 @@ export function ShopChrome({
     path === "/checkout/delivery/search";
   const isPickup = path === "/checkout/pickup";
   const isDeliveryMap = path === "/checkout/delivery";
+  const isDeliveryDetails = path === "/checkout/delivery/details";
   const isProduct = /^\/product\/[^/]+$/.test(path);
   const isHome = path === "/";
   const isCatalog = path === "/catalog" || path.startsWith("/catalog/");
@@ -48,7 +49,8 @@ export function ShopChrome({
     !isPickup &&
     !isDeliveryMap &&
     !isLegalDoc &&
-    (!isOrderDetail || Boolean(pageCta));
+    (!isOrderDetail || Boolean(pageCta)) &&
+    (!isDeliveryDetails || Boolean(pageCta));
 
   return (
     <>

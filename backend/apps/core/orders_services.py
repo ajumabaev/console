@@ -135,6 +135,11 @@ def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
 
 
 def serialize_order_detail(order: Order) -> dict[str, Any]:
+    from .delivery_address_snapshot import delivery_map_url
+
+    meta = order.delivery_address_meta if isinstance(order.delivery_address_meta, dict) else {}
+    details = dict(meta) if meta else None
+    map_url = delivery_map_url(meta) if meta else None
     return {
         "id": order.id,
         "number": order.number,
@@ -153,6 +158,8 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
         "delivery": {
             "method": (order.delivery_method or "").strip() or None,
             "address": (order.delivery_address or "").strip() or None,
+            "address_details": details,
+            "map_url": map_url,
             "cost": money_str(order.delivery_cost),
             "cost_unknown": bool(order.delivery_cost_unknown),
             "date": order.delivery_date.isoformat() if order.delivery_date else None,

@@ -37,6 +37,8 @@ export type YmapsMap = {
     zoom?: number,
     options?: { duration?: number; timingFunction?: string; checkZoomRange?: boolean },
   ) => void;
+  getCenter: () => number[];
+  getZoom: () => number;
   destroy: () => void;
 };
 

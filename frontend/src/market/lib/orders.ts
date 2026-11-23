@@ -24,6 +24,13 @@ export type OrderAddress = {
   city?: string;
   line1?: string;
   line2?: string;
+  apartment?: string;
+  entrance?: string;
+  floor?: string;
+  intercom_code?: string;
+  courier_comment?: string;
+  lat?: number;
+  lng?: number;
   postal_code?: string;
   district_name?: string;
   region_name?: string;

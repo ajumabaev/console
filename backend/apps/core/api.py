@@ -220,6 +220,13 @@ class PublicCheckoutShippingIn(Schema):
     line1: str = ""
     line2: str = ""
     delivery_method: str = ""
+    lat: float | None = None
+    lng: float | None = None
+    apartment: str = ""
+    entrance: str = ""
+    floor: str = ""
+    intercom_code: str = ""
+    courier_comment: str = ""
     region_code: str = ""
     region_name: str = ""
     city_code: str = ""
@@ -1066,7 +1073,7 @@ def stores_payment_method_reveal(request: HttpRequest):
 
 @router.patch("/stores/notify")
 def stores_notify_patch(request: HttpRequest, body: StoreNotifyIn):
-    user, store, _membership = require_store_user(request, require_active_plan=True)
+    user, store, _membership = require_store_user(request, require_active_plan=False)
     return _no_store_json(
         update_store_notify_telegram(
             store,
@@ -1078,7 +1085,7 @@ def stores_notify_patch(request: HttpRequest, body: StoreNotifyIn):
 
 @router.post("/stores/notify/verify")
 def stores_notify_verify(request: HttpRequest, body: StoreNotifyIn):
-    _user, store, _membership = require_store_user(request, require_active_plan=True)
+    _user, store, _membership = require_store_user(request, require_active_plan=False)
     return _no_store_json(
         verify_store_notify_telegram(
             store,

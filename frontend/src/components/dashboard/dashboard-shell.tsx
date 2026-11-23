@@ -101,6 +101,7 @@ const EMPTY_MARKET_SETUP: MarketSetup = {
   has_payment_method: false,
   payment_method: null,
   notify_telegram: "",
+  notify_telegram_id: null,
   delivery: { free: true, price: "0" },
 };
 
@@ -281,7 +282,21 @@ function DashboardShellInner({
         );
         setIdentityReady(true);
       } catch {
-        if (!cancelled) setIdentityReady(false);
+        if (cancelled) return;
+        const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+        if (cached) {
+          writeQueryCache(QUERY_KEYS.meShell, cached);
+          setIsPlatformAdmin(Boolean(cached.is_platform_admin));
+          setPlan((prev) => cached.plan ?? prev);
+          setNavBadges(cached.nav_badges);
+          setMarketSetup(cached.market_setup ?? EMPTY_MARKET_SETUP);
+          setUserDisplayName(
+            formatUserDisplayName(cached.first_name, cached.last_name),
+          );
+          setIdentityReady(true);
+        } else {
+          setIdentityReady(false);
+        }
       }
     })();
     return () => {

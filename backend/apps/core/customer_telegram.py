@@ -115,4 +115,8 @@ def sync_customer_from_telegram(store: Store, tg_user: dict[str, Any]) -> StoreC
     )
     if fields:
         customer.save(update_fields=fields)
+        if "username" in fields:
+            from .store_notify_services import sync_store_notify_username_from_customer
+
+            sync_store_notify_username_from_customer(store, customer)
     return customer

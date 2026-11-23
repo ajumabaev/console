@@ -1,23 +1,18 @@
 "use client";
 
-import { MagnifyingGlass, MapPin } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState } from "react";
+import { MapPin, MagnifyingGlass } from "@phosphor-icons/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import {
-  DeliveryAddressConfirmSheet,
-  type PendingDeliveryAddress,
-} from "@/market/components/checkout/delivery-address-confirm-sheet";
 import { DeliveryYandexMap } from "@/market/components/checkout/delivery-yandex-map";
+import { Button } from "@/market/components/ui/button";
 import { useSiteConfig } from "@/market/components/site-config-provider";
 import { EmptyState } from "@/market/components/ui/empty-state";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { cn } from "@/market/lib/cn";
+import { saveDeliveryAddressDraft } from "@/market/lib/delivery-address-draft";
 import { geocodePlace } from "@/market/lib/delivery";
 import { consumeDeliveryMapFocus } from "@/market/lib/delivery-map-focus";
-import {
-  readDeliveryAddress,
-  saveDeliveryAddress,
-} from "@/market/lib/delivery-selection";
+import { readDeliveryAddress } from "@/market/lib/delivery-selection";
 import { dictionaries } from "@/market/lib/i18n";
 import {
   clearPickupMapDead,
@@ -40,42 +35,46 @@ export function DeliveryAddressPickerView() {
   const { yandexMapsApiKey } = useSiteConfig();
   const mapKey = yandexMapsApiKey.trim();
 
-  const [pending, setPending] = useState<PendingDeliveryAddress | null>(null);
-  const [pin, setPin] = useState<{ lat: number; lng: number; label?: string } | null>(null);
+  const geocodeIdRef = useRef(0);
+  const [addressLabel, setAddressLabel] = useState("");
+  const [center, setCenter] = useState<{ lat: number; lng: number } | null>(null);
   const [focusTarget, setFocusTarget] = useState<{ lat: number; lng: number; zoom?: number } | null>(
     null,
   );
   const [mapDead, setMapDead] = useState(() => !mapKey);
   const [resolving, setResolving] = useState(false);
 
-  useEffect(() => {
-    setTelegramBackIntercept(() => {
-      if (pending) {
-        setPending(null);
-        return true;
-      }
-      return false;
-    });
-    return () => setTelegramBackIntercept(null);
-  }, [pending]);
+  const resolveCenter = useCallback(async (lat: number, lng: number) => {
+    const req = ++geocodeIdRef.current;
+    setResolving(true);
+    setCenter({ lat, lng });
+    try {
+      const hit = await geocodePlace({ q: `${lng},${lat}` });
+      if (req !== geocodeIdRef.current) return;
+      const label = (hit.label || "").trim() || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      setAddressLabel(label);
+      setCenter({ lat: hit.lat, lng: hit.lng });
+    } catch {
+      if (req !== geocodeIdRef.current) return;
+      setAddressLabel(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+      setCenter({ lat, lng });
+    } finally {
+      if (req === geocodeIdRef.current) setResolving(false);
+    }
+  }, []);
 
   useEffect(() => {
     const saved = readDeliveryAddress();
     if (saved) {
-      setPin({ lat: saved.lat, lng: saved.lng, label: saved.label });
+      setFocusTarget({ lat: saved.lat, lng: saved.lng, zoom: 16 });
+      setAddressLabel(saved.label || saved.line1);
+      setCenter({ lat: saved.lat, lng: saved.lng });
     }
     const focus = consumeDeliveryMapFocus();
     if (focus) {
       setFocusTarget({ lat: focus.lat, lng: focus.lng, zoom: focus.zoom });
-      setPin({ lat: focus.lat, lng: focus.lng, label: focus.label });
-      setPending({
-        label: focus.label,
-        line1: focus.label,
-        city: cityFromLabel(focus.label),
-        lat: focus.lat,
-        lng: focus.lng,
-        uri: focus.uri,
-      });
+      setAddressLabel(focus.label);
+      setCenter({ lat: focus.lat, lng: focus.lng });
     }
     if (mapKey) {
       clearPickupMapDead();
@@ -89,73 +88,55 @@ export function DeliveryAddressPickerView() {
     if (mapKey && !mapDead) prefetchYmaps(mapKey, locale);
   }, [mapKey, mapDead, locale]);
 
-  const confirmAddress = useCallback(
-    (address: PendingDeliveryAddress) => {
-      saveDeliveryAddress({
-        label: address.label,
-        line1: address.line1 || address.label,
-        city: address.city || cityFromLabel(address.label),
-        lat: address.lat,
-        lng: address.lng,
-        uri: address.uri,
-      });
-      setPending(null);
-      router.push("/checkout");
+  const onCenterChange = useCallback(
+    (coords: { lat: number; lng: number }) => {
+      void resolveCenter(coords.lat, coords.lng);
     },
-    [router],
+    [resolveCenter],
   );
 
-  const resolveCoords = useCallback(async (lat: number, lng: number) => {
-    if (resolving) return;
-    setResolving(true);
-    setPin({ lat, lng });
-    setFocusTarget({ lat, lng, zoom: 16 });
-    try {
-      const hit = await geocodePlace({ q: `${lng},${lat}` });
-      const label = (hit.label || "").trim() || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      setPin({ lat: hit.lat, lng: hit.lng, label });
-      setPending({
-        label,
-        line1: label,
-        city: cityFromLabel(label),
-        lat: hit.lat,
-        lng: hit.lng,
-      });
-    } catch {
-      const label = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
-      setPending({
-        label,
-        line1: label,
-        city: "",
-        lat,
-        lng,
-      });
-    } finally {
-      setResolving(false);
-    }
-  }, [resolving]);
+  const onDeliverHere = useCallback(() => {
+    if (!center || !addressLabel.trim() || resolving) return;
+    const line1 = addressLabel.trim();
+    saveDeliveryAddressDraft({
+      label: line1,
+      line1,
+      city: cityFromLabel(line1),
+      lat: center.lat,
+      lng: center.lng,
+    });
+    router.push("/checkout/delivery/details");
+  }, [addressLabel, center, resolving, router]);
 
   const showMap = Boolean(mapKey) && !mapDead;
+  const canConfirm = Boolean(center && addressLabel.trim() && !resolving);
 
   return (
     <>
       <main className="fixed inset-0 z-0 bg-cream">
         {showMap ? (
-          <DeliveryYandexMap
-            className="absolute inset-0"
-            apiKey={mapKey}
-            pin={pin}
-            focusTarget={focusTarget}
-            onMapClick={(coords) => void resolveCoords(coords.lat, coords.lng)}
-            onUnavailable={() => {
-              markPickupMapDead();
-              setMapDead(true);
-            }}
-            onAvailable={() => {
-              clearPickupMapDead();
-              setMapDead(false);
-            }}
-          />
+          <>
+            <DeliveryYandexMap
+              className="absolute inset-0"
+              apiKey={mapKey}
+              focusTarget={focusTarget}
+              onCenterChange={onCenterChange}
+              onUnavailable={() => {
+                markPickupMapDead();
+                setMapDead(true);
+              }}
+              onAvailable={() => {
+                clearPickupMapDead();
+                setMapDead(false);
+              }}
+            />
+            <div
+              className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-full drop-shadow-md"
+              aria-hidden
+            >
+              <MapPin weight="fill" size={44} className="text-ink" />
+            </div>
+          </>
         ) : (
           <div
             className="flex h-full items-center justify-center px-4"
@@ -184,7 +165,7 @@ export function DeliveryAddressPickerView() {
         <button
           type="button"
           className={cn(
-            "flex h-12 w-full items-center gap-3 rounded-full bg-cream/95 px-4 shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
+            "mb-3 flex h-12 w-full items-center gap-3 rounded-full bg-cream/95 px-4 shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
             "font-sans text-[14px] font-normal tracking-wide text-muted",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
           )}
@@ -193,14 +174,23 @@ export function DeliveryAddressPickerView() {
           <MagnifyingGlass weight="regular" size={18} className="shrink-0 text-muted" aria-hidden />
           <span className="truncate">{t.deliverySearchPlaceholder}</span>
         </button>
-      </nav>
 
-      <DeliveryAddressConfirmSheet
-        open={Boolean(pending)}
-        address={pending}
-        onClose={() => setPending(null)}
-        onConfirm={confirmAddress}
-      />
+        {showMap && addressLabel.trim() ? (
+          <div className="space-y-3 rounded-2xl bg-cream/95 p-4 shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md">
+            <p className="line-clamp-2 font-sans text-[14px] font-normal leading-snug tracking-wide text-ink">
+              {addressLabel}
+            </p>
+            <Button
+              className="h-12 w-full"
+              disabled={!canConfirm}
+              loading={resolving}
+              onClick={onDeliverHere}
+            >
+              {t.deliveryConfirmCta}
+            </Button>
+          </div>
+        ) : null}
+      </nav>
     </>
   );
 }

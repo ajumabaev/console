@@ -21,6 +21,13 @@ export type ShippingAddress = {
   branch_code?: string;
   branch_name?: string;
   branch_address?: string;
+  lat?: number;
+  lng?: number;
+  apartment?: string;
+  entrance?: string;
+  floor?: string;
+  intercom_code?: string;
+  courier_comment?: string;
 };
 
 export type CheckoutPaymentSession = {

@@ -427,8 +427,15 @@ def serialize_public_order_detail(order: Order) -> dict[str, Any]:
 
 def _compose_delivery_address(shipping: dict[str, Any] | None) -> str:
     """Freeze checkout address on the order — never read live customer later."""
+    from .delivery_address_snapshot import compose_delivery_address_line
+
     if not isinstance(shipping, dict):
         return ""
+    method = str(
+        shipping.get("method") or shipping.get("delivery_method") or shipping.get("type") or ""
+    ).strip().lower()
+    if method in {"courier", "delivery", "standard"}:
+        return compose_delivery_address_line(shipping)
     parts = [
         str(
             shipping.get("line1")
@@ -485,8 +492,11 @@ def place_public_order(
     customer_email = str(
         customer.get("email") or ship.get("email") or ""
     ).strip()[:254]
+    from .delivery_address_snapshot import delivery_address_meta_from_shipping
+
     delivery_address = _compose_delivery_address(ship)
     delivery_method = _delivery_method_label(ship)
+    delivery_meta = delivery_address_meta_from_shipping(ship)
 
     body_tg_id = customer.get("telegram_id")
     telegram_id: int | None = None
@@ -594,6 +604,7 @@ def place_public_order(
         customer_email=customer_email,
         delivery_method=delivery_method,
         delivery_address=delivery_address,
+        delivery_address_meta=delivery_meta,
         delivery_cost=delivery_cost,
         delivery_date=None,
     )
@@ -1661,6 +1672,9 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
     customer_phone = (order.customer_phone or order.customer.phone or "").strip()
     delivery_method_key = (order.delivery_method or "").strip().lower()
     delivery_address = (order.delivery_address or "").strip()
+    address_meta = (
+        order.delivery_address_meta if isinstance(order.delivery_address_meta, dict) else {}
+    )
     pickup_method = delivery_method_key in {"pickup", "self_pickup", "self-pickup"}
     items_subtotal = sum((item.line_total for item in items), ZERO).quantize(Decimal("0.01"))
     if items_subtotal < ZERO:
@@ -1696,8 +1710,22 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
         "full_name": customer_name,
         "phone": customer_phone,
         "email": (order.customer_email or "").strip() or None,
-        "line1": delivery_address or None,
+        "line1": (address_meta.get("line1") or delivery_address or None) if address_meta else delivery_address or None,
     }
+    if address_meta:
+        for key, src in (
+            ("city", "city"),
+            ("apartment", "apartment"),
+            ("entrance", "entrance"),
+            ("floor", "floor"),
+            ("intercom_code", "intercom_code"),
+            ("courier_comment", "courier_comment"),
+            ("lat", "lat"),
+            ("lng", "lng"),
+        ):
+            val = address_meta.get(src)
+            if val not in (None, ""):
+                shipping_address[key] = val
     if pickup_method:
         shipping_address["branch_address"] = delivery_address or None
     customer_shipping, customer_total = _market_customer_shipping_and_total(

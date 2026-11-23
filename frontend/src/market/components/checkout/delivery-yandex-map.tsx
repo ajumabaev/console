@@ -20,25 +20,17 @@ import { TASHKENT_BOUNDED_BY, TASHKENT_CENTER } from "@/market/lib/tashkent-boun
 /** Pan/zoom cage — Tashkent only (same bbox as places API). */
 const MAP_RESTRICT: number[][] = TASHKENT_BOUNDED_BY;
 
-export type DeliveryMapPin = {
-  lat: number;
-  lng: number;
-  label?: string;
-};
-
 export function DeliveryYandexMap({
   apiKey,
-  pin = null,
   focusTarget = null,
-  onMapClick,
+  onCenterChange,
   onUnavailable,
   onAvailable,
   className,
 }: {
   apiKey: string;
-  pin?: DeliveryMapPin | null;
   focusTarget?: { lat: number; lng: number; zoom?: number } | null;
-  onMapClick?: (coords: { lat: number; lng: number }) => void;
+  onCenterChange?: (coords: { lat: number; lng: number }) => void;
   onUnavailable?: () => void;
   onAvailable?: () => void;
   className?: string;
@@ -48,23 +40,42 @@ export function DeliveryYandexMap({
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<YmapsMap | null>(null);
   const ymapsRef = useRef<YmapsApi | null>(null);
-  const pinMarkRef = useRef<YmapsPlacemark | null>(null);
   const userMarkRef = useRef<YmapsPlacemark | null>(null);
-  const onMapClickRef = useRef(onMapClick);
+  const onCenterChangeRef = useRef(onCenterChange);
   const onUnavailableRef = useRef(onUnavailable);
   const onAvailableRef = useRef(onAvailable);
   const youAreHereRef = useRef(t.pickupYouAreHere);
   const focusAppliedRef = useRef("");
   const unavailableNotifiedRef = useRef(false);
+  const centerEmitRef = useRef(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [mapEpoch, setMapEpoch] = useState(0);
   const [showColdSpinner, setShowColdSpinner] = useState(() => !isYmapsReady());
   const [locating, setLocating] = useState(false);
 
-  onMapClickRef.current = onMapClick;
+  onCenterChangeRef.current = onCenterChange;
   onUnavailableRef.current = onUnavailable;
   onAvailableRef.current = onAvailable;
   youAreHereRef.current = t.pickupYouAreHere;
+
+  const emitCenter = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const coords = map.getCenter();
+    if (!coords || coords.length < 2) return;
+    const lat = Number(coords[0]);
+    const lng = Number(coords[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    onCenterChangeRef.current?.({ lat, lng });
+  };
+
+  const scheduleEmitCenter = () => {
+    if (centerEmitRef.current) window.clearTimeout(centerEmitRef.current);
+    centerEmitRef.current = window.setTimeout(() => {
+      centerEmitRef.current = 0;
+      emitCenter();
+    }, 320);
+  };
 
   const notifyUnavailable = () => {
     if (unavailableNotifiedRef.current) return;
@@ -101,7 +112,6 @@ export function DeliveryYandexMap({
           if (mapRef.current) {
             mapRef.current.destroy();
             mapRef.current = null;
-            pinMarkRef.current = null;
             userMarkRef.current = null;
           }
           const map = new ymaps.Map(
@@ -119,6 +129,7 @@ export function DeliveryYandexMap({
           );
           map.options.set("restrictMapArea", MAP_RESTRICT);
           map.behaviors.enable(["drag", "multiTouch", "dblClickZoom"]);
+          map.events.add("actionend", () => scheduleEmitCenter());
           map.events.add("click", (e: unknown) => {
             const ev = e as { get?: (key: string) => number[] };
             const coords = ev.get?.("coords");
@@ -126,7 +137,8 @@ export function DeliveryYandexMap({
             const lat = Number(coords[0]);
             const lng = Number(coords[1]);
             if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-            onMapClickRef.current?.({ lat, lng });
+            map.setCenter([lat, lng], map.getZoom(), { duration: 200, checkZoomRange: true });
+            scheduleEmitCenter();
           });
           mapRef.current = map;
           unavailableNotifiedRef.current = false;
@@ -134,6 +146,7 @@ export function DeliveryYandexMap({
           setMapEpoch((n) => n + 1);
           setShowColdSpinner(false);
           onAvailableRef.current?.();
+          window.setTimeout(() => emitCenter(), 80);
         })
         .catch(() => {
           if (!cancelled) {
@@ -149,37 +162,15 @@ export function DeliveryYandexMap({
     return () => {
       cancelled = true;
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (centerEmitRef.current) window.clearTimeout(centerEmitRef.current);
       if (mapRef.current) {
         mapRef.current.destroy();
         mapRef.current = null;
-        pinMarkRef.current = null;
         userMarkRef.current = null;
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [apiKey, locale]);
-
-  useEffect(() => {
-    const map = mapRef.current;
-    const ymaps = ymapsRef.current;
-    if (!map || !ymaps || status !== "ready" || mapEpoch === 0) return;
-
-    if (pinMarkRef.current) {
-      map.geoObjects.remove(pinMarkRef.current);
-      pinMarkRef.current = null;
-    }
-    if (!pin) return;
-    const mark = new ymaps.Placemark(
-      [pin.lat, pin.lng],
-      {
-        balloonContentHeader: pin.label || "",
-        hintContent: pin.label || "",
-      },
-      { preset: "islands#darkOrangeDotIcon" },
-    );
-    map.geoObjects.add(mark);
-    pinMarkRef.current = mark;
-  }, [pin, status, mapEpoch]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -191,6 +182,8 @@ export function DeliveryYandexMap({
       duration: 300,
       checkZoomRange: true,
     });
+    scheduleEmitCenter();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTarget, status, mapEpoch]);
 
   const locateMe = async () => {
@@ -212,14 +205,14 @@ export function DeliveryYandexMap({
       mapRef.current.geoObjects.add(mark);
       userMarkRef.current = mark;
       mapRef.current.setCenter([lat, lng], 15, { duration: 280, checkZoomRange: true });
-      onMapClickRef.current?.({ lat, lng });
+      scheduleEmitCenter();
     } finally {
       setLocating(false);
     }
   };
 
   return (
-    <div className={cn("relative h-full w-full overflow-hidden bg-stone", className)}>
+    <div className={cn("delivery-ymap relative h-full w-full overflow-hidden bg-stone", className)}>
       <div ref={containerRef} className="absolute inset-0" />
       {(status === "loading" || showColdSpinner) && status !== "error" ? (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-cream/40">
@@ -230,7 +223,7 @@ export function DeliveryYandexMap({
         <button
           type="button"
           className={cn(
-            "absolute bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))] right-3 z-20",
+            "absolute bottom-[calc(9.5rem+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))] right-3 z-20",
             "inline-flex h-11 w-11 items-center justify-center rounded-full bg-cream/95 text-ink shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
             locating && "opacity-60",

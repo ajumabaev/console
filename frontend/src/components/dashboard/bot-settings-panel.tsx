@@ -73,6 +73,7 @@ const EMPTY_MARKET: MarketSetup = {
   has_payment_method: false,
   payment_method: null,
   notify_telegram: "",
+  notify_telegram_id: null,
   delivery: { free: true, price: "0" },
 };
 
@@ -346,7 +347,9 @@ export function BotSettingsPanel({
           <IntegrationsCard
             copy={copy}
             hasPayment={marketSetup.has_payment_method}
-            hasNotify={Boolean(marketSetup.notify_telegram.trim())}
+            hasNotify={Boolean(
+              marketSetup.notify_telegram_id ?? marketSetup.notify_telegram.trim(),
+            )}
             hasDelivery
             onOpenPayments={() => setPaymentsOpen(true)}
             onOpenNotifications={() => setNotifyOpen(true)}
@@ -383,12 +386,20 @@ export function BotSettingsPanel({
         copy={copy.notificationsModal}
         initialUsername={marketSetup.notify_telegram}
         botUsername={botUsername}
-        onSaved={(notifyTelegram) => {
+        onSaved={(next) => {
           syncMarketSetup({
             ...marketSetup,
-            notify_telegram: notifyTelegram,
+            notify_telegram: next.notify_telegram,
+            notify_telegram_id: next.notify_telegram_id ?? null,
           });
-          showToast(copy.notificationsModal.saved, "success");
+          const disconnected =
+            !next.notify_telegram?.trim() && (next.notify_telegram_id == null);
+          showToast(
+            disconnected
+              ? copy.notificationsModal.disconnected
+              : copy.notificationsModal.saved,
+            "success",
+          );
         }}
         onClose={() => setNotifyOpen(false)}
       />

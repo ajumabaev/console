@@ -80,11 +80,13 @@ export function StatusPage({
 
   useEffect(() => {
     if (!canAutoRecover(kind)) return;
+    // Fatal: no auto-return to dashboard — avoids ping-pong while a page API still fails.
+    if (kind === "fatal") return;
+
     let cancelled = false;
 
     const run = () => {
       if (cancelled) return;
-      if (kind === "fatal" && !canAutoReturnFromFatal()) return;
       void tryRecover();
     };
 
