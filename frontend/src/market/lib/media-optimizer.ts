@@ -9,13 +9,21 @@ const MEDIA_CDN_HOST = (process.env.NEXT_PUBLIC_MEDIA_CDN_HOST || "")
   .split("/")[0]
   .toLowerCase();
 
+/** R2 / VPS library keys always use this prefix in the public URL path. */
+function isLibraryMediaPathname(pathname: string): boolean {
+  const path = (pathname || "").trim();
+  return path.startsWith("/library/") || path.startsWith("/media/library/");
+}
+
 /** Merchant uploads (VPS /media or R2 CDN) — skip Next `/_next/image` (TG WebView). */
 export function isStoreMediaPath(src: string): boolean {
   const trimmed = (src || "").trim();
   if (!trimmed) return false;
   if (trimmed.startsWith("/media")) return true;
+  if (trimmed.startsWith("/library/")) return true;
   try {
     const url = new URL(trimmed);
+    if (isLibraryMediaPathname(url.pathname)) return true;
     if (url.pathname.startsWith("/media")) return true;
     if (MEDIA_CDN_HOST && url.hostname.toLowerCase() === MEDIA_CDN_HOST) return true;
   } catch {

@@ -8,6 +8,7 @@ import { cn } from "@/market/lib/cn";
 import type { DeliveryBranch } from "@/market/lib/delivery";
 import { dictionaries } from "@/market/lib/i18n";
 import { requestDeviceLocation } from "@/market/lib/telegram-webapp";
+import { userLocationPlacemarkOptions } from "@/market/lib/user-location-map-icon";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import {
   loadYmaps,
@@ -292,21 +293,14 @@ export function PickupYandexMap({
     const ymaps = ymapsRef.current;
     if (!map || !ymaps) return;
 
-    const label = youAreHereRef.current;
     if (userMarkRef.current) {
       map.geoObjects.remove(userMarkRef.current);
       userMarkRef.current = null;
     }
     const mark = new ymaps.Placemark(
       [lat, lng],
-      {
-        iconCaption: label,
-        hintContent: label,
-      },
-      {
-        preset: "islands#blueUserIconWithCaption",
-        iconCaptionMaxWidth: 140,
-      },
+      { hintContent: youAreHereRef.current },
+      userLocationPlacemarkOptions(),
     );
     map.geoObjects.add(mark);
     userMarkRef.current = mark;

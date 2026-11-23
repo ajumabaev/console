@@ -3,6 +3,7 @@
 import { MapPin, MagnifyingGlass } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { DeliveryMapPin } from "@/market/components/checkout/delivery-map-pin";
 import { DeliveryYandexMap } from "@/market/components/checkout/delivery-yandex-map";
 import { Button } from "@/market/components/ui/button";
 import { useSiteConfig } from "@/market/components/site-config-provider";
@@ -111,6 +112,10 @@ export function DeliveryAddressPickerView() {
   const showMap = Boolean(mapKey) && !mapDead;
   const canConfirm = Boolean(center && addressLabel.trim() && !resolving);
 
+  const openDeliverySearch = useCallback(() => {
+    router.push("/checkout/delivery/search");
+  }, [router]);
+
   return (
     <>
       <main className="fixed inset-0 z-0 bg-cream">
@@ -131,14 +136,10 @@ export function DeliveryAddressPickerView() {
               }}
             />
             <div
-              className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-[92%]"
+              className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-full"
               aria-hidden
             >
-              <MapPin
-                weight="fill"
-                size={48}
-                className="text-gold drop-shadow-[0_3px_10px_color-mix(in_srgb,var(--gold)_40%,transparent)]"
-              />
+              <DeliveryMapPin className="drop-shadow-[0_4px_12px_rgba(0,0,0,0.22)]" />
             </div>
           </>
         ) : (
@@ -166,44 +167,51 @@ export function DeliveryAddressPickerView() {
         )}
         aria-label={t.deliverySearchPlaceholder}
       >
-        <button
-          type="button"
+        <div
+          role="search"
+          tabIndex={0}
           className={cn(
-            "mb-3 flex h-12 w-full items-center gap-3 rounded-full bg-cream/95 px-4 shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
-            "font-sans text-[14px] font-normal tracking-wide text-muted",
+            "mb-3 flex h-12 w-full cursor-pointer items-center gap-3 rounded-full bg-cream/95 px-4",
+            "shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
           )}
-          onClick={() => router.push("/checkout/delivery/search")}
+          onClick={openDeliverySearch}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              openDeliverySearch();
+            }
+          }}
         >
-          <MagnifyingGlass weight="regular" size={18} className="shrink-0 text-muted" aria-hidden />
-          <span className="truncate">{t.deliverySearchPlaceholder}</span>
-        </button>
+          <MagnifyingGlass
+            weight="regular"
+            size={18}
+            className="shrink-0 text-muted"
+            aria-hidden
+          />
+          <input
+            readOnly
+            tabIndex={-1}
+            value={addressLabel}
+            placeholder={t.deliverySearchPlaceholder}
+            aria-label={t.deliverySearchPlaceholder}
+            className={cn(
+              "pointer-events-none min-w-0 flex-1 truncate border-0 bg-transparent font-sans text-[14px] font-normal tracking-wide outline-none",
+              addressLabel.trim() ? "text-ink" : "text-muted",
+              resolving && "opacity-70",
+            )}
+          />
+        </div>
 
-        {showMap && addressLabel.trim() ? (
-          <>
-            <div
-              className={cn(
-                "mb-3 flex h-12 w-full items-center rounded-full bg-cream/95 px-4",
-                "shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
-              )}
-            >
-              <input
-                readOnly
-                tabIndex={-1}
-                value={addressLabel}
-                aria-label={t.addressLabel}
-                className="min-w-0 flex-1 truncate border-0 bg-transparent font-sans text-[14px] font-normal tracking-wide text-ink outline-none"
-              />
-            </div>
-            <Button
-              className="h-12 w-full rounded-full"
-              disabled={!canConfirm}
-              loading={resolving}
-              onClick={onDeliverHere}
-            >
-              {t.deliveryConfirmCta}
-            </Button>
-          </>
+        {showMap ? (
+          <Button
+            className="h-12 w-full rounded-full"
+            disabled={!canConfirm}
+            loading={resolving}
+            onClick={onDeliverHere}
+          >
+            {t.deliveryConfirmCta}
+          </Button>
         ) : null}
       </nav>
     </>

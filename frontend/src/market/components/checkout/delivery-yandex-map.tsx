@@ -2,6 +2,7 @@
 
 import { NavigationArrow } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { Spinner } from "@/market/components/ui/spinner";
 import { cn } from "@/market/lib/cn";
@@ -16,6 +17,7 @@ import {
   type YmapsPlacemark,
 } from "@/market/lib/yandex-maps";
 import { TASHKENT_BOUNDED_BY, TASHKENT_CENTER } from "@/market/lib/tashkent-bounds";
+import { userLocationPlacemarkOptions } from "@/market/lib/user-location-map-icon";
 
 /** Pan/zoom cage — Tashkent only (same bbox as places API). */
 const MAP_RESTRICT: number[][] = TASHKENT_BOUNDED_BY;
@@ -46,17 +48,23 @@ export function DeliveryYandexMap({
   const onAvailableRef = useRef(onAvailable);
   const youAreHereRef = useRef(t.pickupYouAreHere);
   const focusAppliedRef = useRef("");
+  const autoLocatedRef = useRef(false);
   const unavailableNotifiedRef = useRef(false);
   const centerEmitRef = useRef(0);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [mapEpoch, setMapEpoch] = useState(0);
   const [showColdSpinner, setShowColdSpinner] = useState(() => !isYmapsReady());
   const [locating, setLocating] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
 
   onCenterChangeRef.current = onCenterChange;
   onUnavailableRef.current = onUnavailable;
   onAvailableRef.current = onAvailable;
   youAreHereRef.current = t.pickupYouAreHere;
+
+  useEffect(() => {
+    setPortalReady(true);
+  }, []);
 
   const emitCenter = () => {
     const map = mapRef.current;
@@ -186,45 +194,77 @@ export function DeliveryYandexMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTarget, status, mapEpoch]);
 
+  const placeUserMarker = (lat: number, lng: number) => {
+    const map = mapRef.current;
+    const ymaps = ymapsRef.current;
+    if (!map || !ymaps) return;
+
+    if (userMarkRef.current) {
+      map.geoObjects.remove(userMarkRef.current);
+      userMarkRef.current = null;
+    }
+    const mark = new ymaps.Placemark(
+      [lat, lng],
+      { hintContent: youAreHereRef.current },
+      userLocationPlacemarkOptions(),
+    );
+    map.geoObjects.add(mark);
+    userMarkRef.current = mark;
+    map.setCenter([lat, lng], 15, {
+      duration: 420,
+      timingFunction: "ease-in-out",
+      checkZoomRange: true,
+    });
+    scheduleEmitCenter();
+  };
+
   const locateMe = async () => {
     if (locating || status !== "ready") return;
     setLocating(true);
     try {
       const loc = await requestDeviceLocation();
-      if (!loc || !mapRef.current || !ymapsRef.current) return;
-      const lat = loc.latitude;
-      const lng = loc.longitude;
-      if (userMarkRef.current) {
-        mapRef.current.geoObjects.remove(userMarkRef.current);
-      }
-      const mark = new ymapsRef.current.Placemark(
-        [lat, lng],
-        { hintContent: youAreHereRef.current },
-        { preset: "islands#blueCircleDotIcon" },
-      );
-      mapRef.current.geoObjects.add(mark);
-      userMarkRef.current = mark;
-      mapRef.current.setCenter([lat, lng], 15, { duration: 280, checkZoomRange: true });
-      scheduleEmitCenter();
+      if (!loc) return;
+      placeUserMarker(loc.latitude, loc.longitude);
     } finally {
       setLocating(false);
     }
   };
 
-  return (
-    <div className={cn("delivery-ymap relative h-full w-full overflow-hidden bg-stone", className)}>
-      <div ref={containerRef} className="absolute inset-0" />
-      {(status === "loading" || showColdSpinner) && status !== "error" ? (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-cream/40">
-          <Spinner />
-        </div>
-      ) : null}
-      {status === "ready" ? (
+  // First open without saved/search focus — center on GPS once (same as locate FAB).
+  useEffect(() => {
+    if (status !== "ready" || mapEpoch === 0 || autoLocatedRef.current) return;
+    if (focusTarget) {
+      autoLocatedRef.current = true;
+      return;
+    }
+    autoLocatedRef.current = true;
+    setLocating(true);
+    void (async () => {
+      try {
+        const loc = await requestDeviceLocation();
+        if (loc) placeUserMarker(loc.latitude, loc.longitude);
+      } finally {
+        setLocating(false);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status, mapEpoch, focusTarget]);
+
+  const locateFab =
+    status === "ready" ? (
+      <div
+        className={cn(
+          "fixed-frame pointer-events-none fixed inset-x-0 z-[55]",
+          "bottom-[calc(9.5rem+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
+        )}
+        aria-hidden
+      >
         <button
           type="button"
           className={cn(
-            "absolute bottom-[calc(9.5rem+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))] right-3 z-20",
-            "inline-flex h-11 w-11 items-center justify-center rounded-full bg-cream/95 text-ink shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
+            "pointer-events-auto absolute right-3 bottom-0",
+            "inline-flex h-11 w-11 items-center justify-center rounded-full bg-cream/95 text-ink",
+            "shadow-[0_6px_20px_rgba(18,18,18,0.16)] backdrop-blur-md",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
             locating && "opacity-60",
           )}
@@ -234,7 +274,20 @@ export function DeliveryYandexMap({
         >
           {locating ? <Spinner size={18} /> : <NavigationArrow weight="fill" size={18} />}
         </button>
+      </div>
+    ) : null;
+
+  return (
+    <div className={cn("delivery-ymap relative h-full w-full overflow-hidden bg-stone", className)}>
+      <div ref={containerRef} className="absolute inset-0" />
+      {(status === "loading" || showColdSpinner) && status !== "error" ? (
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-cream/40">
+          <Spinner />
+        </div>
       ) : null}
+      {portalReady && typeof document !== "undefined" && locateFab
+        ? createPortal(locateFab, document.body)
+        : null}
     </div>
   );
 }
