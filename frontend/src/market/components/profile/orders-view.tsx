@@ -5,7 +5,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/market/components/auth/auth-provider";
 import { Cover } from "@/market/components/media/cover";
-import { OrderDeliveryStrip } from "@/market/components/orders/order-delivery-info";
 import { PickupCodeSheet } from "@/market/components/orders/pickup-code-sheet";
 import { EmptyState } from "@/market/components/ui/empty-state";
 import { InfiniteScrollAnchor } from "@/market/components/ui/infinite-scroll-anchor";
@@ -211,8 +210,6 @@ function OrderCard({ order: initial }: { order: Order }) {
             </div>
             <OrderStatusBadge status={order.status} />
           </div>
-
-          <OrderDeliveryStrip order={order} />
 
           {order.items.length > 0 ? (
             <div className="flex gap-2 overflow-x-auto border-b border-ink/10 py-4">

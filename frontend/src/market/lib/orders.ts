@@ -109,9 +109,9 @@ export function isOrderPickupReady(order: Pick<Order, "status" | "pickup">): boo
   return order.status === "shipped" && Boolean(order.pickup?.ready);
 }
 
-/** Show ETA / hours strip — never on terminal. */
-export function shouldShowOrderDelivery(order: Pick<Order, "status" | "delivery">): boolean {
-  return Boolean(order.delivery?.show) && !isTerminalOrderStatus(order.status);
+/** Store delivery ETA / branch strip — not used on market (Telegram + seller handle courier). */
+export function shouldShowOrderDelivery(_order: Pick<Order, "status" | "delivery">): boolean {
+  return false;
 }
 
 export function shouldShowOrderEta(order: Pick<Order, "status" | "delivery">): boolean {

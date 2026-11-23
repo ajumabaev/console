@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 
 import { PaymentMethodRow } from "@/market/components/checkout/payment-method-row";
 import { Cover } from "@/market/components/media/cover";
-import { OrderDeliveryInline } from "@/market/components/orders/order-delivery-info";
 import { PickupCodeSheet } from "@/market/components/orders/pickup-code-sheet";
 import { useSiteConfig } from "@/market/components/site-config-provider";
 import { showToast } from "@/market/components/toast/toast-provider";
@@ -22,7 +21,6 @@ import {
   formatOrderDate,
   isOrderPickupReady,
   orderStatusKey,
-  shouldShowOrderDelivery,
   stripDistrictFromAddress,
   type Order,
   type OrderAddress,
@@ -241,8 +239,6 @@ export function OrderDetailView({ order }: { order: Order }) {
     addressFields.length > 0 ||
     Boolean(address?.line1?.trim()) ||
     Boolean(address?.branch_address?.trim());
-  const showDeliveryMeta = shouldShowOrderDelivery(liveOrder);
-
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
       <section className="overflow-hidden rounded-b-card bg-cream">
@@ -256,7 +252,7 @@ export function OrderDetailView({ order }: { order: Order }) {
         </div>
       </section>
 
-      {hasAddress || showDeliveryMeta ? (
+      {hasAddress ? (
         <>
           <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
           <section className="overflow-hidden rounded-card bg-cream">
@@ -265,14 +261,11 @@ export function OrderDetailView({ order }: { order: Order }) {
                 <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
                   {t.deliveredTo}
                 </h2>
-                {hasAddress ? (
-                  <div className="mt-6 space-y-5">
-                    {addressFields.map((field) => (
-                      <AddressFieldRow key={field.label} label={field.label} value={field.value} />
-                    ))}
-                  </div>
-                ) : null}
-                <OrderDeliveryInline order={liveOrder} />
+                <div className="mt-6 space-y-5">
+                  {addressFields.map((field) => (
+                    <AddressFieldRow key={field.label} label={field.label} value={field.value} />
+                  ))}
+                </div>
               </div>
             </div>
           </section>

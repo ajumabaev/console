@@ -31,6 +31,7 @@ from .models import (
     Store,
     StoreBot,
     StoreCustomer,
+    StorefrontPayment,
 )
 from .money import ZERO, MONEY_QUANT, money_str
 from .notification_services import notify_new_customer, notify_new_order
@@ -334,9 +335,48 @@ def _public_order_items_prefetch():
 def _public_orders_qs(store_id: int):
     return (
         Order.objects.filter(store_id=store_id)
-        .select_related("customer")
+        .select_related("customer", "store")
         .prefetch_related(_public_order_items_prefetch())
     )
+
+
+def _market_customer_shipping_and_total(
+    order: Order,
+    *,
+    items_subtotal: Decimal,
+) -> tuple[Decimal, Decimal]:
+    """
+    Buyer-facing shipping + total for the market UI.
+    Uses settled payment or store delivery settings — never admin `delivery_cost`.
+    """
+    from .store_delivery_services import store_shipping_amount
+
+    method_key = (order.delivery_method or "").strip().lower()
+    pickup = method_key in {"pickup", "self_pickup", "self-pickup"}
+
+    payment = (
+        order.storefront_payments.filter(status=StorefrontPayment.Status.SUCCEEDED)
+        .order_by("-created_at")
+        .values_list("amount", flat=True)
+        .first()
+    )
+    if payment is not None:
+        paid = (payment if isinstance(payment, Decimal) else Decimal(str(payment))).quantize(
+            MONEY_QUANT
+        )
+        shipping = (paid - items_subtotal).quantize(MONEY_QUANT)
+        if shipping < ZERO:
+            shipping = ZERO
+        return shipping, paid
+
+    if pickup or method_key not in {"courier", "delivery", "standard"}:
+        shipping = ZERO
+    else:
+        store = order.store if getattr(order, "store_id", None) else None
+        shipping = store_shipping_amount(store) if store is not None else ZERO
+
+    total = (items_subtotal + shipping).quantize(MONEY_QUANT)
+    return shipping, total
 
 
 def serialize_public_order_list(order: Order) -> dict[str, Any]:
@@ -1619,29 +1659,27 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
         )
     customer_name = (order.customer_display_name or order.customer.display_name or "").strip()
     customer_phone = (order.customer_phone or order.customer.phone or "").strip()
-    terminal = order.status in {Order.Status.COMPLETED, Order.Status.CANCELLED}
     delivery_method_key = (order.delivery_method or "").strip().lower()
     delivery_address = (order.delivery_address or "").strip()
     pickup_method = delivery_method_key in {"pickup", "self_pickup", "self-pickup"}
-    delivery_cost = order.delivery_cost or ZERO
-    subtotal = (order.total - delivery_cost).quantize(Decimal("0.01"))
-    if subtotal < ZERO:
-        subtotal = ZERO
+    items_subtotal = sum((item.line_total for item in items), ZERO).quantize(Decimal("0.01"))
+    if items_subtotal < ZERO:
+        items_subtotal = ZERO
     payload: dict[str, Any] = {
         "id": order.id,
         "number": order.number,
         "status": order.status,
         "currency": order.currency,
-        "total": money_str(order.total),
         "created_at": iso_dt(order.created_at),
         "items": lines,
+        # Delivery assignment + courier cost are store-internal (dashboard / Telegram bot).
         "delivery": {
-            "show": not terminal,
+            "show": False,
             "show_eta": False,
             "eta_date": "",
             "hours_text": "",
             "rest_days": "",
-            "branch_name": delivery_address[:120] if pickup_method else "",
+            "branch_name": "",
             "landmark": "",
         },
         "pickup": {"ready": False, "barcode": "", "note": ""},
@@ -1662,8 +1700,12 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
     }
     if pickup_method:
         shipping_address["branch_address"] = delivery_address or None
-    payload["subtotal"] = money_str(subtotal)
-    payload["shipping"] = money_str(delivery_cost)
+    customer_shipping, customer_total = _market_customer_shipping_and_total(
+        order, items_subtotal=items_subtotal
+    )
+    payload["subtotal"] = money_str(items_subtotal)
+    payload["shipping"] = money_str(customer_shipping)
+    payload["total"] = money_str(customer_total)
     payload["shipping_address"] = shipping_address
     return payload
 
