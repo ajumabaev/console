@@ -71,6 +71,7 @@ export function Cover({
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
+        key={direct}
         src={direct}
         alt={alt}
         decoding="async"
@@ -90,6 +91,7 @@ export function Cover({
       <>
         {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
         <Image
+          key={optimized}
           src={optimized}
           alt={alt}
           fill
@@ -115,6 +117,7 @@ export function Cover({
       {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
+        key={src}
         src={src}
         alt={alt}
         decoding="async"

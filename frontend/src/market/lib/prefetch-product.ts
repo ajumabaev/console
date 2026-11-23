@@ -6,7 +6,11 @@ import { getCurrentLocale } from "@/market/lib/locale-preference";
 import { RELATED_PAGE_SIZE } from "@/market/lib/load-product";
 import { toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { markMediaReady } from "@/market/lib/media-ready";
-import { fetchQueryCache } from "@/market/lib/query-cache";
+import {
+  fetchQueryCache,
+  invalidateQueryCache,
+  peekQueryCache,
+} from "@/market/lib/query-cache";
 
 const warmedRoutes = new Set<string>();
 const warmedApis = new Set<string>();
@@ -271,6 +275,17 @@ export function prefetchProductIntent(
   // Cover from the card is the #1 hero — warm PDP sizes immediately (not card 50vw/q75).
   if (opts?.coverUrl) warmImage(opts.coverUrl, { priority: true });
 
+  const detailKey = productDetailCacheKey(locale, key);
+  const listCover = (opts?.coverUrl || "").trim();
+  if (listCover) {
+    const cachedDetail = peekQueryCache<ProductDetail>(detailKey);
+    const cachedCover = mediaUrl(cachedDetail?.cover);
+    if (cachedCover && cachedCover !== listCover) {
+      invalidateQueryCache(detailKey);
+      warmedApis.delete(routeKey);
+    }
+  }
+
   if (warmedApis.has(routeKey)) return;
   warmedApis.add(routeKey);
 
@@ -282,11 +297,11 @@ export function prefetchProductIntent(
 
   enqueueApiWarm(async () => {
     try {
-      const product = await fetchQueryCache(productDetailCacheKey(locale, key), async () => {
+      const product = await fetchQueryCache(detailKey, async () => {
         const res = await fetch(browserApiPath(`/api/catalog/products/${encodeURIComponent(key)}`), {
           headers,
           credentials: "same-origin",
-          cache: "force-cache",
+          cache: "no-store",
         });
         if (!res.ok) throw new Error(String(res.status));
         return res.json() as Promise<ProductDetail>;
@@ -307,7 +322,7 @@ export function prefetchProductIntent(
         browserApiPath(
           `/api/catalog/products/${encodeURIComponent(key)}/related?limit=${RELATED_PAGE_SIZE}`,
         ),
-        { headers, credentials: "same-origin", cache: "force-cache" },
+        { headers, credentials: "same-origin", cache: "no-store" },
       );
       if (!res.ok) throw new Error(String(res.status));
       const data = (await res.json()) as { items?: ProductCard[] };

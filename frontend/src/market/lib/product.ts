@@ -32,10 +32,10 @@ export function productGallery(product: ProductDetail): GalleryShot[] {
     shots.push({ url: next, alt: alt?.trim() || product.name });
   };
 
+  push(product.cover?.url, product.cover?.alt);
   for (const image of product.images || []) {
     push(image.url, image.alt);
   }
-  push(product.cover?.url, product.cover?.alt);
 
   return shots;
 }

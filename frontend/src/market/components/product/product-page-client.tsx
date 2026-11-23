@@ -45,10 +45,10 @@ export function ProductPageClient({ slug: slugProp }: { slug?: string }) {
     data: product,
     loading,
     error,
-  } = useCachedQuery<ProductDetail>(productKey, productFetcher, { staleMs: 60_000, enabled: Boolean(slug) });
+  } = useCachedQuery<ProductDetail>(productKey, productFetcher, { staleMs: 0, enabled: Boolean(slug) });
 
   const { data: recommended } = useCachedQuery<ProductCard[]>(relatedKey, relatedFetcher, {
-    staleMs: 60_000,
+    staleMs: 30_000,
     enabled: Boolean(slug && product),
   });
 
