@@ -256,7 +256,8 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
       shortDescription !== baseline.shortDescription ||
       fullDescription !== baseline.fullDescription ||
       recommendations !== baseline.recommendations ||
-      images.map((item) => item.id).join("|") !== baseline.imageIds
+      images.map((item) => item.id).join("|") !== baseline.imageIds ||
+      Boolean(images[0]?.file)
     );
   }, [
     baseline,
@@ -308,7 +309,8 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
         }
       }
       if (next.length) {
-        setImages((prev) => [...prev, ...next].slice(0, 12));
+        // New picks become cover (index 0) so Save uploads the changed photo, not the old URL.
+        setImages((prev) => [...next, ...prev].slice(0, 12));
         setImagesError(undefined);
       }
     })();

@@ -192,7 +192,7 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
         }
       }
       if (next.length) {
-        setImages((prev) => [...prev, ...next].slice(0, 12));
+        setImages((prev) => [...next, ...prev].slice(0, 12));
         setImagesError(undefined);
       }
     })();
