@@ -27,6 +27,7 @@ import {
   applyOptimisticAdd,
   cartCount,
   EMPTY_CART,
+  clearCartCache,
   readCartCache,
   writeCartCache,
   type CartPayload,
@@ -48,6 +49,8 @@ type CartContextValue = {
   /** Item ids currently mid-flight to the API (rare — UI stays free during debounce). */
   pendingItemIds: ReadonlySet<number>;
   refresh: () => Promise<void>;
+  /** After placed/paid order — drop pending overlays and trust server cart (often empty). */
+  refreshAfterCheckout: () => Promise<void>;
   /** Push optimistic cart → server now (checkout / leave). */
   flushPending: () => Promise<void>;
   addItem: (
@@ -350,6 +353,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     commitCart(withPendingOverlays(next, qtyDesired.current, pendingAdds.current));
   }, [commitCart, flushPending]);
 
+  const discardPendingSync = useCallback(() => {
+    clearIdleTimer();
+    qtyDesired.current.clear();
+    pendingAdds.current.clear();
+    setPendingItemIds(new Set());
+  }, [clearIdleTimer]);
+
+  const refreshAfterCheckout = useCallback(async () => {
+    discardPendingSync();
+    try {
+      const next = await apiFetch<CartPayload>("/cart");
+      commitCart(normalizeCartPayload(next));
+    } catch {
+      commitCart(EMPTY_CART);
+      clearCartCache();
+    }
+  }, [commitCart, discardPendingSync]);
+
   // Cookie + Telegram-bound cart — always fetch. Only drop in-flight intents on account switch.
   useEffect(() => {
     let active = true;
@@ -547,11 +568,22 @@ export function CartProvider({ children }: { children: ReactNode }) {
       ready,
       pendingItemIds,
       refresh,
+      refreshAfterCheckout,
       flushPending,
       addItem,
       setQuantity,
     }),
-    [addItem, cart, flushPending, loading, pendingItemIds, ready, refresh, setQuantity],
+    [
+      addItem,
+      cart,
+      flushPending,
+      loading,
+      pendingItemIds,
+      ready,
+      refresh,
+      refreshAfterCheckout,
+      setQuantity,
+    ],
   );
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;

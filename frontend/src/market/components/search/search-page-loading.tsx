@@ -18,7 +18,11 @@ export function SearchPageLoading() {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const inputRef = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState(readQueryFromUrl);
+  const [draft, setDraft] = useState("");
+
+  useEffect(() => {
+    setDraft(readQueryFromUrl());
+  }, []);
 
   const filled = draft.length > 0;
 

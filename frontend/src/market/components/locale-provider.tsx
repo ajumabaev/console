@@ -35,7 +35,8 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [locale, setLocaleState] = useState<Locale>(() => {
-    const next = resolveBootLocale(pathname);
+    const fromUrl = getLocaleFromPathname(pathname);
+    const next = fromUrl ?? "en";
     setCurrentLocale(next);
     return next;
   });

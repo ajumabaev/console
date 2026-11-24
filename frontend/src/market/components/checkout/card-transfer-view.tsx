@@ -22,6 +22,7 @@ import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries } from "@/market/lib/i18n";
 import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
+import { useCart } from "@/market/components/cart/cart-provider";
 import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
 import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
@@ -122,6 +123,7 @@ export function CardTransferView() {
   const searchParams = useSearchParams();
   const paymentId = (searchParams?.get("payment") || "").trim();
   const { currency } = useDisplayCurrency();
+  const { refreshAfterCheckout } = useCart();
 
   const [session, setSession] = useState<CardCheckoutSession | null>(null);
   const [loading, setLoading] = useState(true);
@@ -199,6 +201,7 @@ export function CardTransferView() {
       invalidateAfterCheckout();
       invalidateOrdersCaches();
       setConfirmOpen(false);
+      await refreshAfterCheckout();
       router.push(`/orders/${order.id}/success`);
     } catch {
       showToast(t.cardTransferConfirmFailed, "error");
@@ -210,6 +213,7 @@ export function CardTransferView() {
     paymentId,
     receiptFile,
     router,
+    refreshAfterCheckout,
     t.cardTransferConfirmFailed,
     t.cardTransferReceiptRequired,
   ]);

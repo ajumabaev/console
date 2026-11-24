@@ -55,8 +55,8 @@ export function CatalogView({
     useInfinitePagedQuery<ProductCardData>({
     key,
     pageSize: CATALOG_PAGE_SIZE,
-    revalidate: "on-invalidate",
-    refetchOnMount: true,
+    staleMs: 60_000,
+    refetchOnMount: initial.items.length === 0,
     initialData:
       initial.items.length > 0 || Number(initial.total) > 0
         ? { items: initial.items, total: initial.total, page: initial.page || 1 }

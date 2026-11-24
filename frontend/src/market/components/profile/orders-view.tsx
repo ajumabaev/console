@@ -16,7 +16,6 @@ import { cn } from "@/market/lib/cn";
 import { formatMoney } from "@/market/lib/format";
 import { useInfinitePagedQuery } from "@/market/lib/hooks/use-infinite-paged-query";
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
-import { isQueryCacheFresh, peekQueryCache } from "@/market/lib/query-cache";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
 import { fetchOrder, fetchOrders, formatOrderDate, isOrderPickupReady, orderStatusKey, type Order } from "@/market/lib/orders";
 import { useClientLocale } from "@/market/lib/use-client-locale";
@@ -68,27 +67,19 @@ export function OrdersView() {
     enabled: authReady,
     pageSize: PAGE_SIZE,
     staleMs: 30_000,
-    refetchOnMount: false,
-    revalidate: "ttl",
+    refetchOnMount: true,
     fetchPage,
     getItemId: (order) => order.id,
   });
 
   useEffect(() => {
-    if (!authReady || !accountId) return;
-    const cacheKey = `orders:${accountId}:${tab}`;
+    if (!authReady) return;
     const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      const hit = peekQueryCache<{ items: Order[]; total: number }>(cacheKey);
-      if (!hit) {
-        void reload();
-        return;
-      }
-      if (!isQueryCacheFresh(cacheKey, 30_000)) void reload();
+      if (document.visibilityState === "visible") void reload();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [accountId, authReady, reload, tab]);
+  }, [authReady, reload]);
 
   // Guest / no Telegram identity: empty state (not infinite skeleton).
   const showSkeleton = (!bootReady || (authReady && loading)) && items.length === 0;

@@ -6,6 +6,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -73,7 +74,11 @@ export function StorefrontTabProvider({ children }: { children: ReactNode }) {
   const { locale } = useClientLocale();
   const storeSlug = useStoreSlugOptional();
 
-  const [mode] = useState<StorefrontNavMode>(() => resolveStorefrontNavMode());
+  // First paint must match SSR (`next`); enable tab-shell after hydration (TG mobile).
+  const [mode, setMode] = useState<StorefrontNavMode>("next");
+  useLayoutEffect(() => {
+    setMode(resolveStorefrontNavMode());
+  }, []);
   const isTabShell = mode === "tab-shell";
 
   const [activeTab, setActiveTab] = useState<StorefrontTabId>(

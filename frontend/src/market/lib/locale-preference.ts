@@ -98,5 +98,5 @@ export function resolveBootLocale(pathname?: string): Locale {
 
 export function applyClientLocale(next: Locale): void {
   setCurrentLocale(next);
-  document.documentElement.lang = next;
+  // <html lang> is synced in LocaleProvider useEffect — avoid mutating during hydration.
 }

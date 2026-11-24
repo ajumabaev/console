@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import { useCart } from "@/market/components/cart/cart-provider";
 import { PaymentMethodRow } from "@/market/components/checkout/payment-method-row";
 import { ProductImage } from "@/market/components/media/product-image";
 import { PickupCodeSheet } from "@/market/components/orders/pickup-code-sheet";
@@ -27,6 +28,7 @@ import {
 } from "@/market/lib/orders";
 import { formatUzPhone } from "@/market/lib/phone-uz";
 import { formatLineItemOptions } from "@/market/lib/product";
+import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
 import {
   createPaymentRedirect,
   openExternalPayUrl,
@@ -53,19 +55,26 @@ function isPaymentMethod(value: string | null): value is PaymentMethodId {
   return value === "card" || value === "click" || value === "payme";
 }
 
-function shippingAddressFields(address: OrderAddress, t: (typeof dictionaries)["en"]) {
+function recipientDetailFields(address: OrderAddress, t: (typeof dictionaries)["en"]) {
   const fields: { label: string; value: string }[] = [];
   const fullName = address.full_name?.trim();
+  const phone = address.phone?.trim();
+
+  if (fullName) fields.push({ label: t.firstName, value: fullName });
+  if (phone) fields.push({ label: t.phoneLabel, value: formatUzPhone(phone) || phone });
+
+  return fields;
+}
+
+function deliveryAddressFields(address: OrderAddress, t: (typeof dictionaries)["en"]) {
+  const fields: { label: string; value: string }[] = [];
   const district = address.district_name?.trim();
   const rawLine1 = (address.branch_address || address.line1)?.trim();
   const line1 = stripDistrictFromAddress(rawLine1 || "", district || "");
   const line2 = address.line2?.trim();
   const country = address.country?.trim();
-  const phone = address.phone?.trim();
-  const email = address.email?.trim();
   const branch = address.branch_name?.trim();
 
-  if (fullName) fields.push({ label: t.recipientLabel, value: fullName });
   if (branch) fields.push({ label: t.branchLabel, value: branch });
   if (line1) fields.push({ label: t.addressLabel, value: line1 });
   const apt = address.apartment?.trim();
@@ -82,8 +91,6 @@ function shippingAddressFields(address: OrderAddress, t: (typeof dictionaries)["
   if (district) fields.push({ label: t.districtLabel, value: district });
 
   if (country && country.toUpperCase() !== "UZ") fields.push({ label: t.countryLabel, value: country });
-  if (phone) fields.push({ label: t.phoneLabel, value: formatUzPhone(phone) || phone });
-  if (email) fields.push({ label: t.emailLabel, value: email });
 
   return fields;
 }
@@ -107,6 +114,7 @@ export function OrderDetailView({ order }: { order: Order }) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const router = useLocalizedRouter();
+  const { refreshAfterCheckout } = useCart();
   const { paymentMethods } = useSiteConfig();
   const availablePaymentMethods = useMemo(
     () => paymentMethods.filter((m) => m.available),
@@ -192,6 +200,8 @@ export function OrderDetailView({ order }: { order: Order }) {
     try {
       const payResult = await createPaymentRedirect(order.id, paymentMethod);
       if (payResult.kind === "already_paid") {
+        invalidateAfterCheckout();
+        await refreshAfterCheckout();
         router.push(`/orders/${payResult.orderId}/success`);
         return;
       }
@@ -214,7 +224,10 @@ export function OrderDetailView({ order }: { order: Order }) {
       try {
         const next = await fetchOrder(order.id);
         if (["paid", "fulfilling", "shipped", "completed"].includes(next.status)) {
-          router.push(`/orders/${order.id}/success`);
+          invalidateAfterCheckout();
+          void refreshAfterCheckout().then(() => {
+            router.push(`/orders/${order.id}/success`);
+          });
         }
       } catch {
         /* keep waiting */
@@ -235,13 +248,15 @@ export function OrderDetailView({ order }: { order: Order }) {
       window.removeEventListener("focus", onVisible);
       window.clearInterval(timer);
     };
-  }, [order.id, order.status, router]);
+  }, [order.id, order.status, refreshAfterCheckout, router]);
 
   const pendingPayment = order.status === "pending_payment";
   const address = order.shipping_address;
-  const addressFields = address ? shippingAddressFields(address, t) : [];
-  const hasAddress =
-    addressFields.length > 0 ||
+  const recipientFields = address ? recipientDetailFields(address, t) : [];
+  const deliveryFields = address ? deliveryAddressFields(address, t) : [];
+  const hasRecipient = recipientFields.length > 0;
+  const hasDelivery =
+    deliveryFields.length > 0 ||
     Boolean(address?.line1?.trim()) ||
     Boolean(address?.branch_address?.trim());
   return (
@@ -257,7 +272,27 @@ export function OrderDetailView({ order }: { order: Order }) {
         </div>
       </section>
 
-      {hasAddress ? (
+      {hasRecipient ? (
+        <>
+          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
+          <section className="overflow-hidden rounded-card bg-cream">
+            <div className="px-4 py-6">
+              <div className="mx-auto w-full max-w-[48rem]">
+                <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
+                  {t.recipientLabel}
+                </h2>
+                <div className="mt-6 space-y-5">
+                  {recipientFields.map((field) => (
+                    <AddressFieldRow key={field.label} label={field.label} value={field.value} />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        </>
+      ) : null}
+
+      {hasDelivery ? (
         <>
           <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
           <section className="overflow-hidden rounded-card bg-cream">
@@ -267,7 +302,7 @@ export function OrderDetailView({ order }: { order: Order }) {
                   {t.deliveredTo}
                 </h2>
                 <div className="mt-6 space-y-5">
-                  {addressFields.map((field) => (
+                  {deliveryFields.map((field) => (
                     <AddressFieldRow key={field.label} label={field.label} value={field.value} />
                   ))}
                 </div>

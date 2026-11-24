@@ -52,6 +52,14 @@ function observerRoot(el: HTMLElement): Element | null {
     if (overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay") return node;
     node = node.parentElement;
   }
+  // Market storefront scrolls on `body` (shop.css) — treat as root when no inner scroller.
+  if (typeof document !== "undefined") {
+    const body = document.body;
+    if (body) {
+      const oy = getComputedStyle(body).overflowY;
+      if (oy === "auto" || oy === "scroll" || oy === "overlay") return body;
+    }
+  }
   return null;
 }
 
@@ -88,16 +96,6 @@ export function useInfinitePagedQuery<T>({
   fetchPage,
   getItemId,
 }: Options<T>) {
-  // Seed only real data (SSR / warm). An empty placeholder must not mark the
-  // cache fresh — that skips refetchOnMount and leaves the grid stuck empty.
-  if (
-    key &&
-    initialData &&
-    !readCache<T>(key) &&
-    ((initialData.items?.length ?? 0) > 0 || Number(initialData.total) > 0)
-  ) {
-    writeCache(key, initialData);
-  }
   const cached = key ? readCache<T>(key) : undefined;
   const [items, setItems] = useState<T[]>(() => cached?.items ?? []);
   const [total, setTotal] = useState(() => cached?.total ?? 0);
@@ -216,6 +214,14 @@ export function useInfinitePagedQuery<T>({
 
   useLayoutEffect(() => {
     if (!key || !enabled) return;
+    // Seed SSR / warm first page (skip empty placeholders — avoids stuck-empty grid).
+    if (
+      initialData &&
+      ((initialData.items?.length ?? 0) > 0 || Number(initialData.total) > 0) &&
+      !readCache<T>(key)
+    ) {
+      writeCache(key, initialData);
+    }
     loadingMoreRef.current = false;
     setLoadingMore(false);
     const hit = readCache<T>(key);
@@ -233,7 +239,7 @@ export function useInfinitePagedQuery<T>({
     loadingMoreRef.current = false;
     setLoadingMore(false);
     setLoading(true);
-  }, [key, enabled]);
+  }, [enabled, initialData, key]);
 
   useEffect(() => {
     if (!key || !enabled) {

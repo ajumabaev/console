@@ -3,7 +3,9 @@
 import { Check } from "@phosphor-icons/react";
 import { useCallback, useEffect, useMemo } from "react";
 
+import { useCart } from "@/market/components/cart/cart-provider";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
+import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
 import { formatMoney } from "@/market/lib/format";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
@@ -46,9 +48,15 @@ export function OrderSuccessView({
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const router = useLocalizedRouter();
+  const { refreshAfterCheckout } = useCart();
   const leave = LEAVE_SUCCESS.has(order.status);
 
   usePageHeaderTitle(t.orderPlacedTitle);
+
+  useEffect(() => {
+    invalidateAfterCheckout();
+    void refreshAfterCheckout();
+  }, [refreshAfterCheckout]);
 
   const subtotal = useMemo(() => {
     if (order.subtotal != null && order.subtotal !== "") return Number(order.subtotal);

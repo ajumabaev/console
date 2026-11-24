@@ -126,9 +126,9 @@ export function SearchView({
     useInfinitePagedQuery<ProductCardData>({
     key,
     pageSize: searching ? CATALOG_PAGE_SIZE : MOST_DESIRED_COUNT,
-    revalidate: searching ? "ttl" : "on-invalidate",
+    loadMoreEnabled: searching,
     staleMs: 60_000,
-    refetchOnMount: searching ? !matchesInitial || initial.items.length === 0 : true,
+    refetchOnMount: !matchesInitial || initial.items.length === 0,
     initialData:
       matchesInitial && initial.items.length > 0
         ? {

@@ -165,7 +165,14 @@ export function CheckoutView() {
     () => checkoutPaymentMethods.filter((m) => m.available),
     [checkoutPaymentMethods],
   );
-  const { cart, loading: cartLoading, ready: cartReady, refresh: refreshCart, flushPending } = useCart();
+  const {
+    cart,
+    loading: cartLoading,
+    ready: cartReady,
+    refresh: refreshCart,
+    refreshAfterCheckout,
+    flushPending,
+  } = useCart();
   const { currency, formatPrice } = useDisplayCurrency();
   const router = useLocalizedRouter();
   const idempotency = useRef(
@@ -613,10 +620,8 @@ export function CheckoutView() {
         const orderId = session.order_id;
         setPendingPaymentId(null);
         paymentCartFingerprint.current = null;
+        await refreshAfterCheckout();
         router.push(`/orders/${orderId}/success`);
-        window.setTimeout(() => {
-          void refreshCart().catch(() => {});
-        }, 600);
         return;
       }
       if (!session.payment_id) {
@@ -658,6 +663,7 @@ export function CheckoutView() {
     phone,
     pickup,
     flushPending,
+    refreshAfterCheckout,
     refreshCart,
     t,
   ]);
@@ -686,10 +692,9 @@ export function CheckoutView() {
           paymentCartFingerprint.current = null;
           invalidateAfterCheckout();
           invalidateOrdersCaches();
-          router.push(`/orders/${orderId}/success`);
-          window.setTimeout(() => {
-            void refreshCart().catch(() => {});
-          }, 600);
+          void refreshAfterCheckout().then(() => {
+            router.push(`/orders/${orderId}/success`);
+          });
         }
       } catch {
         /* transient network — keep polling until timeout */
@@ -712,7 +717,7 @@ export function CheckoutView() {
       window.removeEventListener("focus", onVisible);
       window.clearInterval(timer);
     };
-  }, [beginHold, busy, holdingCheckout, pendingPaymentId, refreshCart, router, t.checkoutError]);
+  }, [beginHold, busy, holdingCheckout, pendingPaymentId, refreshAfterCheckout, router, t.checkoutError]);
   const onPayClick = useCallback(() => {
     void onPay();
   }, [onPay]);
