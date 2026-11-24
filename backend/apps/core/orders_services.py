@@ -1049,7 +1049,6 @@ def _conversion_funnel_window(
     *,
     since=None,
     until=None,
-    clients_total: int = 0,
 ) -> tuple[str, Decimal, list[dict[str, Any]]]:
     """Calendar-window funnel: visitors → viewed → cart → ordered → completed (unique customers)."""
     visitors_n = _count_store_visitors(store_id, since=since, until=until)
@@ -1072,14 +1071,13 @@ def _conversion_funnel_window(
     # Headline: unique completed buyers ÷ today's store visitors.
     conversion, conversion_num = _format_conversion_pct(completed_n, visitors_n)
 
-    visitor_base = clients_total if clients_total > 0 else 0
     funnel_base = visitors_n
 
     funnel = [
         {
             "key": "visitors",
             "count": visitors_n,
-            "percent": _funnel_stage_percent(visitors_n, visitor_base),
+            "percent": 100 if visitors_n > 0 else 0,
         },
         {
             "key": "viewed",
@@ -1180,16 +1178,10 @@ def get_overview(
 
       # Conversion card = calendar today (headline + funnel); sales chart stays on selected period.
     today_conversion, today_conversion_num, conversion_funnel = _conversion_funnel_window(
-        store.id,
-        since=today_since,
-        until=today_until,
-        clients_total=customers_total_today,
+        store.id, since=today_since, until=today_until
     )
     _y_conversion, y_conversion_num, _ = _conversion_funnel_window(
-        store.id,
-        since=y_since,
-        until=y_until,
-        clients_total=customers_total_yesterday,
+        store.id, since=y_since, until=y_until
     )
     conversion_delta = pct_delta(today_conversion_num, y_conversion_num)
 

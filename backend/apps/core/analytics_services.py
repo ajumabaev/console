@@ -228,11 +228,8 @@ def analytics_overview(
         pct = (Decimal(repeat_n) / Decimal(len(buyers))) * Decimal("100")
         repeat_pct = f"{format(pct.quantize(Decimal('0.1')), 'f').rstrip('0').rstrip('.')}%"
 
-    clients_total = StoreCustomer.objects.filter(
-        store_id=store.id, created_at__lt=until
-    ).count()
     conversion, _conversion_num, _funnel = _conversion_funnel_window(
-        store.id, since=since, until=until, clients_total=clients_total
+        store.id, since=since, until=until
     )
 
     growth = pct_delta(revenue, prev_revenue)
