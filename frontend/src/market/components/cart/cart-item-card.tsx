@@ -104,9 +104,6 @@ export function CartItemCard({
               <h2 className="font-sans text-[13px] font-medium leading-snug tracking-wide text-muted">
                 {item.name}
               </h2>
-              {unavailable ? (
-                <p className="font-sans text-[12px] font-normal tracking-wide text-muted">{t.outOfStock}</p>
-              ) : null}
               {details ? (
                 <ul className="space-y-0.5 pt-0.5">
                   <li className="font-sans text-[12px] font-normal tracking-wide text-muted">{details}</li>

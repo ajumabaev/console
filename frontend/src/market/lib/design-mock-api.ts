@@ -3,6 +3,7 @@ import type { CartItem, CartPayload } from "@/market/lib/cart";
 import { EMPTY_CART } from "@/market/lib/cart";
 import type { PublicConfig } from "@/market/lib/catalog";
 import type { Order } from "@/market/lib/orders";
+import { sortOrdersNewestFirst } from "@/market/lib/orders";
 import { normalizeApiPath } from "@/market/lib/api-path";
 
 /** Sentinel: design mock does not handle this path — fall through to real API. */
@@ -451,8 +452,9 @@ export function designMockFetch<T>(
       scope === "active"
         ? MOCK_ORDERS.filter((order) => ACTIVE_STATUSES.has(order.status))
         : MOCK_ORDERS.filter((order) => order.status !== "pending_payment");
+    const sorted = sortOrdersNewestFirst(filtered);
     const start = (page - 1) * pageSize;
-    const items = filtered.slice(start, start + pageSize);
+    const items = sorted.slice(start, start + pageSize);
     return {
       items,
       page,

@@ -810,6 +810,18 @@ def _product_key(product: Product) -> str:
     return str(product.id)
 
 
+def _market_order_item_product_slug(item: OrderItem, store: Store | None) -> str:
+    """PDP key only when catalog would return 200 — omit dead / inactive lines."""
+    if store is None or not item.product_id:
+        return ""
+    key = str(item.product_id)
+    try:
+        _resolve_product_by_key(store, key)
+    except ClientError:
+        return ""
+    return key
+
+
 def _product_has_cover(product: Product | None) -> bool:
     if product is None:
         return False
@@ -1644,11 +1656,15 @@ def clear_public_cart(
 
 def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, Any]:
     """NikoVella-compatible order payload (+ StoreBox extras for existing FE)."""
-    items = list(order.items.all())
+    store = order.store if getattr(order, "store_id", None) else None
+    if store is None and getattr(order, "store_id", None):
+        store = Store.objects.filter(pk=order.store_id).first()
+    items = list(order.items.select_related("product").all())
     lines = []
     for item in items:
         image_url = (item.image_url or "").strip()
         cover = {"url": image_url, "alt": item.name or ""} if image_url else None
+        product_slug = _market_order_item_product_slug(item, store) if store else ""
         lines.append(
             {
                 "product_id": item.product_id,
@@ -1659,7 +1675,7 @@ def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, An
                 "line_total": money_str(item.line_total),
                 "tone": item.tone or None,
                 "snapshot": {
-                    "product_slug": str(item.product_id) if item.product_id else "",
+                    "product_slug": product_slug,
                     "sku": (item.sku or "").strip(),
                     "category_name": (item.category_name or "").strip(),
                     "options": {},

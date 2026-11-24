@@ -1,7 +1,7 @@
 "use client";
 
 import { Package } from "@phosphor-icons/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "@/market/components/auth/auth-provider";
 import { ProductImage } from "@/market/components/media/product-image";
@@ -18,7 +18,14 @@ import { useInfinitePagedQuery } from "@/market/lib/hooks/use-infinite-paged-que
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
 import { MarketOrderStatusBadge } from "@/market/components/orders/order-status-badge";
-import { fetchOrder, fetchOrders, formatOrderDate, isOrderPickupReady, type Order } from "@/market/lib/orders";
+import {
+  fetchOrder,
+  fetchOrders,
+  formatOrderDate,
+  isOrderPickupReady,
+  sortOrdersNewestFirst,
+  type Order,
+} from "@/market/lib/orders";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { seedOrderDetailCache } from "@/market/lib/warm-app-data";
 
@@ -45,7 +52,10 @@ export function OrdersView() {
   const fetchPage = useCallback(async (page: number, pageSize: number) => {
     // Never swallow failures into [] — that caches "no orders" until Mini App reopen.
     const data = await fetchOrders({ page, pageSize, scope: tab });
-    return { items: data.items ?? [], total: Number(data.total) || 0 };
+    return {
+      items: sortOrdersNewestFirst(data.items ?? []),
+      total: Number(data.total) || 0,
+    };
   }, [tab]);
 
   const { items, loading, loadingMore, hasMore, sentinelRef, reload, error } = useInfinitePagedQuery<Order>({
@@ -72,19 +82,21 @@ export function OrdersView() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [authReady, reload]);
 
+  const sortedItems = useMemo(() => sortOrdersNewestFirst(items), [items]);
+
   const showSkeleton =
-    items.length === 0 &&
+    sortedItems.length === 0 &&
     (!bootReady || !sessionResolved || (authReady && loading));
 
   const showEmpty =
-    items.length === 0 &&
+    sortedItems.length === 0 &&
     bootReady &&
     sessionResolved &&
     !(authReady && loading);
 
   usePageHeaderTitle(t.myOrders, { loading: showSkeleton && sessionResolved });
   const skeletonExtra = loadingMore ? 2 : 0;
-  const listTotal = items.length + skeletonExtra;
+  const listTotal = sortedItems.length + skeletonExtra;
 
   return (
     <>
@@ -102,7 +114,7 @@ export function OrdersView() {
       <div
         className={cn(
           "flex min-h-[calc(100dvh-var(--header-h)-var(--bottom-nav-h)-2.75rem)] flex-col",
-          showSkeleton || items.length > 0 ? "bg-stone" : "bg-cream",
+          showSkeleton || sortedItems.length > 0 ? "bg-stone" : "bg-cream",
         )}
       >
         {showSkeleton ? (
@@ -111,7 +123,7 @@ export function OrdersView() {
           <EmptyOrders tab={tab} failed={Boolean(error)} onRetry={() => void reload()} />
         ) : (
           <ul className="flex flex-1 flex-col">
-            {items.map((order, index) => (
+            {sortedItems.map((order, index) => (
               <li key={order.id} className="contents">
                 <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
                 <div
@@ -127,7 +139,7 @@ export function OrdersView() {
             ))}
             {loadingMore
               ? Array.from({ length: 2 }).map((_, index) => {
-                  const listIndex = items.length + index;
+                  const listIndex = sortedItems.length + index;
                   return (
                     <li key={`more-${index}`} className="contents">
                       <div className="h-2.5 shrink-0 bg-stone" aria-hidden />

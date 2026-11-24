@@ -268,11 +268,19 @@ function DashboardShellInner({
 }: DashboardShellProps) {
   const pathname = usePathname();
   const router = useLocalizedRouter();
-  // Always closed on SSR + first client paint (match HTML). Boot CSS keeps
-  // desktop rail visually open until useLayoutEffect syncs real state.
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
-  const [sidebarReady, setSidebarReady] = useState(false);
+  const bootMeShell = readCachedMeShell();
+  const shellFromSession = Boolean(bootMeShell);
+  // Desktop open/width: boot script + storage before paint; mobile drawer stays closed.
+  const [sidebarOpen, setSidebarOpen] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return isDashboardDesktopViewport() ? readStoredSidebarOpen() : false;
+  });
+  const [sidebarWidth, setSidebarWidth] = useState(() =>
+    typeof window === "undefined" ? SIDEBAR_DEFAULT_WIDTH : getClientSidebarWidth(),
+  );
+  const [sidebarReady, setSidebarReady] = useState(
+    () => typeof window !== "undefined",
+  );
   const [plan, setPlan] = useState<MePlan | null>(planProp);
   const [navBadges, setNavBadges] = useState<NavBadges>(navBadgesProp);
   const [marketSetup, setMarketSetup] = useState<MarketSetup>(
@@ -454,15 +462,26 @@ function DashboardShellInner({
   }, [router]);
 
   const pathLocale = getLocaleFromPathname(pathname) ?? locale;
-  const effectivePlatformAdmin = identityReady && isPlatformAdmin;
+  const shellHydrated = meShellLoaded || shellFromSession || identityReady;
+  const effectivePlan = plan ?? bootMeShell?.plan ?? null;
+  const effectiveMarketSetup = marketSetup ?? bootMeShell?.market_setup ?? EMPTY_MARKET_SETUP;
+  const effectivePermissions =
+    permissions ?? bootMeShell?.permissions ?? null;
+  const effectiveAdminFlag =
+    isPlatformAdmin || Boolean(bootMeShell?.is_platform_admin);
+  const effectivePlatformAdmin = shellHydrated && effectiveAdminFlag;
 
   const navKeys = useMemo(
     () =>
-      filterDashboardNav(DASHBOARD_NAV_ORDER, permissions, {
-        isPlatformAdmin,
-        identityReady,
+      filterDashboardNav(DASHBOARD_NAV_ORDER, effectivePermissions, {
+        isPlatformAdmin: effectiveAdminFlag,
+        identityReady: shellHydrated,
       }),
-    [identityReady, permissions, isPlatformAdmin],
+    [
+      effectiveAdminFlag,
+      effectivePermissions,
+      shellHydrated,
+    ],
   );
   const navKey = useMemo(
     () => resolveNavKey(pathname, pathLocale),
@@ -476,7 +495,8 @@ function DashboardShellInner({
     [titleOverride, pathname, pathLocale, navKey, copy],
   );
   const planLocked =
-    !effectivePlatformAdmin && (isPlanLocked(plan) || forcePlanModal);
+    !effectivePlatformAdmin &&
+    (isPlanLocked(effectivePlan) || forcePlanModal);
   const planModalOpen =
     !effectivePlatformAdmin &&
     (planLocked || manageOpen || holdPlanSuccess);
@@ -484,20 +504,21 @@ function DashboardShellInner({
     !effectivePlatformAdmin &&
     !planLocked &&
     !holdPlanSuccess &&
-    marketSetup.required;
+    effectiveMarketSetup.required;
   const marketModalOpen =
     marketSetupRequired ||
     (!planLocked && !holdPlanSuccess && holdMarketFirstProduct);
   const marketLocked = marketSetupRequired;
   const blockingModal = planLocked && !holdPlanSuccess;
   const platformQueriesEnabled =
-    identityReady && computePlatformQueriesEnabled(effectivePlatformAdmin);
+    shellHydrated &&
+    computePlatformQueriesEnabled(effectivePlatformAdmin);
   const storeQueriesEnabled =
-    identityReady &&
+    shellHydrated &&
     computeStoreQueriesEnabled(
-      plan,
+      effectivePlan,
       forcePlanModal,
-      marketSetup,
+      effectiveMarketSetup,
       effectivePlatformAdmin,
     );
 
@@ -818,8 +839,11 @@ function DashboardShellInner({
               isPlatformAdmin={effectivePlatformAdmin}
               userDisplayName={userDisplayName}
             />
-            <main className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5">
-              {!identityReady && !peekQueryCache(QUERY_KEYS.meShell) ? (
+            <main
+              className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5"
+              suppressHydrationWarning
+            >
+              {!shellHydrated ? (
                 <DashboardPageSkeleton label="Loading dashboard" />
               ) : !showChildren ? (
                 <DashboardRouteSkeleton pathname={pathname || "/"} />

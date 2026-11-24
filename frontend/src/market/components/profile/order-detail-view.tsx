@@ -22,6 +22,7 @@ import {
   fetchOrder,
   formatOrderDate,
   isOrderPickupReady,
+  orderItemProductHrefKey,
   stripDistrictFromAddress,
   type Order,
   type OrderAddress,
@@ -95,6 +96,8 @@ export function OrderDetailView({ order }: { order: Order }) {
   const [pickupOpen, setPickupOpen] = useState(false);
   const [liveOrder, setLiveOrder] = useState(order);
   const [coverBySlug, setCoverBySlug] = useState<Record<string, MediaPayload>>({});
+  /** Slugs verified against GET /catalog/products/{key} — false when 404/inactive. */
+  const [productLinkable, setProductLinkable] = useState<Record<string, boolean>>({});
 
   usePageHeaderTitle(translate(t, "orderNumber", { number: order.number }));
 
@@ -133,11 +136,12 @@ export function OrderDetailView({ order }: { order: Order }) {
 
   useEffect(() => {
     let active = true;
+    setProductLinkable({});
     const slugs = [
       ...new Set(
         order.items
-          .filter((item) => item.snapshot?.product_slug && !mediaUrl(item.snapshot.cover ?? undefined))
-          .map((item) => item.snapshot!.product_slug!),
+          .map((item) => orderItemProductHrefKey(item))
+          .filter((slug): slug is string => Boolean(slug)),
       ),
     ];
     if (!slugs.length) return;
@@ -145,19 +149,31 @@ export function OrderDetailView({ order }: { order: Order }) {
     void Promise.all(
       slugs.map(async (slug) => {
         try {
-          const product = await apiFetch<{ cover?: MediaPayload }>(`/catalog/products/${encodeURIComponent(slug)}`);
-          return [slug, product.cover ?? null] as const;
+          const product = await apiFetch<{ cover?: MediaPayload }>(
+            `/catalog/products/${encodeURIComponent(slug)}`,
+          );
+          return { slug, ok: true as const, cover: product.cover ?? null };
         } catch {
-          return [slug, null] as const;
+          return { slug, ok: false as const, cover: null };
         }
       }),
     ).then((rows) => {
       if (!active) return;
-      const next: Record<string, MediaPayload> = {};
-      for (const [slug, cover] of rows) {
-        if (cover) next[slug] = cover;
+      const covers: Record<string, MediaPayload> = {};
+      const linkable: Record<string, boolean> = {};
+      for (const row of rows) {
+        linkable[row.slug] = row.ok;
+        const needsCover = order.items.some(
+          (line) =>
+            orderItemProductHrefKey(line) === row.slug &&
+            !mediaUrl(line.snapshot?.cover ?? undefined),
+        );
+        if (row.ok && row.cover && needsCover) {
+          covers[row.slug] = row.cover;
+        }
       }
-      setCoverBySlug(next);
+      setProductLinkable((prev) => ({ ...prev, ...linkable }));
+      setCoverBySlug((prev) => ({ ...prev, ...covers }));
     });
 
     return () => {
@@ -289,7 +305,9 @@ export function OrderDetailView({ order }: { order: Order }) {
           <div className="mx-auto w-full max-w-[48rem]">
             <ul>
               {order.items.map((item, index) => {
-                const slug = item.snapshot?.product_slug;
+                const slug = orderItemProductHrefKey(item);
+                const canLinkToProduct =
+                  slug != null && productLinkable[slug] !== false;
                 const src = mediaUrl(
                   item.snapshot?.cover ?? (slug ? coverBySlug[slug] : undefined) ?? undefined,
                 );
@@ -315,9 +333,10 @@ export function OrderDetailView({ order }: { order: Order }) {
                       className="w-[4.25rem] shrink-0 rounded-card"
                     />
                     <div className="min-w-0 flex-1 py-0.5">
-                      {slug ? (
+                      {canLinkToProduct && slug ? (
                         <LocalizedLink
                           href={`/product/${slug}`}
+                          prefetch={false}
                           className="font-display text-[15px] font-bold leading-snug tracking-tight text-ink no-underline"
                         >
                           {item.name}

@@ -167,10 +167,13 @@ export function useCachedQuery<T>(
     [key],
   );
 
-  const coldLoad = data === undefined && (loading || (enabled && !!key));
+  const resolved =
+    data ?? (key ? peekQueryCache<T>(key) : undefined);
+  const coldLoad =
+    resolved === undefined && (loading || (enabled && !!key));
 
   return {
-    data,
+    data: resolved,
     loading,
     refreshing,
     coldLoad,

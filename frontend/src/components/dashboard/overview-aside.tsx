@@ -220,6 +220,7 @@ export function OverviewAside({
             <MetricDelta
               value={conversionDeltaPct ?? "0%"}
               className="mt-0"
+              hideNegative
             />
           </div>
           <ul className="mt-auto space-y-5">

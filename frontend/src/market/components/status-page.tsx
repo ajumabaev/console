@@ -136,7 +136,7 @@ export function StatusPage({
     actions = (
       <LocalizedLink
         href="/"
-        className="mt-2 inline-flex h-12 w-full max-w-[16rem] items-center justify-center gap-2 rounded-control bg-cta px-6 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
+        className="mt-2 inline-flex h-12 w-full max-w-[16rem] items-center justify-center gap-2 rounded-full bg-cta px-6 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
       >
         <House weight="bold" size={16} aria-hidden />
         {cta}

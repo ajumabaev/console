@@ -267,6 +267,24 @@ export function orderItemCount(order: Order): number {
   return order.items.reduce((sum, item) => sum + (Number(item.quantity) || 0), 0);
 }
 
+/** Catalog PDP key when backend says the product is still reachable (no dead links). */
+export function orderItemProductHrefKey(item: OrderLine): string | null {
+  const raw = (item.snapshot?.product_slug ?? "").trim();
+  return raw || null;
+}
+
+/** Newest first — mirrors backend `order_by("-created_at", "-id")`. */
+export function compareOrdersNewestFirst(a: Order, b: Order): number {
+  const ta = Date.parse(a.created_at) || 0;
+  const tb = Date.parse(b.created_at) || 0;
+  if (tb !== ta) return tb - ta;
+  return (Number(b.id) || 0) - (Number(a.id) || 0);
+}
+
+export function sortOrdersNewestFirst(orders: readonly Order[]): Order[] {
+  return [...orders].sort(compareOrdersNewestFirst);
+}
+
 export async function fetchOrders(opts: {
   page?: number;
   pageSize?: number;
@@ -277,7 +295,16 @@ export async function fetchOrders(opts: {
     page_size: String(opts.pageSize || 10),
   });
   if (opts.scope === "active") params.set("scope", "active");
-  return apiFetch(`/orders?${params.toString()}`);
+  const res = await apiFetch<{
+    items: Order[];
+    page: number;
+    page_size: number;
+    total: number;
+  }>(`/orders?${params.toString()}`);
+  return {
+    ...res,
+    items: sortOrdersNewestFirst(res.items ?? []),
+  };
 }
 
 export async function fetchOrder(id: string | number): Promise<Order> {

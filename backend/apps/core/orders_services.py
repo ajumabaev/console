@@ -1103,6 +1103,18 @@ def _conversion_funnel_window(
     return conversion, conversion_num, funnel
 
 
+def _cumulative_conversion_num(store_id: int, *, until) -> Decimal:
+    """All-time conversion through `until` (completed buyers ÷ visitors) — overview delta baseline."""
+    visitors_n = _count_store_visitors(store_id, until=until)
+    completed_n = _count_distinct_order_customers(
+        store_id,
+        until=until,
+        status=Order.Status.COMPLETED,
+    )
+    _, conversion_num = _format_conversion_pct(completed_n, visitors_n)
+    return conversion_num
+
+
 def _sales_chart(
     store_id: int,
     *,
@@ -1177,13 +1189,13 @@ def get_overview(
     bot = StoreBot.objects.filter(store_id=store.id).first()
 
       # Conversion card = calendar today (headline + funnel); sales chart stays on selected period.
-    today_conversion, today_conversion_num, conversion_funnel = _conversion_funnel_window(
+    today_conversion, _today_conversion_num, conversion_funnel = _conversion_funnel_window(
         store.id, since=today_since, until=today_until
     )
-    _y_conversion, y_conversion_num, _ = _conversion_funnel_window(
-        store.id, since=y_since, until=y_until
-    )
-    conversion_delta = pct_delta(today_conversion_num, y_conversion_num)
+    conv_cumulative_today = _cumulative_conversion_num(store.id, until=today_until)
+    conv_cumulative_yesterday = _cumulative_conversion_num(store.id, until=y_until)
+    # Like orders_delta: growth of running overall conversion %, not today-vs-yesterday daily rate.
+    conversion_delta = pct_delta(conv_cumulative_today, conv_cumulative_yesterday)
 
     return {
         "metrics": {

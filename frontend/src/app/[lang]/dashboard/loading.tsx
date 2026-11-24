@@ -1,6 +1,7 @@
-import { DashboardPageSkeleton } from "@/components/ui/skeleton";
-
-/** Soft-nav: skeleton in main — never blank while RSC chunk loads. */
+/**
+ * Soft-nav: shell + session query cache paint real data; avoid an extra skeleton flash.
+ * Hard reload still shows route content once the page chunk mounts.
+ */
 export default function DashboardLoading() {
-  return <DashboardPageSkeleton label="Loading page" />;
+  return null;
 }

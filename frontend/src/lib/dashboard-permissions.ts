@@ -31,7 +31,8 @@ export function filterDashboardNav(
   );
   if (platformAdmin) return [...PLATFORM_DASHBOARD_NAV_ORDER];
 
-  if (!options?.identityReady) return [...MERCHANT_SAFE_NAV];
+  // Session `me:shell` may be restored before React identity state — use permissions when present.
+  if (!options?.identityReady && permissions == null) return [...MERCHANT_SAFE_NAV];
 
   if (permissions == null) return [...MERCHANT_SAFE_NAV];
 
