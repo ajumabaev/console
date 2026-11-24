@@ -7,9 +7,10 @@ import { SearchView } from "@/market/components/search/search-view";
 import { apiFetch } from "@/market/lib/api";
 import type { CatalogNav, ProductList } from "@/market/lib/catalog";
 import { useCachedQuery } from "@/market/lib/hooks/use-cached-query";
-import { CATALOG_PAGE_SIZE } from "@/market/lib/load-catalog";
+import { CATALOG_PAGE_SIZE } from "@/market/lib/catalog-constants";
 import { peekQueryCache } from "@/market/lib/query-cache";
-import { MOST_DESIRED_COUNT, type SearchMeta } from "@/market/lib/search";
+import { MOST_DESIRED_COUNT } from "@/market/lib/search-constants";
+import type { SearchMeta } from "@/market/lib/search-types";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 

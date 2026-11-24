@@ -7,10 +7,13 @@ import { useAuth } from "@/market/components/auth/auth-provider";
 import { useStoreSlugOptional } from "@/market/components/store-slug-provider";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
+import { isTelegramMobileWebView } from "@/market/lib/mobile-webview";
 import { warmAppData, warmRouteData } from "@/market/lib/warm-app-data";
 
 const DATA_ROUTES = ["/", "/search", "/cart", "/orders", "/profile", "/catalog"] as const;
 const SECONDARY = ["/checkout", "/settings", "/checkout/pickup"] as const;
+/** TG Android WebView — fewer parallel RSC prefetches (avoids flight failures). */
+const MOBILE_TG_PRIMARY = ["/", "/search", "/cart"] as const;
 
 /**
  * After boot: prefetch primary SPA route JS + warm nearby API payloads (StarPay-style).
@@ -27,9 +30,11 @@ export function RouteWarmup() {
     if (!slug) return;
     const prefix = `/s/${slug}/${locale}`;
     const userId = user?.id ?? null;
+    const tgMobile = isTelegramMobileWebView();
+    const primaryRoutes = tgMobile ? MOBILE_TG_PRIMARY : DATA_ROUTES;
 
     const warmPrimary = () => {
-      for (const path of DATA_ROUTES) {
+      for (const path of primaryRoutes) {
         try {
           router.prefetch(`${prefix}${path === "/" ? "" : path}` || prefix);
         } catch {
@@ -38,23 +43,26 @@ export function RouteWarmup() {
       }
       void warmAppData(locale, {
         userId,
-        onCategories: (slugs) => {
-          for (const slug of slugs) {
-            try {
-              router.prefetch(`${prefix}/catalog/${slug}`);
-              warmRouteData(`/catalog/${slug}`, { locale, userId });
-            } catch {
-              /* ignore */
-            }
-          }
-        },
+        onCategories: tgMobile
+          ? undefined
+          : (slugs) => {
+              for (const slug of slugs) {
+                try {
+                  router.prefetch(`${prefix}/catalog/${slug}`);
+                  warmRouteData(`/catalog/${slug}`, { locale, userId });
+                } catch {
+                  /* ignore */
+                }
+              }
+            },
       });
-      for (const href of DATA_ROUTES) {
+      for (const href of primaryRoutes) {
         warmRouteData(href, { locale, userId });
       }
     };
 
     const warmSecondary = () => {
+      if (tgMobile) return;
       for (const path of SECONDARY) {
         try {
           router.prefetch(`${prefix}${path}`);

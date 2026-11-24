@@ -9,7 +9,7 @@ import { apiFetch, ClientApiError } from "@/market/lib/api";
 import type { ProductCard, ProductDetail } from "@/market/lib/catalog";
 import { normalizeProductDetail } from "@/market/lib/money";
 import { useCachedQuery } from "@/market/lib/hooks/use-cached-query";
-import { RELATED_PAGE_SIZE } from "@/market/lib/load-product";
+import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
 import { productDetailCacheKey, productRelatedCacheKey } from "@/market/lib/prefetch-product";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";

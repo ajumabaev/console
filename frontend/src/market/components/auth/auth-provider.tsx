@@ -57,6 +57,10 @@ import { configureTelegramCompactViewport, getTelegramInitData } from "@/market/
 import { warmAppData } from "@/market/lib/warm-app-data";
 import { isDesignMode } from "@/market/lib/design-mode";
 import { isDevGateOpen } from "@/market/lib/dev-gate";
+import {
+  isMarketBootSessionWarm,
+  markMarketBootSessionReady,
+} from "@/market/lib/market-boot-session";
 import type { PublicConfig } from "@/market/lib/catalog";
 import type { Locale } from "@/market/lib/i18n";
 
@@ -187,7 +191,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (contact.telegram || "").replace(/^https?:\/\/t\.me\//i, "").replace(/^@/, "");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [displayUser, setDisplayUser] = useState<AuthUser | null>(null);
-  const [boot, setBoot] = useState<BootState>("splash");
+  const [boot, setBoot] = useState<BootState>(() =>
+    isMarketBootSessionWarm() ? "ready" : "splash",
+  );
   const userRef = useRef(user);
   const logoutHoldRef = useRef(false);
   const logoutReleaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -199,6 +205,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const loading = boot === "splash";
+
+  useEffect(() => {
+    if (boot === "ready") markMarketBootSessionReady();
+  }, [boot]);
 
   const releaseLogoutHold = useCallback(() => {
     logoutHoldRef.current = false;
@@ -254,6 +264,42 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     (async () => {
       try {
+        // iOS TG often full-reloads on tab change — skip splash when gate already passed this session.
+        if (isMarketBootSessionWarm()) {
+          const config = await apiFetch<PublicConfig>("/public/config", {
+            skipAuthRefresh: true,
+          }).catch(() => null);
+          if (!active) return;
+          if (config?.store_status === "frozen") {
+            setBoot("frozen");
+            return;
+          }
+          if (config?.maintenance || config?.store_status === "maintenance") {
+            setBoot("maintenance");
+            return;
+          }
+          try {
+            const me = await fetchMe();
+            if (!active) return;
+            if (me?.id) {
+              clearSessionExpired();
+              setUser(me);
+              setDisplayUser(me);
+              setBoot("ready");
+              adoptProfileLocale(me);
+              kickWarmAppData(me.locale || locale, me.id);
+              return;
+            }
+          } catch {
+            /* continue as guest-ready */
+          }
+          if (!active) return;
+          clearSessionExpired();
+          setBoot("ready");
+          kickWarmAppData(locale);
+          return;
+        }
+
         if (isDesignMode()) {
           const config = await apiFetch<PublicConfig>("/public/config", { skipAuthRefresh: true }).catch(
             () => null,

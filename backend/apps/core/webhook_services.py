@@ -6,6 +6,7 @@ import logging
 import re
 import secrets
 from typing import Any
+from urllib.parse import quote
 from uuid import UUID
 
 from django.conf import settings
@@ -30,7 +31,11 @@ def generate_webhook_secret() -> str:
 
 def storefront_webapp_url(store: Store) -> str:
     origin = (getattr(settings, "PUBLIC_ORIGIN", "") or "").rstrip("/")
-    return f"{origin}/s/{store.slug}"
+    base = f"{origin}/s/{store.slug}"
+    version = (getattr(settings, "STATIC_ASSET_VERSION", "") or "").strip()
+    if not version:
+        return base
+    return f"{base}?v={quote(version, safe='')}"
 
 
 def webhook_url_for_store(store: Store) -> str:

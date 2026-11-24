@@ -1,0 +1,60 @@
+"use client";
+
+import { useEffect } from "react";
+
+const RELOAD_COOLDOWN_MS = 15_000;
+const RELOAD_KEY = "storebox:chunk-reload-at";
+
+function isChunkLoadError(reason: unknown): boolean {
+  const text =
+    reason instanceof Error
+      ? `${reason.name} ${reason.message}`
+      : typeof reason === "string"
+        ? reason
+        : "";
+  const lower = text.toLowerCase();
+  return (
+    lower.includes("chunkloaderror") ||
+    lower.includes("loading chunk") ||
+    lower.includes("failed to fetch dynamically imported module") ||
+    /\/_next\/static\/chunks\//.test(lower)
+  );
+}
+
+function maybeHardReload(): void {
+  try {
+    const prev = Number.parseInt(sessionStorage.getItem(RELOAD_KEY) || "0", 10);
+    if (prev && Date.now() - prev < RELOAD_COOLDOWN_MS) return;
+    sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+  } catch {
+    /* ignore */
+  }
+  window.location.reload();
+}
+
+/**
+ * After deploy, stale HTML + missing `/_next/static/chunks` breaks TG soft-nav.
+ * One guarded reload per session (StarPay-style pragmatism).
+ */
+export function MarketChunkRecovery() {
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => {
+      if (!isChunkLoadError(event.error ?? event.message)) return;
+      event.preventDefault();
+      maybeHardReload();
+    };
+    const onRejection = (event: PromiseRejectionEvent) => {
+      if (!isChunkLoadError(event.reason)) return;
+      event.preventDefault();
+      maybeHardReload();
+    };
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
+    return () => {
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
+    };
+  }, []);
+
+  return null;
+}

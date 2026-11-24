@@ -59,8 +59,8 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "@phosphor-icons/react"],
     staleTimes: {
-      dynamic: 120,
-      static: 600,
+      dynamic: 60,
+      static: 300,
     },
   },
   // Avoid packing webpack cache to disk in Docker — SIGKILL on restart

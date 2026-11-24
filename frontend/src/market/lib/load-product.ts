@@ -2,8 +2,10 @@ import { getPublicConfig, serverFetch, serverFetchQuiet } from "@/market/lib/api
 import type { ProductCard, ProductDetail, ProductList } from "@/market/lib/catalog";
 import type { Locale } from "@/market/lib/i18n/locale";
 
+import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
+
 const EMPTY_RELATED: ProductList = { items: [], page: 1, page_size: 4, total: 0 };
-export const RELATED_PAGE_SIZE = 4;
+export { RELATED_PAGE_SIZE };
 
 export type ProductPageData = {
   product: ProductDetail;

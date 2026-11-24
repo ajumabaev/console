@@ -10,7 +10,7 @@ import type { NavCategory } from "@/market/lib/catalog";
 import { cn } from "@/market/lib/cn";
 import { dictionaries } from "@/market/lib/i18n";
 import { colorSwatch } from "@/market/lib/product";
-import type { SearchSort } from "@/market/lib/search";
+import type { SearchSort } from "@/market/lib/search-types";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 
 const SORTS: SearchSort[] = ["newest", "price_asc", "price_desc"];

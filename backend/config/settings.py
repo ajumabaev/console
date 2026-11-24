@@ -22,6 +22,8 @@ SUPPORTED_LOCALES = envcfg.SUPPORTED_LOCALES
 PUBLIC_ORIGIN = envcfg.public_origin()
 WEBHOOK_BASE_URL = envcfg.webhook_base_url()
 STOREFRONT_BASE_DOMAIN = envcfg.storefront_base_domain()
+# Docker deploy image tag — bust TG WebView HTML after frontend releases (menu button URL).
+STATIC_ASSET_VERSION = envcfg.env("STATIC_ASSET_VERSION", "")
 
 INSTALLED_APPS = [
     "django.contrib.auth",

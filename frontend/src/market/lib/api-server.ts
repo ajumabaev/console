@@ -1,3 +1,5 @@
+import "server-only";
+
 import { cache } from "react";
 
 import { internalServiceHeaders } from "@/lib/internal-token";
@@ -71,13 +73,13 @@ export const getPublicConfig = cache(
     return serverFetchQuiet<PublicConfig>(
       `/public/config`,
       locale,
-    {
-      locale,
-      default_currency: "USD",
-      maintenance: false,
-      copy: {},
-    },
-    slug,
-  );
+      {
+        locale,
+        default_currency: "USD",
+        maintenance: false,
+        copy: {},
+      },
+      slug,
+    );
   },
 );

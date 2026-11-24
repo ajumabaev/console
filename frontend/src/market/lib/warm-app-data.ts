@@ -1,10 +1,11 @@
 import { HOME_CATEGORY_SLUGS, type CatalogNav, type ProductList } from "@/market/lib/catalog";
 import { getActiveAccountId } from "@/market/lib/account-local-state";
 import { browserApiPath } from "@/market/lib/api-path";
-import { CATALOG_PAGE_SIZE } from "@/market/lib/load-catalog";
+import { CATALOG_PAGE_SIZE } from "@/market/lib/catalog-constants";
 import { fetchOrders, type Order } from "@/market/lib/orders";
 import { fetchQueryCache, writeQueryCache } from "@/market/lib/query-cache";
-import { MOST_DESIRED_COUNT, type SearchMeta } from "@/market/lib/search";
+import { MOST_DESIRED_COUNT } from "@/market/lib/search-constants";
+import type { SearchMeta } from "@/market/lib/search-types";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
 
 type WarmOpts = {

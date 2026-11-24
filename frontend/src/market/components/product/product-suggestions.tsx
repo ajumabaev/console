@@ -10,7 +10,7 @@ import type { ProductCard as ProductCardData } from "@/market/lib/catalog";
 import { cn } from "@/market/lib/cn";
 import { useCachedQuery } from "@/market/lib/hooks/use-cached-query";
 import { dictionaries } from "@/market/lib/i18n";
-import { RELATED_PAGE_SIZE } from "@/market/lib/load-product";
+import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
 import { readViewedSlugs, rememberViewedSlug } from "@/market/lib/recently-viewed";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 

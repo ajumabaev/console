@@ -3,7 +3,7 @@
 import { browserApiPath } from "@/market/lib/api-path";
 import { mediaUrl, type ProductCard, type ProductDetail } from "@/market/lib/catalog";
 import { getCurrentLocale } from "@/market/lib/locale-preference";
-import { RELATED_PAGE_SIZE } from "@/market/lib/load-product";
+import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
 import { toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { markMediaReady } from "@/market/lib/media-ready";
 import {

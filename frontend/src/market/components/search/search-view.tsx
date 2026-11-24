@@ -15,8 +15,10 @@ import type { NavCategory, ProductCard as ProductCardData, ProductList } from "@
 import { cn } from "@/market/lib/cn";
 import { useInfinitePagedQuery } from "@/market/lib/hooks/use-infinite-paged-query";
 import { dictionaries, cartItemsLabel } from "@/market/lib/i18n";
-import { CATALOG_PAGE_SIZE } from "@/market/lib/load-catalog";
-import { MOST_DESIRED_COUNT, searchProductsPath, type SearchMeta, type SearchSort } from "@/market/lib/search";
+import { CATALOG_PAGE_SIZE } from "@/market/lib/catalog-constants";
+import { MOST_DESIRED_COUNT } from "@/market/lib/search-constants";
+import { searchProductsPath } from "@/market/lib/search-paths";
+import type { SearchMeta, SearchSort } from "@/market/lib/search-types";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 
 export function SearchView({

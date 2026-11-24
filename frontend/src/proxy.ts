@@ -381,9 +381,31 @@ async function applyDashboardGate(
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  if (pathname.startsWith("/api")) {
+    return NextResponse.next();
+  }
+
+  if (pathname.startsWith("/_next")) {
+    const isImmutable =
+      pathname.startsWith("/_next/static") || pathname.startsWith("/_next/image");
+    if (isImmutable) return NextResponse.next();
+    const slug = readStoreSlugCookie(request);
+    if (slug) {
+      const headers = new Headers(request.headers);
+      headers.set(STORE_SLUG_HEADER, slug);
+      headers.set(STORE_PATH_HEADER, pathname);
+      const response = NextResponse.next({ request: { headers } });
+      response.cookies.set("storebox-store-slug", slug, {
+        path: "/",
+        maxAge: 60 * 60 * 24 * 365,
+        sameSite: "lax",
+      });
+      return response;
+    }
+    return NextResponse.next();
+  }
+
   if (
-    pathname.startsWith("/api") ||
-    pathname.startsWith("/_next") ||
     pathname === "/sitemap.xml" ||
     pathname === "/robots.txt" ||
     pathname.includes(".")

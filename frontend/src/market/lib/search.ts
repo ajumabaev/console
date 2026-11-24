@@ -1,73 +1,19 @@
 import { getPublicConfig, serverFetchQuiet } from "@/market/lib/api-server";
-import type { CatalogNav, NavCategory, ProductList } from "@/market/lib/catalog";
+import { CATALOG_PAGE_SIZE } from "@/market/lib/catalog-constants";
+import type { CatalogNav, ProductList } from "@/market/lib/catalog";
 import type { Locale } from "@/market/lib/i18n/locale";
-import { CATALOG_PAGE_SIZE } from "@/market/lib/load-catalog";
+import { MOST_DESIRED_COUNT } from "@/market/lib/search-constants";
+import { searchProductsPath } from "@/market/lib/search-paths";
+import type { SearchMeta, SearchPageData } from "@/market/lib/search-types";
 
-export type SearchSort = "newest" | "price_asc" | "price_desc";
-
-export const TRENDING_KEYS = ["wallet", "speedy", "neverfull", "pochette", "crossbody"] as const;
-export type TrendingKey = (typeof TRENDING_KEYS)[number];
-
-export const TRENDING_I18N: Record<TrendingKey, { label: string; prompt: string }> = {
-  wallet: { label: "trendWallet", prompt: "searchRecWallet" },
-  speedy: { label: "trendSpeedy", prompt: "searchRecSpeedy" },
-  neverfull: { label: "trendNeverfull", prompt: "searchRecNeverfull" },
-  pochette: { label: "trendPochette", prompt: "searchRecPochette" },
-  crossbody: { label: "trendCrossbody", prompt: "searchRecCrossbody" },
-};
-export const MOST_DESIRED_COUNT = 6;
-
-export type SearchMeta = {
-  trending: string[];
-  colors: string[];
-  /** Display names for color values (hex → "Gold", etc.). */
-  color_labels?: Record<string, string>;
-  sizes: string[];
-  options?: Record<string, string[]>;
-};
-
-export type SearchPageData = {
-  categories: NavCategory[];
-  products: ProductList;
-  meta: SearchMeta;
-  currency: string;
-};
+export type { SearchSort, TrendingKey, SearchMeta, SearchPageData } from "@/market/lib/search-types";
+export { TRENDING_KEYS, TRENDING_I18N } from "@/market/lib/search-types";
+export { MOST_DESIRED_COUNT } from "@/market/lib/search-constants";
+export { searchProductsPath } from "@/market/lib/search-paths";
 
 const EMPTY_NAV: CatalogNav = { categories: [], brands: [], collections: [] };
 const EMPTY_LIST: ProductList = { items: [], page: 1, page_size: CATALOG_PAGE_SIZE, total: 0 };
 const EMPTY_META: SearchMeta = { trending: [], colors: [], sizes: [] };
-
-export function searchProductsPath({
-  page,
-  pageSize,
-  q,
-  sort,
-  category,
-  color,
-  size,
-  inStock,
-}: {
-  page: number;
-  pageSize: number;
-  q?: string;
-  sort?: SearchSort;
-  category?: string;
-  color?: string;
-  size?: string;
-  inStock?: boolean;
-}) {
-  const params = new URLSearchParams({
-    page: String(page),
-    page_size: String(pageSize),
-  });
-  if (q) params.set("q", q);
-  if (sort && sort !== "newest") params.set("sort", sort);
-  if (category) params.set("category", category);
-  if (color) params.set("color", color);
-  if (size) params.set("size", size);
-  if (inStock) params.set("in_stock", "true");
-  return `/catalog/products?${params.toString()}`;
-}
 
 export async function loadSearch(locale: Locale, q = ""): Promise<SearchPageData> {
   const [config, nav, products, meta] = await Promise.all([
