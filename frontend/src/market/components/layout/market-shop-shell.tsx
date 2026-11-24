@@ -9,6 +9,8 @@ import { DrawerProvider } from "@/market/components/drawers/drawer-provider";
 import { LocaleProvider } from "@/market/components/locale-provider";
 import { MarketChunkRecovery } from "@/market/components/layout/market-chunk-recovery";
 import { SiteShell } from "@/market/components/layout/site-shell";
+import { StorefrontTabProvider } from "@/market/components/layout/storefront-tab-provider";
+import { StorefrontViewport } from "@/market/components/layout/storefront-viewport";
 import { SiteConfigLoader } from "@/market/components/site-config-loader";
 import type { AuthFlags } from "@/market/components/site-config-provider";
 import { SiteConfigProvider } from "@/market/components/site-config-provider";
@@ -57,7 +59,11 @@ export function MarketShopShell({
                 <CurrencyCartSync />
                 <DrawerProvider>
                   <ToastProvider>
-                    <SiteShell media={media}>{children}</SiteShell>
+                    <StorefrontTabProvider>
+                      <SiteShell media={media}>
+                        <StorefrontViewport>{children}</StorefrontViewport>
+                      </SiteShell>
+                    </StorefrontTabProvider>
                   </ToastProvider>
                 </DrawerProvider>
               </AuthProvider>

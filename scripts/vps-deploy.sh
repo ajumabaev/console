@@ -50,6 +50,9 @@ elif [[ -n "${GH_TOKEN:-}" && -n "${GH_USER:-}" ]]; then
   echo "${GH_TOKEN}" | docker login ghcr.io -u "${GH_USER}" --password-stdin
 fi
 
+# shellcheck disable=SC1091
+source "${ROOT}/scripts/docker-pull-retry.sh"
+
 docker network inspect web-proxy >/dev/null 2>&1 || docker network create web-proxy
 
 dc() {
@@ -74,7 +77,8 @@ if [[ "${VPS_DEPLOY_SKIP_PULL:-}" == "1" ]]; then
   echo "[vps-deploy] Using local app images only (--pull never)"
   dc up -d --no-build --pull never --wait
 else
-  dc pull
+  docker_pull_retry "${STOREBOX_BACKEND_IMAGE}"
+  docker_pull_retry "${STOREBOX_FRONTEND_IMAGE}"
   dc up -d --no-build --wait
 fi
 

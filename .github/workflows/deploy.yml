@@ -145,10 +145,13 @@ jobs:
           echo "[deploy] GHCR login as ${GHCR_USER}"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
 
+          # shellcheck disable=SC1091
+          source "${GITHUB_WORKSPACE}/scripts/docker-pull-retry.sh"
+
           echo "[deploy] Pull backend  → ${STOREBOX_BACKEND_IMAGE}"
-          docker pull "$STOREBOX_BACKEND_IMAGE"
+          docker_pull_retry "$STOREBOX_BACKEND_IMAGE"
           echo "[deploy] Pull frontend → ${STOREBOX_FRONTEND_IMAGE}"
-          docker pull "$STOREBOX_FRONTEND_IMAGE"
+          docker_pull_retry "$STOREBOX_FRONTEND_IMAGE"
           docker logout ghcr.io >/dev/null 2>&1 || true
 
           mkdir -p deploy
