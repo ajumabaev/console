@@ -269,7 +269,7 @@ def _read_private_receipt_bytes(receipt_path: str) -> bytes:
 def get_order_payment_receipt(store: Store, order_id: int):
     from django.http import HttpResponse
 
-    from .storage_backends import guess_content_type
+    from config.storage_backends import guess_content_type
 
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     if order is None:
