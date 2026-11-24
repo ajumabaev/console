@@ -1,5 +1,7 @@
 "use client";
 
+import { useMemo } from "react";
+
 import { LocalizedLink, useLocalizedRouter } from "@/components/ui/localized-link";
 import {
   formatMobileCardTitle,
@@ -7,10 +9,11 @@ import {
   MobileTableCardList,
   MobileTableDetailRow,
 } from "@/components/dashboard/mobile-table-cards";
+import { OrderStatusBadge } from "@/components/dashboard/order-status-badge";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
-import type { DashboardCopy, OrderStatusKey } from "@/content/dashboard/messages";
-import { cn } from "@/lib/cn";
+import type { DashboardCopy } from "@/content/dashboard/messages";
+import { getOrdersPageCopy } from "@/content/dashboard/orders";
 import { formatOrderRef, formatUzs } from "@/lib/format";
 import { warmDashboardRoute } from "@/lib/warm-dashboard-data";
 import { normalizeOrderStatus } from "@/lib/order-status";
@@ -24,19 +27,10 @@ type RecentOrdersProps = {
   orders?: OrderListItem[] | null;
 };
 
-const statusTone: Record<OrderStatusKey, string> = {
-  new: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  confirmed: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  assembling: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  delivering: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
-};
-
-export function RecentOrders({ copy, locale: _locale, orders }: RecentOrdersProps) {
-  void _locale;
+export function RecentOrders({ copy, locale, orders }: RecentOrdersProps) {
   const router = useLocalizedRouter();
   const { recentOrders } = copy;
+  const statusLabels = useMemo(() => getOrdersPageCopy(locale).statuses, [locale]);
   const ordersHref = "/dashboard/orders";
   const warm = () => warmDashboardRoute(ordersHref);
 
@@ -109,14 +103,10 @@ export function RecentOrders({ copy, locale: _locale, orders }: RecentOrdersProp
                   <MobileTableDetailRow
                     label={recentOrders.columns.status}
                     value={
-                      <span
-                        className={cn(
-                          "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-                          statusTone[row.status],
-                        )}
-                      >
-                        {recentOrders.statuses[row.status]}
-                      </span>
+                      <OrderStatusBadge
+                        status={row.status}
+                        label={statusLabels[row.status]}
+                      />
                     }
                   />
                 </MobileTableCard>
@@ -184,14 +174,10 @@ export function RecentOrders({ copy, locale: _locale, orders }: RecentOrdersProp
                           onPointerEnter={warmRow}
                           className="flex py-5"
                         >
-                          <span
-                            className={cn(
-                              "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-                              statusTone[row.status],
-                            )}
-                          >
-                            {recentOrders.statuses[row.status]}
-                          </span>
+                          <OrderStatusBadge
+                            status={row.status}
+                            label={statusLabels[row.status]}
+                          />
                         </LocalizedLink>
                       </td>
                     </tr>

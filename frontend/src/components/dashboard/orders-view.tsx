@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Clock3, Download, X } from "lucide-react";
+import { Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { DASHBOARD_NAV_ICONS } from "@/components/dashboard/dashboard-nav";
@@ -22,6 +22,7 @@ import { TablePagination } from "@/components/dashboard/table-pagination";
 import { showToast } from "@/components/toast/toast-provider";
 import { useLocalizedRouter } from "@/components/ui/localized-link";
 import { ProductCoverThumb } from "@/components/dashboard/product-cover-thumb";
+import { OrderStatusBadge } from "@/components/dashboard/order-status-badge";
 import { TableRowsSkeleton } from "@/components/ui/skeleton";
 import { getExportModalCopy } from "@/content/dashboard/export";
 import { getFilterCopy } from "@/content/dashboard/filters";
@@ -62,24 +63,6 @@ type OrdersViewProps = {
 type MenuKey = "period" | "status" | "store" | null;
 
 const PAGE_SIZE = 6;
-
-const statusTone: Record<OrderStatusKey, string> = {
-  new: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  confirmed: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  assembling: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  delivering: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
-};
-
-const StatusIcon = {
-  new: Clock3,
-  confirmed: Clock3,
-  assembling: Clock3,
-  delivering: Clock3,
-  completed: Check,
-  cancelled: X,
-} as const;
 
 export function OrdersView({ copy, locale }: OrdersViewProps) {
   const router = useLocalizedRouter();
@@ -275,7 +258,6 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
         <>
           <MobileTableCardList>
             {paged.items.map((row) => {
-              const Icon = StatusIcon[row.status];
               const productLines = row.products.length;
               const productUnits = row.products.reduce(
                 (sum, p) => sum + p.qty,
@@ -332,19 +314,10 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                   <MobileTableDetailRow
                     label={copy.columns.status}
                     value={
-                      <span
-                        className={cn(
-                          "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                          statusTone[row.status],
-                        )}
-                      >
-                        <Icon
-                          className="h-3.5 w-3.5"
-                          strokeWidth={2.25}
-                          aria-hidden
-                        />
-                        {copy.statuses[row.status]}
-                      </span>
+                      <OrderStatusBadge
+                        status={row.status}
+                        label={copy.statuses[row.status]}
+                      />
                     }
                   />
                   <MobileTableDetailRow
@@ -382,7 +355,6 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                 </thead>
                 <tbody className="divide-y divide-border">
                   {paged.items.map((row) => {
-                    const Icon = StatusIcon[row.status];
                     const productLines = row.products.length;
                     const productUnits = row.products.reduce(
                       (sum, p) => sum + p.qty,
@@ -454,15 +426,10 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                           {copy.currencySuffix}
                         </td>
                         <td className="py-5 pr-3">
-                          <span
-                            className={cn(
-                              "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                              statusTone[row.status],
-                            )}
-                          >
-                            <Icon className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
-                            {copy.statuses[row.status]}
-                          </span>
+                          <OrderStatusBadge
+                            status={row.status}
+                            label={copy.statuses[row.status]}
+                          />
                         </td>
                         <td className="py-5 pr-4 text-xs text-muted sm:text-sm">
                           {row.date}
