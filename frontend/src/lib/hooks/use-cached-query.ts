@@ -174,6 +174,8 @@ export function useCachedQuery<T>(
     loading,
     refreshing,
     coldLoad,
+    /** Last key applied to `data` (guards charts while period/key changes in flight). */
+    queryKey: trackedKey,
     error,
     reload: () => reload({ silent: true }),
     mutate,

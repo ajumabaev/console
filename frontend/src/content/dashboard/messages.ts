@@ -116,10 +116,12 @@ export type DashboardCopy = {
     emptyTitle: string;
     emptyDescription: string;
     funnel: {
+      visitors: string;
       viewed: string;
       cart: string;
       ordered: string;
       completed: string;
+      clientsTotalSuffix: string;
     };
     bars: Array<{ label: string; percent: number }>;
   };
@@ -317,10 +319,12 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "No conversion data",
       emptyDescription: "Conversion appears after the first orders in this period.",
       funnel: {
+        visitors: "Visitors",
         viewed: "Viewed",
         cart: "Cart",
         ordered: "Checkout",
         completed: "Completed",
+        clientsTotalSuffix: "total",
       },
       bars: [],
     },
@@ -516,10 +520,12 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "Нет данных по конверсии",
       emptyDescription: "Конверсия появится после первых заказов за период.",
       funnel: {
+        visitors: "Посетители",
         viewed: "Посмотрели",
         cart: "Корзина",
         ordered: "Оформили",
         completed: "Завершено",
+        clientsTotalSuffix: "всего",
       },
       bars: [],
     },
@@ -715,10 +721,12 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       emptyTitle: "Konversiya ma’lumoti yo‘q",
       emptyDescription: "Davrdagi birinchi buyurtmalardan keyin konversiya paydo bo‘ladi.",
       funnel: {
+        visitors: "Tashrif",
         viewed: "Ko‘rildi",
         cart: "Savat",
         ordered: "Rasmiylashtirdi",
         completed: "Yakunlandi",
+        clientsTotalSuffix: "jami",
       },
       bars: [],
     },

@@ -141,7 +141,7 @@ const STATUS_KEY: Record<OrderStatus, string> = {
   new: "orderStatusProcessing",
   confirmed: "orderStatusProcessing",
   assembling: "orderStatusFulfilling",
-  delivering: "orderStatusShipped",
+  delivering: "orderStatusDelivering",
 };
 
 export function orderStatusKey(status: string): string {

@@ -177,11 +177,13 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
   const [period, setPeriod] = useState<PeriodKey>("7d");
   const reportingTz = useUserTimezone();
   const apiPeriod = period === "all" ? "90d" : period;
-  const { data: activityData } = useCachedQuery(
-    QUERY_KEYS.botActivity(apiPeriod, reportingTz),
+  const activityQueryKey = QUERY_KEYS.botActivity(apiPeriod, reportingTz);
+  const { data: activityData, queryKey: activityDataKey } = useCachedQuery(
+    activityQueryKey,
     () => fetchBotActivity(apiPeriod),
     { staleMs: 45_000 },
   );
+  const activityInSync = activityDataKey === activityQueryKey && activityData != null;
   const [periodOpen, setPeriodOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [commandStatus, setCommandStatus] = useState<"all" | BotCommandStatusKey>("all");
@@ -236,25 +238,24 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
   }, [commandQuery, commandStatus, commandRows]);
 
   const chartLabels = useMemo(() => {
+    if (!activityInSync) return null;
     const seriesChart = activityData?.charts?.[series];
     if (seriesChart?.labels && seriesChart.labels.length > 0) {
       return seriesChart.labels;
     }
     return zeroDayLabels(periodMaxDays(period) ?? 7);
-  }, [activityData?.charts, period, series]);
+  }, [activityData?.charts, activityInSync, period, series]);
 
   const chartValues = useMemo(() => {
+    if (!activityInSync || chartLabels == null) return null;
     const seriesChart = activityData?.charts?.[series];
     if (seriesChart?.values && seriesChart.values.length > 0) {
       return seriesChart.values.map((v) => Number(v) || 0);
     }
-    if (activityData == null) {
-      return null;
-    }
     return chartLabels.map(() => 0);
-  }, [activityData, activityData?.charts, chartLabels, series]);
+  }, [activityData, activityData?.charts, activityInSync, chartLabels, series]);
 
-  const activityChartReady = chartValues != null;
+  const activityChartReady = activityInSync && chartValues != null && chartLabels != null;
 
   const popularCommands = useMemo(() => {
     const items = (commandsData?.items ?? [])

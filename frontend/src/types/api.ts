@@ -857,8 +857,9 @@ export type OverviewBotSummary = {
 };
 
 export type OverviewConversionFunnelBar = {
-  key: "viewed" | "cart" | "ordered" | "completed";
+  key: "visitors" | "viewed" | "cart" | "ordered" | "completed";
   percent: number;
+  count?: number;
 };
 
 export type OverviewResponse = {
@@ -869,6 +870,7 @@ export type OverviewResponse = {
   conversion_pct: string;
   conversion_delta_pct?: string;
   conversion_funnel?: OverviewConversionFunnelBar[];
+  conversion_clients_total?: number;
 };
 
 export type BotStats = {

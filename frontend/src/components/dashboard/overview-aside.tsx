@@ -22,15 +22,17 @@ type OverviewAsideProps = {
   conversionPct?: string | null;
   conversionDeltaPct?: string | null;
   conversionFunnel?: OverviewConversionFunnelBar[] | null;
+  conversionClientsTotal?: number | null;
   /** Platform admin: hide merchant bot card + quick actions. */
   hideMerchantChrome?: boolean;
 };
 
 const ZERO_FUNNEL: OverviewConversionFunnelBar[] = [
-  { key: "viewed", percent: 0 },
-  { key: "cart", percent: 0 },
-  { key: "ordered", percent: 0 },
-  { key: "completed", percent: 0 },
+  { key: "visitors", count: 0, percent: 0 },
+  { key: "viewed", count: 0, percent: 0 },
+  { key: "cart", count: 0, percent: 0 },
+  { key: "ordered", count: 0, percent: 0 },
+  { key: "completed", count: 0, percent: 0 },
 ];
 
 export function OverviewAside({
@@ -40,6 +42,7 @@ export function OverviewAside({
   conversionPct,
   conversionDeltaPct,
   conversionFunnel,
+  conversionClientsTotal,
   hideMerchantChrome = false,
 }: OverviewAsideProps) {
   void _locale;
@@ -58,6 +61,7 @@ export function OverviewAside({
   const conversionValue = formatPercentLabel(conversionPct ?? "0");
 
   const funnelLabel = (key: OverviewConversionFunnelBar["key"]) => {
+    if (key === "visitors") return conversion.funnel.visitors;
     if (key === "viewed") return conversion.funnel.viewed;
     if (key === "cart") return conversion.funnel.cart;
     if (key === "ordered") return conversion.funnel.ordered;
@@ -230,9 +234,17 @@ export function OverviewAside({
                 <li key={bar.key}>
                   <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
                     <span className="text-muted">{label}</span>
-                    <span className="font-medium tabular-nums text-ink">
-                      {bar.percent}%
-                    </span>
+                    <div className="flex items-center gap-2">
+                      {bar.key === "visitors" ? (
+                        <span className="tabular-nums text-muted">
+                          {bar.count ?? 0} · {conversionClientsTotal ?? 0}{" "}
+                          {conversion.funnel.clientsTotalSuffix}
+                        </span>
+                      ) : null}
+                      <span className="font-medium tabular-nums text-ink">
+                        {bar.percent}%
+                      </span>
+                    </div>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-inset">
                     <div

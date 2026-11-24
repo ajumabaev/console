@@ -47,11 +47,13 @@ const EMPTY_OVERVIEW: OverviewResponse = {
   conversion_pct: "0",
   conversion_delta_pct: "0%",
   conversion_funnel: [
-    { key: "viewed", percent: 0 },
-    { key: "cart", percent: 0 },
-    { key: "ordered", percent: 0 },
-    { key: "completed", percent: 0 },
+    { key: "visitors", count: 0, percent: 0 },
+    { key: "viewed", count: 0, percent: 0 },
+    { key: "cart", count: 0, percent: 0 },
+    { key: "ordered", count: 0, percent: 0 },
+    { key: "completed", count: 0, percent: 0 },
   ],
+  conversion_clients_total: 0,
 };
 
 export function OverviewView({ copy, locale }: OverviewViewProps) {
@@ -102,6 +104,7 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
       conversionPct={display?.conversion_pct ?? null}
       conversionDeltaPct={display?.conversion_delta_pct ?? null}
       conversionFunnel={display?.conversion_funnel ?? []}
+      conversionClientsTotal={display?.conversion_clients_total ?? null}
     />
   );
 

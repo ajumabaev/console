@@ -978,6 +978,23 @@ def _count_store_visitors(
     )
 
 
+def _count_distinct_order_customers(
+    store_id: int,
+    *,
+    since=None,
+    until=None,
+    status: str | None = None,
+) -> int:
+    qs = Order.objects.filter(store_id=store_id).exclude(customer_id__isnull=True)
+    if status:
+        qs = qs.filter(status=status)
+    if since is not None:
+        qs = qs.filter(created_at__gte=since)
+    if until is not None:
+        qs = qs.filter(created_at__lt=until)
+    return qs.values("customer_id").distinct().count()
+
+
 def _count_orders(
     store_id: int,
     *,
@@ -1032,50 +1049,57 @@ def _conversion_funnel_window(
     *,
     since=None,
     until=None,
+    clients_total: int = 0,
 ) -> tuple[str, Decimal, list[dict[str, Any]]]:
+    """Calendar-window funnel: visitors → viewed → cart → ordered → completed (unique customers)."""
+    visitors_n = _count_store_visitors(store_id, since=since, until=until)
+
     kinds = [
         CustomerActivity.Kind.PRODUCT_VIEWED,
         CustomerActivity.Kind.CART_ADDED,
-        CustomerActivity.Kind.ORDER_CREATED,
     ]
     by_kind = _unique_activity_customers_by_kind(store_id, kinds, since=since, until=until)
     viewed_n = by_kind.get(CustomerActivity.Kind.PRODUCT_VIEWED, 0)
     cart_n = by_kind.get(CustomerActivity.Kind.CART_ADDED, 0)
-    ordered_customers_n = by_kind.get(CustomerActivity.Kind.ORDER_CREATED, 0)
-
-    orders_placed_n = _count_orders(store_id, since=since, until=until)
-    completed_orders_n = _count_orders(
+    ordered_n = _count_distinct_order_customers(store_id, since=since, until=until)
+    completed_n = _count_distinct_order_customers(
         store_id,
         since=since,
         until=until,
         status=Order.Status.COMPLETED,
     )
 
-    # Headline + «Завершено»: share of orders completed in the period (not buyers/viewers).
-    conversion, conversion_num = _format_conversion_pct(
-        completed_orders_n,
-        orders_placed_n,
-    )
-    if viewed_n == 0 and orders_placed_n == 0:
-        return conversion, conversion_num, []
+    # Headline: unique completed buyers ÷ today's store visitors.
+    conversion, conversion_num = _format_conversion_pct(completed_n, visitors_n)
+
+    visitor_base = clients_total if clients_total > 0 else 0
+    funnel_base = visitors_n
 
     funnel = [
-        {"key": "viewed", "percent": 100 if viewed_n > 0 else 0},
+        {
+            "key": "visitors",
+            "count": visitors_n,
+            "percent": _funnel_stage_percent(visitors_n, visitor_base),
+        },
+        {
+            "key": "viewed",
+            "count": viewed_n,
+            "percent": _funnel_stage_percent(viewed_n, funnel_base),
+        },
         {
             "key": "cart",
-            "percent": _funnel_stage_percent(cart_n, viewed_n) if viewed_n > 0 else 0,
+            "count": cart_n,
+            "percent": _funnel_stage_percent(cart_n, funnel_base),
         },
         {
             "key": "ordered",
-            "percent": (
-                _funnel_stage_percent(ordered_customers_n, viewed_n)
-                if viewed_n > 0
-                else (100 if orders_placed_n > 0 else 0)
-            ),
+            "count": ordered_n,
+            "percent": _funnel_stage_percent(ordered_n, funnel_base),
         },
         {
             "key": "completed",
-            "percent": _funnel_stage_percent(completed_orders_n, orders_placed_n),
+            "count": completed_n,
+            "percent": _funnel_stage_percent(completed_n, funnel_base),
         },
     ]
     return conversion, conversion_num, funnel
@@ -1154,14 +1178,18 @@ def get_overview(
     recent = list(_orders_base_qs(store.id).order_by("-created_at", "-id")[:5])
     bot = StoreBot.objects.filter(store_id=store.id).first()
 
-    _period_conversion, _conversion_num, conversion_funnel = _conversion_funnel_window(
-        store.id, since=since, until=until
-    )
-    today_conversion, today_conversion_num, _ = _conversion_funnel_window(
-        store.id, since=today_since, until=today_until
+      # Conversion card = calendar today (headline + funnel); sales chart stays on selected period.
+    today_conversion, today_conversion_num, conversion_funnel = _conversion_funnel_window(
+        store.id,
+        since=today_since,
+        until=today_until,
+        clients_total=customers_total_today,
     )
     _y_conversion, y_conversion_num, _ = _conversion_funnel_window(
-        store.id, since=y_since, until=y_until
+        store.id,
+        since=y_since,
+        until=y_until,
+        clients_total=customers_total_yesterday,
     )
     conversion_delta = pct_delta(today_conversion_num, y_conversion_num)
 
@@ -1194,5 +1222,6 @@ def get_overview(
         "conversion_pct": today_conversion,
         "conversion_delta_pct": conversion_delta,
         "conversion_funnel": conversion_funnel,
+        "conversion_clients_total": customers_total_today,
         "reporting_timezone": str(reporting_tz.key),
     }
