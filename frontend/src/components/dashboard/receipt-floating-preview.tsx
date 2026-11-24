@@ -11,7 +11,9 @@ type ReceiptFloatingPreviewProps = {
   open: boolean;
   src: string | null;
   loading?: boolean;
+  imageError?: boolean;
   onClose: () => void;
+  onImageError?: () => void;
   closeLabel: string;
 };
 
@@ -19,7 +21,9 @@ export function ReceiptFloatingPreview({
   open,
   src,
   loading = false,
+  imageError = false,
   onClose,
+  onImageError,
   closeLabel,
 }: ReceiptFloatingPreviewProps) {
   useEffect(() => {
@@ -70,6 +74,13 @@ export function ReceiptFloatingPreview({
         >
           <Loader2 className="h-8 w-8 animate-spin text-ink" aria-hidden />
         </div>
+      ) : imageError ? (
+        <div
+          className="pointer-events-auto rounded-card bg-surface px-6 py-4 text-sm text-muted"
+          onClick={(event) => event.stopPropagation()}
+        >
+          Preview unavailable
+        </div>
       ) : (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -77,6 +88,7 @@ export function ReceiptFloatingPreview({
           alt=""
           className="pointer-events-auto relative max-h-[min(88dvh,calc(100dvh-2rem))] max-w-[min(100%,42rem)] object-contain"
           onClick={(event) => event.stopPropagation()}
+          onError={() => onImageError?.()}
         />
       )}
     </div>,

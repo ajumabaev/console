@@ -167,3 +167,9 @@ jobs:
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           bash scripts/vps-deploy.sh
           docker logout ghcr.io >/dev/null 2>&1 || true
+
+          if [ -f deploy/install-vps-disk-cron.sh ]; then
+            echo "[deploy] ensure disk maintenance cron"
+            chmod +x deploy/vps-disk-maintenance.sh deploy/install-vps-disk-cron.sh
+            sudo bash deploy/install-vps-disk-cron.sh "$APP_DIR"
+          fi

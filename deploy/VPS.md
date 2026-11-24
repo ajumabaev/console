@@ -47,11 +47,12 @@ After merge: **Actions → VPS ops** → `recover_stack` + `recreate_backend`.
 
 Daily **04:15 UTC**: truncate large docker logs, vacuum journal, and **prune unused images** when disk ≥70% or on Sundays.
 
-**One-time install** (SSH root):
+`/opt/apps/storebox` is **not a git clone** on prod — `deploy/` is rsync’d from GitHub Actions on each deploy.
+
+**One-time install** (SSH root, after deploy syncs scripts):
 
 ```bash
 cd /opt/apps/storebox
-git pull   # or after deploy
 sudo bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
 sudo bash deploy/vps-disk-maintenance.sh   # test run
 tail /var/log/storebox-disk-maintenance.log

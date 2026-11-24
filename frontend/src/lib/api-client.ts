@@ -279,13 +279,14 @@ export async function apiFetchBlob(
     );
   }
 
-  const raw = await res.blob();
+  const buffer = await res.arrayBuffer();
   const headerType =
     (res.headers.get("Content-Type") || "").split(";")[0]?.trim() ?? "";
+  const sniffed = sniffImageMime(buffer);
   const type =
-    (raw.type && raw.type !== "application/octet-stream"
-      ? raw.type
-      : headerType) || "image/jpeg";
+    sniffed ||
+    (headerType.startsWith("image/") ? headerType : "") ||
+    "image/jpeg";
   if (!type.startsWith("image/")) {
     throw new ApiError(
       "Could not load image",
@@ -293,8 +294,35 @@ export async function apiFetchBlob(
       res.status,
     );
   }
-  if (raw.type === type) return raw;
-  return new Blob([await raw.arrayBuffer()], { type });
+  return new Blob([buffer], { type });
+}
+
+function sniffImageMime(buffer: ArrayBuffer): string | null {
+  const b = new Uint8Array(buffer.byteLength >= 16 ? buffer.slice(0, 16) : buffer);
+  if (b.length >= 2 && b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";
+  if (
+    b.length >= 8 &&
+    b[0] === 0x89 &&
+    b[1] === 0x50 &&
+    b[2] === 0x4e &&
+    b[3] === 0x47
+  ) {
+    return "image/png";
+  }
+  if (
+    b.length >= 12 &&
+    b[0] === 0x52 &&
+    b[1] === 0x49 &&
+    b[2] === 0x46 &&
+    b[3] === 0x46 &&
+    b[8] === 0x57 &&
+    b[9] === 0x45 &&
+    b[10] === 0x42 &&
+    b[11] === 0x50
+  ) {
+    return "image/webp";
+  }
+  return null;
 }
 
 function mergeCookieHeader(

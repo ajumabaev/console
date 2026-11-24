@@ -239,13 +239,46 @@ export function orderPaymentReceiptApiPath(orderId: number): string {
   return `/api/orders/${orderId}/payment/receipt`;
 }
 
-/** Authenticated payment receipt image — object URL (caller must revoke on unmount). */
+async function blobToDisplayDataUrl(blob: Blob): Promise<string> {
+  if (typeof createImageBitmap !== "undefined") {
+    try {
+      const bitmap = await createImageBitmap(blob);
+      bitmap.close();
+    } catch {
+      throw new ApiError(
+        "Could not load payment receipt",
+        "RECEIPT_NOT_FOUND",
+        404,
+      );
+    }
+  }
+  return await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = reader.result;
+      if (typeof result === "string" && result.startsWith("data:image/")) {
+        resolve(result);
+        return;
+      }
+      reject(
+        new ApiError("Could not load payment receipt", "RECEIPT_NOT_FOUND", 404),
+      );
+    };
+    reader.onerror = () =>
+      reject(
+        new ApiError("Could not load payment receipt", "RECEIPT_NOT_FOUND", 404),
+      );
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Authenticated payment receipt — data URL for stable <img> (no blob revoke races). */
 export async function fetchOrderPaymentReceiptObjectUrl(
   orderId: number,
 ): Promise<string> {
   const path = orderPaymentReceiptApiPath(orderId);
   const blob = await apiFetchBlob(path);
-  return URL.createObjectURL(blob);
+  return blobToDisplayDataUrl(blob);
 }
 
 /** Authenticated receipt download (HTML attachment from billing API). */

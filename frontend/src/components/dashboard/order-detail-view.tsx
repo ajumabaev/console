@@ -254,6 +254,7 @@ export function OrderDetailView({
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
   const [receiptImageSrc, setReceiptImageSrc] = useState<string | null>(null);
   const [receiptLoading, setReceiptLoading] = useState(false);
+  const [receiptImageError, setReceiptImageError] = useState(false);
   const [deliveryEditor, setDeliveryEditor] = useState<"edit" | "complete" | null>(
     null,
   );
@@ -275,19 +276,15 @@ export function OrderDetailView({
     setPendingCompleteDelivery(null);
     setDeliverySaving(false);
     setReceiptPreviewOpen(false);
-    setReceiptImageSrc((prev) => {
-      if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-      return null;
-    });
+    setReceiptImageSrc(null);
+    setReceiptImageError(false);
     setReceiptLoading(false);
   }, [orderId]);
 
   useEffect(() => {
     if (!data?.payment?.has_receipt) {
-      setReceiptImageSrc((prev) => {
-        if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-        return null;
-      });
+      setReceiptImageSrc(null);
+      setReceiptImageError(false);
       setReceiptPreviewOpen(false);
       setReceiptLoading(false);
       return;
@@ -295,24 +292,14 @@ export function OrderDetailView({
 
     let cancelled = false;
     setReceiptLoading(true);
+    setReceiptImageError(false);
     void fetchOrderPaymentReceiptObjectUrl(orderId)
       .then((url) => {
-        if (cancelled) {
-          URL.revokeObjectURL(url);
-          return;
-        }
-        setReceiptImageSrc((prev) => {
-          if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-          return url;
-        });
+        if (cancelled) return;
+        setReceiptImageSrc(url);
       })
       .catch(() => {
-        if (!cancelled) {
-          setReceiptImageSrc((prev) => {
-            if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-            return null;
-          });
-        }
+        if (!cancelled) setReceiptImageSrc(null);
       })
       .finally(() => {
         if (!cancelled) setReceiptLoading(false);
@@ -326,14 +313,12 @@ export function OrderDetailView({
   const openPaymentReceipt = useCallback(async () => {
     if (!data?.payment?.has_receipt) return;
     setReceiptPreviewOpen(true);
+    setReceiptImageError(false);
     if (receiptImageSrc || receiptLoading) return;
     setReceiptLoading(true);
     try {
       const url = await fetchOrderPaymentReceiptObjectUrl(orderId);
-      setReceiptImageSrc((prev) => {
-        if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
-        return url;
-      });
+      setReceiptImageSrc(url);
     } catch {
       setReceiptPreviewOpen(false);
       showToast(copy.loadFailed, "error");
@@ -347,12 +332,6 @@ export function OrderDetailView({
     receiptImageSrc,
     receiptLoading,
   ]);
-
-  useEffect(() => {
-    return () => {
-      if (receiptImageSrc?.startsWith("blob:")) URL.revokeObjectURL(receiptImageSrc);
-    };
-  }, [receiptImageSrc]);
 
   const statusAtByKey = useMemo(() => {
     const map = new Map<string, string>();
@@ -745,6 +724,8 @@ export function OrderDetailView({
         open={receiptPreviewOpen}
         src={receiptImageSrc}
         loading={receiptLoading}
+        imageError={receiptImageError}
+        onImageError={() => setReceiptImageError(true)}
         onClose={() => setReceiptPreviewOpen(false)}
         closeLabel={copy.actions.cancel}
       />
