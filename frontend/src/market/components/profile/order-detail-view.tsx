@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 
 import { PaymentMethodRow } from "@/market/components/checkout/payment-method-row";
-import { Cover } from "@/market/components/media/cover";
+import { ProductImage } from "@/market/components/media/product-image";
 import { PickupCodeSheet } from "@/market/components/orders/pickup-code-sheet";
 import { useSiteConfig } from "@/market/components/site-config-provider";
 import { showToast } from "@/market/components/toast/toast-provider";
@@ -308,13 +308,12 @@ export function OrderDetailView({ order }: { order: Order }) {
                       index === order.items.length - 1 && "pb-0",
                     )}
                   >
-                    <div className="relative aspect-square w-[4.25rem] shrink-0 overflow-hidden rounded-card bg-stone">
-                      {src ? (
-                        <Cover src={src} alt={item.name} sizes="68px" />
-                      ) : (
-                        <div className="h-full w-full bg-stone" />
-                      )}
-                    </div>
+                    <ProductImage
+                      src={src}
+                      alt={item.name}
+                      sizes="68px"
+                      className="w-[4.25rem] shrink-0 rounded-card"
+                    />
                     <div className="min-w-0 flex-1 py-0.5">
                       {slug ? (
                         <LocalizedLink

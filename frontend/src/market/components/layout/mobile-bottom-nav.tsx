@@ -289,7 +289,7 @@ const ctaClassName = cn(
   "bg-cta text-sm font-semibold text-[var(--on-cta)]",
   "transition hover:opacity-90",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
-  "disabled:pointer-events-none disabled:opacity-60",
+  "disabled:pointer-events-none disabled:opacity-50",
 );
 
 const secondaryClassName = cn(

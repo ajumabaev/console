@@ -79,7 +79,15 @@ export function invalidateQueryCache(prefixOrKey?: string): void {
 export function isQueryCacheFresh(key: string, staleMs: number): boolean {
   const hit = getBucket().store.get(key);
   if (!hit) return false;
+  if (hit.updatedAt <= 0) return false;
+  if (!Number.isFinite(staleMs) || staleMs === Infinity) return true;
   return Date.now() - hit.updatedAt < staleMs;
+}
+
+/** `markQueryCacheStale` sets `updatedAt` to 0 — triggers revalidate in on-invalidate mode. */
+export function isQueryCacheInvalidated(key: string): boolean {
+  const hit = getBucket().store.get(key);
+  return Boolean(hit && hit.updatedAt <= 0);
 }
 
 export async function fetchQueryCache<T>(key: string, fetcher: () => Promise<T>): Promise<T> {

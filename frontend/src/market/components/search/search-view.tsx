@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ProductCard } from "@/market/components/catalog/product-card";
 import { SearchRefineDrawer } from "@/market/components/search/search-refine-drawer";
 import { EmptyState } from "@/market/components/ui/empty-state";
+import { QueryErrorView } from "@/market/components/ui/query-error-view";
 import { InfiniteScrollAnchor } from "@/market/components/ui/infinite-scroll-anchor";
 import { PaginationSpinner } from "@/market/components/ui/spinner";
 import { SearchResultsSkeleton } from "@/market/components/ui/skeleton";
@@ -121,11 +122,13 @@ export function SearchView({
     [pickedCategories, colors, inStock, query, searching, sizes, sort],
   );
 
-  const { items, total, loading, loadingMore, hasMore, sentinelRef } = useInfinitePagedQuery<ProductCardData>({
+  const { items, total, loading, loadingMore, hasMore, sentinelRef, error, reload } =
+    useInfinitePagedQuery<ProductCardData>({
     key,
     pageSize: searching ? CATALOG_PAGE_SIZE : MOST_DESIRED_COUNT,
+    revalidate: searching ? "ttl" : "on-invalidate",
     staleMs: 60_000,
-    refetchOnMount: !matchesInitial || initial.items.length === 0,
+    refetchOnMount: searching ? !matchesInitial || initial.items.length === 0 : true,
     initialData:
       matchesInitial && initial.items.length > 0
         ? {
@@ -140,6 +143,18 @@ export function SearchView({
 
   const desiredItems = searching ? items : items.slice(0, MOST_DESIRED_COUNT);
   const showSkeleton = loading && desiredItems.length === 0;
+  const showQueryError = Boolean(error) && desiredItems.length === 0 && !loading;
+
+  if (showQueryError) {
+    return (
+      <QueryErrorView
+        error={error}
+        onRetry={() => {
+          void reload();
+        }}
+      />
+    );
+  }
 
   return (
     <>

@@ -2,7 +2,7 @@
 
 import { Trash } from "@phosphor-icons/react";
 
-import { Cover } from "@/market/components/media/cover";
+import { ProductImage } from "@/market/components/media/product-image";
 import { QuantityStepper } from "@/market/components/cart/quantity-stepper";
 import { CheckboxButton } from "@/market/components/ui/checkbox";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
@@ -77,13 +77,7 @@ export function CartItemCard({
     >
       <div className="flex gap-3.5">
         <div className="relative w-[5.25rem] shrink-0">
-          <div className="relative aspect-square overflow-hidden rounded-card bg-stone">
-            {src ? (
-              <Cover src={src} alt={item.name} sizes="84px" />
-            ) : (
-              <div className="h-full w-full bg-stone" />
-            )}
-          </div>
+          <ProductImage src={src} alt={item.name} sizes="84px" className="rounded-card" />
           <div
             className="absolute left-1.5 top-1.5 z-10"
             onClick={(event) => event.stopPropagation()}

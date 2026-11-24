@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 
 import { ProductCard } from "@/market/components/catalog/product-card";
 import { EmptyState } from "@/market/components/ui/empty-state";
+import { QueryErrorView } from "@/market/components/ui/query-error-view";
 import { InfiniteScrollAnchor } from "@/market/components/ui/infinite-scroll-anchor";
 import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { ProductCardSkeleton } from "@/market/components/ui/skeleton";
@@ -50,11 +51,12 @@ export function CatalogView({
     [categorySlug],
   );
 
-  const { items, loading, loadingMore, hasMore, sentinelRef } = useInfinitePagedQuery<ProductCardData>({
+  const { items, loading, loadingMore, hasMore, sentinelRef, error, reload } =
+    useInfinitePagedQuery<ProductCardData>({
     key,
     pageSize: CATALOG_PAGE_SIZE,
-    staleMs: 60_000,
-    refetchOnMount: false,
+    revalidate: "on-invalidate",
+    refetchOnMount: true,
     initialData:
       initial.items.length > 0 || Number(initial.total) > 0
         ? { items: initial.items, total: initial.total, page: initial.page || 1 }
@@ -67,6 +69,7 @@ export function CatalogView({
   /** Chips only make sense with a real choice — hide until at least two categories. */
   const showCategoryChips = categories.length >= 2;
   const showSkeleton = loading && items.length === 0;
+  const showQueryError = Boolean(error) && items.length === 0 && !loading;
 
   useEffect(() => {
     if (!categorySlug) return;
@@ -99,6 +102,17 @@ export function CatalogView({
     const left = nav.scrollLeft + (chipRect.left - navRect.left) - (nav.clientWidth - chipRect.width) / 2;
     nav.scrollTo({ left: Math.max(0, left), behavior: "instant" });
   }, [categorySlug, chips.length, showCategoryChips]);
+
+  if (showQueryError) {
+    return (
+      <QueryErrorView
+        error={error}
+        onRetry={() => {
+          void reload();
+        }}
+      />
+    );
+  }
 
   return (
     <main className="flex min-h-[var(--app-height)] flex-col bg-cream pt-[calc(env(safe-area-inset-top,0px)+var(--tg-safe-top,0px))]">

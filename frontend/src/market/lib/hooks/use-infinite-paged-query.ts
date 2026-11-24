@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { registerPagedQueryMemoryClear } from "@/market/lib/account-local-state";
 import {
   isQueryCacheFresh,
+  isQueryCacheInvalidated,
   peekQueryCache,
   fetchQueryCache,
   writeQueryCache,
@@ -66,6 +67,7 @@ type Options<T> = {
   loadMoreEnabled?: boolean;
   staleMs?: number;
   refetchOnMount?: boolean;
+  revalidate?: "ttl" | "on-invalidate";
   initialData?: CacheShape<T>;
   fetchPage: (page: number, pageSize: number) => Promise<PagedResult<T>>;
   getItemId: (item: T) => string | number;
@@ -81,6 +83,7 @@ export function useInfinitePagedQuery<T>({
   loadMoreEnabled = true,
   staleMs = 60_000,
   refetchOnMount = true,
+  revalidate = "ttl",
   initialData,
   fetchPage,
   getItemId,
@@ -116,6 +119,7 @@ export function useInfinitePagedQuery<T>({
   const idRef = useRef(getItemId);
   const pageSizeRef = useRef(pageSize);
   const staleMsRef = useRef(staleMs);
+  const revalidateRef = useRef(revalidate);
   const refetchOnMountRef = useRef(refetchOnMount);
   const loadMoreEnabledRef = useRef(loadMoreEnabled);
 
@@ -128,6 +132,7 @@ export function useInfinitePagedQuery<T>({
   idRef.current = getItemId;
   pageSizeRef.current = pageSize;
   staleMsRef.current = staleMs;
+  revalidateRef.current = revalidate;
   refetchOnMountRef.current = refetchOnMount;
   loadMoreEnabledRef.current = loadMoreEnabled;
 
@@ -239,7 +244,11 @@ export function useInfinitePagedQuery<T>({
     if (hit) {
       applyCache(hit);
       if (!refetchOnMountRef.current) return;
-      if (isQueryCacheFresh(key, staleMsRef.current)) return;
+      const must =
+        revalidateRef.current === "on-invalidate"
+          ? isQueryCacheInvalidated(key)
+          : !isQueryCacheFresh(key, staleMsRef.current);
+      if (!must) return;
       void reload().catch(() => undefined);
       return;
     }

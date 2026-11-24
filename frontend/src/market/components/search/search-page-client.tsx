@@ -32,13 +32,13 @@ export function SearchPageClient() {
   const { data: nav, loading: navLoading } = useCachedQuery<CatalogNav>(
     `nav:${locale}`,
     () => apiFetch<CatalogNav>("/catalog/nav"),
-    { staleMs: 120_000 },
+    { revalidate: "on-invalidate" },
   );
 
   const { data: meta, loading: metaLoading } = useCachedQuery<SearchMeta>(
     `search:meta:${locale}`,
     () => apiFetch<SearchMeta>("/catalog/search-meta"),
-    { staleMs: 120_000 },
+    { revalidate: "on-invalidate" },
   );
 
   const cold = !cachedDesired && !nav && (navLoading || metaLoading);

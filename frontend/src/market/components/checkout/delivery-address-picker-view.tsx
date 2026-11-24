@@ -10,7 +10,10 @@ import { useSiteConfig } from "@/market/components/site-config-provider";
 import { EmptyState } from "@/market/components/ui/empty-state";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { cn } from "@/market/lib/cn";
-import { saveDeliveryAddressDraft } from "@/market/lib/delivery-address-draft";
+import {
+  peekDeliveryAddressDraft,
+  saveDeliveryAddressDraft,
+} from "@/market/lib/delivery-address-draft";
 import { geocodePlace } from "@/market/lib/delivery";
 import { consumeDeliveryMapFocus } from "@/market/lib/delivery-map-focus";
 import { readDeliveryAddress } from "@/market/lib/delivery-selection";
@@ -99,12 +102,18 @@ export function DeliveryAddressPickerView() {
   const onDeliverHere = useCallback(() => {
     if (!center || !addressLabel.trim() || resolving) return;
     const line1 = addressLabel.trim();
+    const prev = readDeliveryAddress() || peekDeliveryAddressDraft();
     saveDeliveryAddressDraft({
       label: line1,
       line1,
       city: cityFromLabel(line1),
       lat: center.lat,
       lng: center.lng,
+      apartment: prev?.apartment,
+      entrance: prev?.entrance,
+      floor: prev?.floor,
+      intercom: prev?.intercom,
+      courier_comment: prev?.courier_comment,
     });
     router.push("/checkout/delivery/details");
   }, [addressLabel, center, resolving, router]);

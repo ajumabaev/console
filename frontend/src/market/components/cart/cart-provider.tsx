@@ -32,7 +32,7 @@ import {
   type CartPayload,
 } from "@/market/lib/cart";
 import { normalizeCartPayload } from "@/market/lib/money";
-import { markQueryCacheStale } from "@/market/lib/query-cache";
+import { invalidateCatalogCache } from "@/market/lib/cache-invalidation";
 
 /** Idle before syncing coalesced intents to the backend. */
 const SYNC_IDLE_MS = 700;
@@ -143,6 +143,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const flushPromiseRef = useRef<Promise<void> | null>(null);
   const pathFlushSkip = useRef(true);
   const accountScopeRef = useRef<string | null | undefined>(undefined);
+  const cartLoadedOnce = useRef(false);
 
   cartRef.current = cart;
 
@@ -275,7 +276,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
             qtyDesired.current.set(serverLine.id, desiredAfter);
           }
           commitFromServer(next);
-          markQueryCacheStale("catalog:");
+          invalidateCatalogCache();
         } catch {
           // Re-queue failed add so a later flush / refresh can recover UI from server.
           pendingAdds.current.set(add.variantId, { ...add, quantity });
@@ -372,7 +373,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
         cartRef.current = cached;
         setCartState(cached);
       }
-      if (active) setLoading(true);
+      const hardLoad = swappedOrOut || !cartLoadedOnce.current;
+      if (active && hardLoad && !cached) {
+        setLoading(true);
+      } else if (active && hardLoad && cached) {
+        // Stale-while-revalidate: keep list visible, refresh quietly.
+        setLoading(false);
+      } else if (active && !hardLoad) {
+        setLoading(false);
+      }
       try {
         // Flush guest intents before binding to Telegram account (server merges cookie → user cart).
         if ((loggedIn || !switched) && hasPendingWork()) {
@@ -385,7 +394,10 @@ export function CartProvider({ children }: { children: ReactNode }) {
       } catch {
         if (active && !hasPendingWork()) commitCart(EMPTY_CART);
       } finally {
-        if (active) setLoading(false);
+        if (active) {
+          setLoading(false);
+          cartLoadedOnce.current = true;
+        }
       }
     };
 

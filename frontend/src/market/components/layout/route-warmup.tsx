@@ -43,6 +43,7 @@ export function RouteWarmup() {
       }
       void warmAppData(locale, {
         userId,
+        light: tgMobile,
         onCategories: tgMobile
           ? undefined
           : (slugs) => {

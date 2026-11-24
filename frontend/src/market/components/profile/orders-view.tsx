@@ -4,7 +4,7 @@ import { Package } from "@phosphor-icons/react";
 import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/market/components/auth/auth-provider";
-import { Cover } from "@/market/components/media/cover";
+import { ProductImage } from "@/market/components/media/product-image";
 import { PickupCodeSheet } from "@/market/components/orders/pickup-code-sheet";
 import { EmptyState } from "@/market/components/ui/empty-state";
 import { InfiniteScrollAnchor } from "@/market/components/ui/infinite-scroll-anchor";
@@ -15,6 +15,7 @@ import { mediaUrl } from "@/market/lib/catalog";
 import { cn } from "@/market/lib/cn";
 import { formatMoney } from "@/market/lib/format";
 import { useInfinitePagedQuery } from "@/market/lib/hooks/use-infinite-paged-query";
+import { isQueryCacheFresh, peekQueryCache } from "@/market/lib/query-cache";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
 import { fetchOrder, fetchOrders, formatOrderDate, isOrderPickupReady, orderStatusKey, type Order } from "@/market/lib/orders";
 import { useClientLocale } from "@/market/lib/use-client-locale";
@@ -66,19 +67,27 @@ export function OrdersView() {
     enabled: authReady,
     pageSize: PAGE_SIZE,
     staleMs: 30_000,
-    refetchOnMount: true,
+    refetchOnMount: false,
+    revalidate: "ttl",
     fetchPage,
     getItemId: (order) => order.id,
   });
 
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady || !accountId) return;
+    const cacheKey = `orders:${accountId}:${tab}`;
     const onVisible = () => {
-      if (document.visibilityState === "visible") void reload();
+      if (document.visibilityState !== "visible") return;
+      const hit = peekQueryCache<{ items: Order[]; total: number }>(cacheKey);
+      if (!hit) {
+        void reload();
+        return;
+      }
+      if (!isQueryCacheFresh(cacheKey, 30_000)) void reload();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [authReady, reload]);
+  }, [accountId, authReady, reload, tab]);
 
   // Guest / no Telegram identity: empty state (not infinite skeleton).
   const showSkeleton = (!bootReady || (authReady && loading)) && items.length === 0;
@@ -216,16 +225,13 @@ function OrderCard({ order: initial }: { order: Order }) {
               {order.items.map((item, index) => {
                 const src = mediaUrl(item.snapshot?.cover ?? undefined);
                 return (
-                  <div
+                  <ProductImage
                     key={`${item.sku}-${index}`}
-                    className="relative aspect-square w-[3.75rem] shrink-0 overflow-hidden rounded-card bg-stone"
-                  >
-                    {src ? (
-                      <Cover src={src} alt={item.name} sizes="60px" />
-                    ) : (
-                      <div className="h-full w-full bg-stone" />
-                    )}
-                  </div>
+                    src={src}
+                    alt={item.name}
+                    sizes="60px"
+                    className="w-[3.75rem] shrink-0 rounded-card"
+                  />
                 );
               })}
             </div>

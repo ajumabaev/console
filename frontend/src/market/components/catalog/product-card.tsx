@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-import { Cover } from "@/market/components/media/cover";
+import { ProductImage } from "@/market/components/media/product-image";
 import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { ProductCardSkeleton } from "@/market/components/ui/skeleton";
 import { mediaUrl, type ProductCard as ProductCardData } from "@/market/lib/catalog";
@@ -56,13 +56,14 @@ export function ProductCard({
       onTouchStart={warmHero}
     >
       <LocalizedLink href={`/product/${product.slug}`} className="block min-w-0" prefetch>
-        <div className="relative aspect-square overflow-hidden rounded-card bg-surface">
-          {src ? (
-            <Cover src={src} alt={product.name} sizes="(min-width: 768px) 30vw, 50vw" quality={75} />
-          ) : (
-            <div className="h-full w-full bg-stone" />
-          )}
-        </div>
+        <ProductImage
+          src={src}
+          alt={product.name}
+          sizes="(min-width: 768px) 30vw, 50vw"
+          quality={75}
+          className="rounded-card"
+          emptyClassName="bg-surface"
+        />
         <div className="mt-3 space-y-1 text-left sm:mt-4 sm:space-y-1.5">
           {amount !== "0" ? (
             <p className="font-display text-[15px] font-bold leading-snug tracking-tight text-ink sm:text-[16px]">

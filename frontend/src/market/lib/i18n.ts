@@ -207,7 +207,7 @@ export const dictionaries: Record<"en" | "ru" | "uz", Record<string, string>> = 
     deliveryIntercom: "Door code",
     deliveryCourierComment: "Note for courier",
     deliveryCourierCommentHelp:
-      "Tip: a short note helps the courier find you faster — door color, landmark, or “call at the gate.”",
+      "Any hint that helps the courier — for example, “entrance across from the pharmacy” or “building next to the café.”",
     deliverySaveAddress: "Save",
     deliveryMapFallbackHint: "Use search to choose a delivery address",
     orderIdLabel: "Order ID",
@@ -645,7 +645,7 @@ export const dictionaries: Record<"en" | "ru" | "uz", Record<string, string>> = 
     deliveryIntercom: "Домофон",
     deliveryCourierComment: "Комментарий для курьера",
     deliveryCourierCommentHelp:
-      "Совет: короткая подсказка поможет курьеру быстрее найти вас — цвет двери, ориентир или «позвоните у ворот».",
+      "Любая подсказка, которая поможет курьеру. Например, «подъезд напротив аптеки» или «дом рядом с кофейней»",
     deliverySaveAddress: "Сохранить",
     deliveryMapFallbackHint: "Используйте поиск, чтобы выбрать адрес доставки",
     orderIdLabel: "ID заказа",
@@ -1084,7 +1084,7 @@ export const dictionaries: Record<"en" | "ru" | "uz", Record<string, string>> = 
     deliveryIntercom: "Domofon",
     deliveryCourierComment: "Kuryer uchun izoh",
     deliveryCourierCommentHelp:
-      "Maslahat: qisqa eslatma kuryerga tezroq topishga yordam beradi — eshik rangi, orientir yoki «darvozada qoʻngʻiroq qiling».",
+      "Kuryerga yordam beradigan har qanday eslatma. Masalan, «dorixonaga qarama-qarshi kirish» yoki «qahvaxonaning yonidagi uy».",
     deliverySaveAddress: "Saqlash",
     deliveryMapFallbackHint: "Yetkazib berish manzilini qidiruv orqali tanlang",
     orderIdLabel: "Buyurtma ID",

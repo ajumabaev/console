@@ -16,8 +16,17 @@ export function AppHeader() {
   const t = dictionaries[locale];
   const routeTitle = resolveAppHeaderTitle(pathname, t);
   const titleState = useHeaderTitleState();
-  const title = titleState.mode === "title" ? titleState.title : routeTitle;
+  const title =
+    titleState.mode === "title"
+      ? titleState.title
+      : titleState.mode === "idle"
+        ? routeTitle
+        : null;
   const titleLoading = titleState.mode === "loading";
+
+  if (!titleLoading && !(title || "").trim()) {
+    return null;
+  }
 
   return (
     <header

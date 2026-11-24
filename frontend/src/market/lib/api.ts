@@ -1,3 +1,8 @@
+/**
+ * Market client API — no global inter-request throttle (unlike cart SYNC_IDLE_MS coalescing).
+ * Backend `ApiRateLimitMiddleware` (per minute): GET read 2000, POST mutation 300,
+ * checkout/cart/orders POST 60 (money), auth 30. 429 → ClientApiError code RATE_LIMITED.
+ */
 import { getCurrentLocale } from "@/market/lib/locale-preference";
 import { browserApiPath, normalizeApiPath } from "@/market/lib/api-path";
 import { DESIGN_MOCK_PASSTHROUGH, designMockFetch } from "@/market/lib/design-mock-api";

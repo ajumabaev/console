@@ -22,7 +22,8 @@ import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-export function CartView() {
+/** `panelActive` — false when cart is mounted off-screen (tab-shell); skips bottom CTA. */
+export function CartView({ panelActive = true }: { panelActive?: boolean }) {
   const { locale } = useClientLocale();
   const copy = dictionaries[locale];
   const { formatPrice, currency } = useDisplayCurrency();
@@ -121,7 +122,7 @@ export function CartView() {
   }, [onCheckout]);
 
   useBottomCta({
-    enabled: canCheckout,
+    enabled: panelActive && canCheckout,
     label: copy.proceedToCheckout,
     sublabel: cartItemsLabel(copy, locale, selectedQty),
     disabled: !canCheckout || commerceLocked,

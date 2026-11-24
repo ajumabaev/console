@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 
 import { CatalogPageClient } from "@/market/components/catalog/catalog-page-client";
 import { CartView } from "@/market/components/cart/cart-view";
@@ -20,37 +20,58 @@ function TabPanel({
   children: React.ReactNode;
 }) {
   const active = id === activeTab;
+  if (!active) return null;
   return (
     <div
       id={`storefront-tab-${id}`}
       role="tabpanel"
-      aria-hidden={!active}
-      hidden={!active}
-      className={cn(!active && "hidden")}
+      className={cn("storefront-tab-panel")}
     >
       {children}
     </div>
   );
 }
 
-/** Bottom-tab views — no Next.js route transition on TG mobile. */
+/**
+ * TG tab-shell — mount a tab's tree only after first visit (avoids hidden CartView
+ * stealing bottom CTA + extra loading flashes).
+ */
 export function PrimaryTabPanels({ activeTab }: { activeTab: StorefrontTabId }) {
+  const [visited, setVisited] = useState<Set<StorefrontTabId>>(() => new Set([activeTab]));
+
+  useEffect(() => {
+    setVisited((prev) => {
+      if (prev.has(activeTab)) return prev;
+      const next = new Set(prev);
+      next.add(activeTab);
+      return next;
+    });
+  }, [activeTab]);
+
   return (
     <div className="storefront-tab-panels">
-      <TabPanel id="home" activeTab={activeTab}>
-        <CatalogPageClient categorySlug={null} />
-      </TabPanel>
-      <TabPanel id="search" activeTab={activeTab}>
-        <Suspense fallback={<SearchPageLoading />}>
-          <SearchPageClient />
-        </Suspense>
-      </TabPanel>
-      <TabPanel id="cart" activeTab={activeTab}>
-        <CartView />
-      </TabPanel>
-      <TabPanel id="orders" activeTab={activeTab}>
-        <OrdersView />
-      </TabPanel>
+      {visited.has("home") ? (
+        <TabPanel id="home" activeTab={activeTab}>
+          <CatalogPageClient categorySlug={null} />
+        </TabPanel>
+      ) : null}
+      {visited.has("search") ? (
+        <TabPanel id="search" activeTab={activeTab}>
+          <Suspense fallback={<SearchPageLoading />}>
+            <SearchPageClient />
+          </Suspense>
+        </TabPanel>
+      ) : null}
+      {visited.has("cart") ? (
+        <TabPanel id="cart" activeTab={activeTab}>
+          <CartView panelActive />
+        </TabPanel>
+      ) : null}
+      {visited.has("orders") ? (
+        <TabPanel id="orders" activeTab={activeTab}>
+          <OrdersView />
+        </TabPanel>
+      ) : null}
     </div>
   );
 }

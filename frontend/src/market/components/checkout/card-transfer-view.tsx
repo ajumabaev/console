@@ -22,7 +22,8 @@ import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries } from "@/market/lib/i18n";
 import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
-import { markQueryCacheStale, writeQueryCache } from "@/market/lib/query-cache";
+import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
+import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
@@ -195,9 +196,8 @@ export function CardTransferView() {
         confirmCardCheckout(paymentId, receiptFile),
       );
       writeQueryCache(`order:detail:${order.id}`, order);
-      markQueryCacheStale("catalog:");
+      invalidateAfterCheckout();
       invalidateOrdersCaches();
-      markQueryCacheStale("cart:");
       setConfirmOpen(false);
       router.push(`/orders/${order.id}/success`);
     } catch {

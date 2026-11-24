@@ -29,7 +29,12 @@ function maybeHardReload(): void {
   } catch {
     /* ignore */
   }
-  window.location.reload();
+  try {
+    window.dispatchEvent(new Event("storebox:chunk-reload-pending"));
+  } catch {
+    /* ignore */
+  }
+  window.setTimeout(() => window.location.reload(), 450);
 }
 
 /**

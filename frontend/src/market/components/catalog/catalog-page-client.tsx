@@ -3,6 +3,7 @@
 import { notFound } from "next/navigation";
 
 import { CatalogView } from "@/market/components/catalog/catalog-view";
+import { QueryErrorView } from "@/market/components/ui/query-error-view";
 import { HomeEmpty } from "@/market/components/home/home-empty";
 import { CatalogPageSkeleton, HomePageSkeleton } from "@/market/components/ui/skeleton";
 import { apiFetch } from "@/market/lib/api";
@@ -27,10 +28,10 @@ export function CatalogPageClient({ categorySlug }: { categorySlug: string | nul
   const listKey = catalogListKey(locale, categorySlug);
   const cachedList = peekQueryCache<{ items: ProductList["items"]; total: number; page?: number }>(listKey);
 
-  const { data: nav, loading: navLoading } = useCachedQuery<CatalogNav>(
+  const { data: nav, loading: navLoading, error: navError } = useCachedQuery<CatalogNav>(
     `nav:${locale}`,
     () => apiFetch<CatalogNav>("/catalog/nav"),
-    { staleMs: 120_000 },
+    { revalidate: "on-invalidate" },
   );
 
   const categories = nav?.categories ?? [];
@@ -49,6 +50,10 @@ export function CatalogPageClient({ categorySlug }: { categorySlug: string | nul
     : { items: [], page: 1, page_size: CATALOG_PAGE_SIZE, total: 0 };
 
   const cold = !cachedList && !nav && navLoading;
+  if (navError && !nav && !cachedList) {
+    return <QueryErrorView error={navError} />;
+  }
+
   if (cold) {
     return categorySlug ? (
       <main

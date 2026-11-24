@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   fetchQueryCache,
   isQueryCacheFresh,
+  isQueryCacheInvalidated,
   peekQueryCache,
   writeQueryCache,
 } from "@/market/lib/query-cache";
@@ -12,14 +13,23 @@ import {
 type UseCachedQueryOptions = {
   staleMs?: number;
   enabled?: boolean;
+  /** ttl — background refetch when staleMs elapsed; on-invalidate — refetch only after markQueryCacheStale */
+  revalidate?: "ttl" | "on-invalidate";
 };
+
+function shouldRevalidate(key: string, staleMs: number, mode: "ttl" | "on-invalidate"): boolean {
+  if (mode === "on-invalidate") return isQueryCacheInvalidated(key);
+  return !isQueryCacheFresh(key, staleMs);
+}
 
 export function useCachedQuery<T>(
   key: string | null,
   fetcher: () => Promise<T>,
   options: UseCachedQueryOptions = {},
 ) {
-  const staleMs = options.staleMs ?? 45_000;
+  const revalidate = options.revalidate ?? "ttl";
+  const staleMs =
+    revalidate === "on-invalidate" ? (options.staleMs ?? Infinity) : (options.staleMs ?? 45_000);
   const enabled = options.enabled ?? true;
   const fetcherRef = useRef(fetcher);
   fetcherRef.current = fetcher;
@@ -68,7 +78,7 @@ export function useCachedQuery<T>(
     if (hit !== undefined) {
       setData(hit);
       setLoading(false);
-      if (isQueryCacheFresh(key, staleMs)) return;
+      if (!shouldRevalidate(key, staleMs, revalidate)) return;
       void reload({ silent: true }).catch(() => {
         /* surfaced via error state if needed */
       });
@@ -86,7 +96,7 @@ export function useCachedQuery<T>(
     void reload({ silent: true }).catch(() => {
       /* surfaced via error state */
     });
-  }, [enabled, key, reload, staleMs]);
+  }, [enabled, key, reload, revalidate, staleMs]);
 
   const mutate = useCallback(
     (next: T | ((prev: T | undefined) => T)) => {

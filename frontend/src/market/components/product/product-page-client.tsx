@@ -4,6 +4,7 @@ import { useCallback, useEffect } from "react";
 import { notFound, useParams } from "next/navigation";
 
 import { ProductDetailView } from "@/market/components/product/product-detail";
+import { QueryErrorView } from "@/market/components/ui/query-error-view";
 import { ProductPageSkeleton } from "@/market/components/ui/skeleton";
 import { apiFetch, ClientApiError } from "@/market/lib/api";
 import type { ProductCard, ProductDetail } from "@/market/lib/catalog";
@@ -45,7 +46,11 @@ export function ProductPageClient({ slug: slugProp }: { slug?: string }) {
     data: product,
     loading,
     error,
-  } = useCachedQuery<ProductDetail>(productKey, productFetcher, { staleMs: 0, enabled: Boolean(slug) });
+    reload,
+  } = useCachedQuery<ProductDetail>(productKey, productFetcher, {
+    staleMs: 60_000,
+    enabled: Boolean(slug),
+  });
 
   const { data: recommended } = useCachedQuery<ProductCard[]>(relatedKey, relatedFetcher, {
     staleMs: 30_000,
@@ -70,6 +75,16 @@ export function ProductPageClient({ slug: slugProp }: { slug?: string }) {
   if (!product) {
     if (error instanceof ClientApiError && error.status === 404) {
       notFound();
+    }
+    if (error) {
+      return (
+        <QueryErrorView
+          error={error}
+          onRetry={() => {
+            void reload();
+          }}
+        />
+      );
     }
     return <ProductPageSkeleton />;
   }

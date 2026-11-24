@@ -8,7 +8,7 @@ import { useCart } from "@/market/components/cart/cart-provider";
 import { CartSummary } from "@/market/components/cart/cart-summary";
 import { PaymentMethodRow } from "@/market/components/checkout/payment-method-row";
 import { ActionSheet } from "@/market/components/drawers/action-sheet";
-import { Cover } from "@/market/components/media/cover";
+import { ProductImage } from "@/market/components/media/product-image";
 import { Button } from "@/market/components/ui/button";
 import { PhoneField } from "@/market/components/ui/phone-field";
 import { TextField } from "@/market/components/ui/text-field";
@@ -45,7 +45,8 @@ import {
 } from "@/market/lib/delivery-selection";
 import { readPickupSelection, type PickupSelection } from "@/market/lib/pickup-selection";
 import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
-import { markQueryCacheStale, writeQueryCache } from "@/market/lib/query-cache";
+import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
+import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 import type { CartItem } from "@/market/lib/cart";
@@ -241,6 +242,13 @@ export function CheckoutView() {
     void flushPending().then(() => refreshCart()).catch(() => undefined);
   }, [flushPending, refreshCart]);
 
+  const holdCheckoutChrome =
+    busy ||
+    holdingCheckout ||
+    Boolean(holdSnapshot) ||
+    Boolean(pendingPaymentId) ||
+    goingToSuccessRef.current;
+
   useEffect(() => {
     if (
       cartLoading ||
@@ -417,6 +425,12 @@ export function CheckoutView() {
   };
 
   const openDelivery = () => {
+    const hasMapPoint =
+      Boolean(deliveryAddress?.line1?.trim()) && Number.isFinite(deliveryAddress?.lat);
+    if (hasMapPoint) {
+      router.push("/checkout/delivery/details");
+      return;
+    }
     router.push("/checkout/delivery");
   };
 
@@ -541,8 +555,8 @@ export function CheckoutView() {
     clearErrors();
     if (!validateIdent() || !validateDelivery()) return;
 
-    // Snapshot totals/items before flush so the page doesn't blank if the cart clears.
-    freezeCheckoutUi();
+    // Lock checkout UI before cart flush / API — stay on screen until payment route.
+    beginHold();
     setBusy(true);
     try {
       await flushPending();
@@ -566,14 +580,11 @@ export function CheckoutView() {
         );
         const paymentId = session.payment_id || session.id;
         if (session.already_paid && session.order_id) {
-          beginHold();
           router.push(`/orders/${session.order_id}/success`);
           return;
         }
         if (!paymentId) throw new Error("Missing payment id");
-        beginHold();
         router.push(`/checkout/card?payment=${encodeURIComponent(paymentId)}`);
-        setBusy(false);
         return;
       }
 
@@ -591,10 +602,9 @@ export function CheckoutView() {
           method: paymentMethod,
         }),
       );
-      markQueryCacheStale("catalog:");
+      invalidateAfterCheckout();
       invalidateOrdersCaches();
       if (session.already_paid && session.order_id) {
-        beginHold();
         const orderId = session.order_id;
         setPendingPaymentId(null);
         paymentCartFingerprint.current = null;
@@ -669,8 +679,8 @@ export function CheckoutView() {
           const orderId = payment.order_id;
           setPendingPaymentId(null);
           paymentCartFingerprint.current = null;
+          invalidateAfterCheckout();
           invalidateOrdersCaches();
-          markQueryCacheStale("cart:");
           router.push(`/orders/${orderId}/success`);
           window.setTimeout(() => {
             void refreshCart().catch(() => {});
@@ -719,7 +729,7 @@ export function CheckoutView() {
     stack: true,
   });
 
-  if (authLoading || cartLoading) {
+  if ((authLoading || cartLoading) && !holdCheckoutChrome) {
     return <CheckoutPageSkeleton />;
   }
 
@@ -856,16 +866,13 @@ export function CheckoutView() {
                 {availableItems.map((item, index) => {
                   const src = mediaUrl(item.cover ?? undefined);
                   return (
-                    <div
+                    <ProductImage
                       key={`${item.id}-${index}`}
-                      className="relative aspect-square w-[3.75rem] shrink-0 overflow-hidden rounded-card bg-stone"
-                    >
-                      {src ? (
-                        <Cover src={src} alt={item.name} sizes="60px" />
-                      ) : (
-                        <div className="h-full w-full bg-stone" />
-                      )}
-                    </div>
+                      src={src}
+                      alt={item.name}
+                      sizes="60px"
+                      className="w-[3.75rem] shrink-0 rounded-card"
+                    />
                   );
                 })}
               </div>
@@ -949,6 +956,17 @@ export function CheckoutView() {
         height="min(62dvh, var(--app-height, 100dvh))"
         maxHeight="min(78dvh, var(--app-height, 100dvh))"
         fill
+        footer={
+          <Button
+            type="button"
+            className="w-full"
+            disabled={!recipientCanSave}
+            loading={recipientSaving}
+            onClick={() => void saveRecipient()}
+          >
+            {t.recipientSave}
+          </Button>
+        }
       >
         <div className="space-y-8 pb-2">
           <div className="flex gap-6">
@@ -995,15 +1013,6 @@ export function CheckoutView() {
           (errorFields.includes("firstName") || errorFields.includes("phone")) ? (
             <p className="font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
           ) : null}
-          <Button
-            type="button"
-            className="w-full"
-            disabled={!recipientCanSave}
-            loading={recipientSaving}
-            onClick={() => void saveRecipient()}
-          >
-            {t.recipientSave}
-          </Button>
         </div>
       </ActionSheet>
     </>

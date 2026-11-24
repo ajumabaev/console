@@ -7,6 +7,7 @@ import { CartProvider } from "@/market/components/cart/cart-provider";
 import { CurrencyCartSync } from "@/market/components/cart/currency-cart-sync";
 import { DrawerProvider } from "@/market/components/drawers/drawer-provider";
 import { LocaleProvider } from "@/market/components/locale-provider";
+import { ChunkReloadOverlay } from "@/market/components/layout/chunk-reload-overlay";
 import { MarketChunkRecovery } from "@/market/components/layout/market-chunk-recovery";
 import { SiteShell } from "@/market/components/layout/site-shell";
 import { StorefrontTabProvider } from "@/market/components/layout/storefront-tab-provider";
@@ -54,6 +55,7 @@ export function MarketShopShell({
           <SiteConfigProvider {...config}>
             <SiteConfigLoader />
             <MarketChunkRecovery />
+            <ChunkReloadOverlay />
             <CartProvider>
               <AuthProvider>
                 <CurrencyCartSync />

@@ -28,9 +28,9 @@ export const TELEGRAM_BACK_ROUTES: BackRouteEntry[] = [
   { pattern: "/checkout/delivery", mode: "target", target: "/checkout" },
   { pattern: "/checkout", mode: "target", target: "/cart" },
 
-  // Orders (list is a tab — no back; detail / success need exit)
-  { pattern: "/orders/:id/success", mode: "history", fallback: "/" },
-  { pattern: "/orders/:id", mode: "history", fallback: "/orders" },
+  // Orders (list is a tab — no back; detail / success exit to list)
+  { pattern: "/orders/:id/success", mode: "target", target: "/orders" },
+  { pattern: "/orders/:id", mode: "target", target: "/orders" },
 
   // Account / profile nest
   { pattern: "/profile/orders/:id", mode: "history", fallback: "/profile/orders" },

@@ -6,12 +6,15 @@ import { fetchOrders, type Order } from "@/market/lib/orders";
 import { fetchQueryCache, writeQueryCache } from "@/market/lib/query-cache";
 import { MOST_DESIRED_COUNT } from "@/market/lib/search-constants";
 import type { SearchMeta } from "@/market/lib/search-types";
+import { isTelegramMobileWebView } from "@/market/lib/mobile-webview";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
 
 type WarmOpts = {
   /** Prefetch category product pages after nav is known. */
   onCategories?: (slugs: string[]) => void;
   userId?: number | null;
+  /** TG mobile — only home + nav; defer category/search/orders warm. */
+  light?: boolean;
 };
 
 export type WarmRouteOpts = {
@@ -97,7 +100,20 @@ function warmOrders(accountId: string | null) {
 export async function warmAppData(locale: string, opts?: WarmOpts) {
   if (typeof window === "undefined") return;
 
+  const light = opts?.light ?? isTelegramMobileWebView();
+
   const [navResult] = await warmNavAndHome(locale);
+
+  if (light) {
+    const deferSecondary = () => {
+      void warmSearch(locale);
+      void warmOrders(opts?.userId != null ? String(opts.userId) : getActiveAccountId());
+    };
+    const ric = window.requestIdleCallback?.bind(window);
+    if (ric) ric(deferSecondary, { timeout: 8000 });
+    else window.setTimeout(deferSecondary, 2500);
+    return;
+  }
 
   const nav = navResult.status === "fulfilled" ? navResult.value : null;
   const fromNav = (nav?.categories ?? []).map((c) => c.slug).filter(Boolean);

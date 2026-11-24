@@ -251,17 +251,24 @@
   }
 
   .home-banner {
-    aspect-ratio: 3 / 4;
-    max-height: 88dvh;
+    aspect-ratio: 1 / 1;
+    max-height: min(88dvh, 100vw);
   }
 
   @media (min-width: 768px) {
-    .home-hero,
-    .home-banner {
+    .home-hero {
       aspect-ratio: 844 / 474.95;
       height: min(88dvh, calc(100vw * 474.95 / 844));
       max-height: 88dvh;
       min-height: 0;
+    }
+
+    .home-banner {
+      aspect-ratio: 1 / 1;
+      height: auto;
+      max-height: min(88dvh, 42rem);
+      width: min(100%, 42rem);
+      margin-inline: auto;
     }
   }
 
