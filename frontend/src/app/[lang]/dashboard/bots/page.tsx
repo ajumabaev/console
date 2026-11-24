@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 
-import { DashboardRoutePage } from "@/components/dashboard/dashboard-route-page";
-import { PlatformBotsView } from "@/components/dashboard/platform-bots-view";
+import { DashboardPlatformBotsPageClient } from "@/components/dashboard/dashboard-dynamic-pages";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
 import { isLocale } from "@/lib/locale";
 
@@ -16,9 +15,5 @@ export async function generateMetadata({
 }
 
 export default function DashboardBotsPage() {
-  return (
-    <DashboardRoutePage>
-      {(locale) => <PlatformBotsView locale={locale} />}
-    </DashboardRoutePage>
-  );
+  return <DashboardPlatformBotsPageClient />;
 }

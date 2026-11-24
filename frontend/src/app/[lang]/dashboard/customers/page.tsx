@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 
-import { DashboardRoutePage } from "@/components/dashboard/dashboard-route-page";
-import { CustomersView } from "@/components/dashboard/customers-view";
-import { getCustomersPageCopy } from "@/content/dashboard/customers";
+import { DashboardCustomersPageClient } from "@/components/dashboard/dashboard-dynamic-pages";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
 import { isLocale } from "@/lib/locale";
 
@@ -17,9 +15,5 @@ export async function generateMetadata({
 }
 
 export default function DashboardCustomersPage() {
-  return (
-    <DashboardRoutePage>
-      {(locale) => <CustomersView copy={getCustomersPageCopy(locale)} locale={locale} />}
-    </DashboardRoutePage>
-  );
+  return <DashboardCustomersPageClient />;
 }
