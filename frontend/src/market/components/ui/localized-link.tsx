@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, type ComponentProps, type MouseEvent } from "react";
+import { useMemo, useSyncExternalStore, type ComponentProps, type MouseEvent } from "react";
 
 import { useLocaleContextOptional } from "@/market/components/locale-provider";
 import {
@@ -25,6 +25,18 @@ import {
 
 type LocalizedLinkProps = ComponentProps<typeof Link>;
 
+function subscribeNoop() {
+  return () => {};
+}
+
+function useStorefrontRoutePrefetchEnabled(): boolean {
+  return useSyncExternalStore(
+    subscribeNoop,
+    shouldPrefetchStorefrontRoutes,
+    () => false,
+  );
+}
+
 function useResolvedLocale(): Locale {
   const ctx = useLocaleContextOptional();
   const pathname = usePathname();
@@ -38,7 +50,9 @@ export function LocalizedLink({
   onClick,
   ...rest
 }: LocalizedLinkProps) {
-  const prefetch = prefetchProp ?? shouldPrefetchStorefrontRoutes();
+  const routePrefetch = useStorefrontRoutePrefetchEnabled();
+  const prefetch =
+    prefetchProp === false ? false : routePrefetch;
   const locale = useResolvedLocale();
   const storeSlug = useStoreSlugOptional();
   const pathname = usePathname();
@@ -132,7 +146,10 @@ export function useLocalizedRouter() {
       back: () => router.back(),
       forward: () => router.forward(),
       refresh: () => router.refresh(),
-      prefetch: (href: string) => router.prefetch(localizePath(href, locale, storeSlug)),
+      prefetch: (href: string) => {
+        if (!shouldPrefetchStorefrontRoutes()) return;
+        router.prefetch(localizePath(href, locale, storeSlug));
+      },
     }),
     [locale, router, storeSlug, tabCtx],
   );

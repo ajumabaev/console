@@ -121,7 +121,6 @@ export type DashboardCopy = {
       cart: string;
       ordered: string;
       completed: string;
-      clientsTotalSuffix: string;
     };
     bars: Array<{ label: string; percent: number }>;
   };
@@ -324,7 +323,6 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         cart: "Cart",
         ordered: "Checkout",
         completed: "Completed",
-        clientsTotalSuffix: "total",
       },
       bars: [],
     },
@@ -525,7 +523,6 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         cart: "Корзина",
         ordered: "Оформили",
         completed: "Завершено",
-        clientsTotalSuffix: "всего",
       },
       bars: [],
     },
@@ -726,7 +723,6 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         cart: "Savat",
         ordered: "Rasmiylashtirdi",
         completed: "Yakunlandi",
-        clientsTotalSuffix: "jami",
       },
       bars: [],
     },

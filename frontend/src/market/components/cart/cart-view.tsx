@@ -36,11 +36,12 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
   const { formatPrice, currency } = useDisplayCurrency();
   const router = useLocalizedRouter();
   const { canShop } = useAuth();
-  const { cart, count, loading, ready, setQuantity } = useCart();
+  const { cart, count, loading, ready, synced, setQuantity } = useCart();
   const hasCachedLines = cart.items.length > 0;
-  const showCartLoading = !ready || (loading && !hasCachedLines);
+  const showCartLoading =
+    !ready || (!synced && !hasCachedLines) || (loading && !hasCachedLines);
 
-  usePageHeaderTitle(copy.cart, { loading: !ready && !hasCachedLines });
+  usePageHeaderTitle(copy.cart, { loading: showCartLoading && !hasCachedLines });
   const commerceLocked = !canShop;
   const [selected, setSelected] = useState<number[]>(() => {
     const stored = readCartSelectionIds();
@@ -213,7 +214,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
                   <CartItemRowSkeleton />
                   <CartItemRowSkeleton showDivider={false} />
                 </SkeletonBlock>
-              ) : count === 0 ? (
+              ) : synced && count === 0 ? (
                 <EmptyState
                   fill
                   icon={<BagSimple size={34} weight="duotone" />}

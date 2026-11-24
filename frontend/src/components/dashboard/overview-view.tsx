@@ -104,7 +104,6 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
       conversionPct={display?.conversion_pct ?? null}
       conversionDeltaPct={display?.conversion_delta_pct ?? null}
       conversionFunnel={display?.conversion_funnel ?? []}
-      conversionClientsTotal={display?.conversion_clients_total ?? null}
     />
   );
 

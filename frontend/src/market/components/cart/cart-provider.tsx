@@ -48,6 +48,8 @@ type CartContextValue = {
   loading: boolean;
   /** True after first client hydrate of cache. */
   ready: boolean;
+  /** True after at least one server cart sync for the current account. */
+  synced: boolean;
   /** Item ids currently mid-flight to the API (rare — UI stays free during debounce). */
   pendingItemIds: ReadonlySet<number>;
   refresh: () => Promise<void>;
@@ -135,9 +137,17 @@ export function CartProvider({ children }: { children: ReactNode }) {
     showToast(dictionaries[locale].customerFrozen, "error", 4000);
     return true;
   }, [canShop, locale]);
-  const [cart, setCartState] = useState<CartPayload>(EMPTY_CART);
+  const [cart, setCartState] = useState<CartPayload>(() => {
+    if (typeof window === "undefined") return EMPTY_CART;
+    return readCartCache() ?? EMPTY_CART;
+  });
   const [loading, setLoading] = useState(true);
   const [ready, setReady] = useState(false);
+  const [synced, setSynced] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const cached = readCartCache();
+    return Boolean(cached && cached.items.length > 0);
+  });
   const [pendingItemIds, setPendingItemIds] = useState<ReadonlySet<number>>(() => new Set());
   const cartRef = useRef(cart);
   const qtyDesired = useRef(new Map<number, number>());
@@ -390,6 +400,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         qtyDesired.current.clear();
         pendingAdds.current.clear();
         clearIdleTimer();
+        setSynced(false);
       }
 
       const cached = readCartCache();
@@ -423,6 +434,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         if (active) {
           setLoading(false);
           cartLoadedOnce.current = true;
+          setSynced(true);
         }
       }
     };
@@ -576,6 +588,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       count: cartCount(cart),
       loading,
       ready,
+      synced,
       pendingItemIds,
       refresh,
       refreshAfterCheckout,
@@ -590,6 +603,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       loading,
       pendingItemIds,
       ready,
+      synced,
       refresh,
       refreshAfterCheckout,
       setQuantity,

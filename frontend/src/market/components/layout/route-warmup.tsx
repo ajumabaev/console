@@ -7,7 +7,7 @@ import { useAuth } from "@/market/components/auth/auth-provider";
 import { useStoreSlugOptional } from "@/market/components/store-slug-provider";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
-import { isTelegramMobileWebView } from "@/market/lib/mobile-webview";
+import { isEmbeddedMobileWebView } from "@/market/lib/mobile-webview";
 import { warmAppData, warmRouteData } from "@/market/lib/warm-app-data";
 
 const DATA_ROUTES = ["/", "/search", "/cart", "/orders", "/profile", "/catalog"] as const;
@@ -30,7 +30,7 @@ export function RouteWarmup() {
     if (!slug) return;
     const prefix = `/s/${slug}/${locale}`;
     const userId = user?.id ?? null;
-    const tgMobile = isTelegramMobileWebView();
+    const tgMobile = isEmbeddedMobileWebView();
     const primaryRoutes = tgMobile ? MOBILE_TG_PRIMARY : DATA_ROUTES;
 
     const warmPrimary = () => {

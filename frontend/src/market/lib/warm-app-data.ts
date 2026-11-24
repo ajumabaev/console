@@ -6,7 +6,7 @@ import { fetchOrders, type Order } from "@/market/lib/orders";
 import { fetchQueryCache, writeQueryCache } from "@/market/lib/query-cache";
 import { MOST_DESIRED_COUNT } from "@/market/lib/search-constants";
 import type { SearchMeta } from "@/market/lib/search-types";
-import { isTelegramMobileWebView } from "@/market/lib/mobile-webview";
+import { isEmbeddedMobileWebView } from "@/market/lib/mobile-webview";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
 
 type WarmOpts = {
@@ -100,7 +100,7 @@ function warmOrders(accountId: string | null) {
 export async function warmAppData(locale: string, opts?: WarmOpts) {
   if (typeof window === "undefined") return;
 
-  const light = opts?.light ?? isTelegramMobileWebView();
+  const light = opts?.light ?? isEmbeddedMobileWebView();
 
   const [navResult] = await warmNavAndHome(locale);
 
@@ -147,6 +147,7 @@ export async function warmAppData(locale: string, opts?: WarmOpts) {
  */
 export function warmRouteData(href: string, opts: WarmRouteOpts = {}): void {
   if (typeof window === "undefined") return;
+  if (isEmbeddedMobileWebView()) return;
   const locale = (opts.locale || "en").slice(0, 2);
   const path = href.split("?")[0].replace(/\/$/, "") || "/";
   const bare = path.replace(/^\/[a-z]{2}(?=\/|$)/, "") || "/";

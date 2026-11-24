@@ -22,7 +22,6 @@ type OverviewAsideProps = {
   conversionPct?: string | null;
   conversionDeltaPct?: string | null;
   conversionFunnel?: OverviewConversionFunnelBar[] | null;
-  conversionClientsTotal?: number | null;
   /** Platform admin: hide merchant bot card + quick actions. */
   hideMerchantChrome?: boolean;
 };
@@ -42,7 +41,6 @@ export function OverviewAside({
   conversionPct,
   conversionDeltaPct,
   conversionFunnel,
-  conversionClientsTotal,
   hideMerchantChrome = false,
 }: OverviewAsideProps) {
   void _locale;
@@ -234,17 +232,9 @@ export function OverviewAside({
                 <li key={bar.key}>
                   <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
                     <span className="text-muted">{label}</span>
-                    <div className="flex items-center gap-2">
-                      {bar.key === "visitors" ? (
-                        <span className="tabular-nums text-muted">
-                          {bar.count ?? 0} · {conversionClientsTotal ?? 0}{" "}
-                          {conversion.funnel.clientsTotalSuffix}
-                        </span>
-                      ) : null}
-                      <span className="font-medium tabular-nums text-ink">
-                        {bar.percent}%
-                      </span>
-                    </div>
+                    <span className="font-medium tabular-nums text-ink">
+                      {bar.percent}%
+                    </span>
                   </div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-inset">
                     <div

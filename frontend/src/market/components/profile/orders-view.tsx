@@ -175,14 +175,9 @@ function OrderCard({ order: initial }: { order: Order }) {
       <div className="site-wrap">
         <LocalizedLink
           href={`/orders/${order.id}`}
-          prefetch
+          prefetch={false}
           className="group block text-ink no-underline transition-colors hover:text-ink"
-          onPointerEnter={() => {
-            seedOrderDetailCache(order);
-            void fetchOrder(order.id)
-              .then((next) => seedOrderDetailCache(next))
-              .catch(() => undefined);
-          }}
+          onPointerEnter={() => seedOrderDetailCache(order)}
           onFocus={() => seedOrderDetailCache(order)}
         >
           <div className="flex items-center justify-between gap-4 pt-6 pb-3">
