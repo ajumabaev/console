@@ -71,8 +71,8 @@ jobs:
           cd /opt/apps/storebox
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/vps-disk-maintenance.sh" deploy/vps-disk-maintenance.sh
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/install-vps-disk-cron.sh" deploy/install-vps-disk-cron.sh
-          sudo bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
-          sudo bash deploy/vps-disk-maintenance.sh | tail -5
+          bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
+          bash deploy/vps-disk-maintenance.sh | tail -5
 
       - name: Recover stack (Redis MISCONF / disk / deploy runner)
         if: ${{ inputs.recover_stack }}

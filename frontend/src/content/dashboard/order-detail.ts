@@ -83,6 +83,7 @@ export type OrderDetailCopy = {
     date: string;
     empty: string;
     openTxn: string;
+    downloadTxn: string;
     statuses: Record<string, string>;
     methods: Record<string, string>;
   };
@@ -269,6 +270,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       date: "Date",
       empty: "—",
       openTxn: "Open",
+      downloadTxn: "Download",
       statuses: paymentStatusesEn,
       methods: { ...deliveryMethodsEn, card: "Card" },
     },
@@ -394,6 +396,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       date: "Дата",
       empty: "—",
       openTxn: "Открыть",
+      downloadTxn: "Скачать",
       statuses: paymentStatusesRu,
       methods: { ...deliveryMethodsRu, card: "Карта" },
     },
@@ -519,6 +522,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       date: "Sana",
       empty: "—",
       openTxn: "Ochish",
+      downloadTxn: "Yuklab olish",
       statuses: paymentStatusesUz,
       methods: { ...deliveryMethodsUz, card: "Karta" },
     },

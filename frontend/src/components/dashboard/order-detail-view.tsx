@@ -19,7 +19,10 @@ import {
   type OrderDeliveryEditorResult,
 } from "@/components/dashboard/order-delivery-editor-modal";
 import { ReceiptFloatingPreview } from "@/components/dashboard/receipt-floating-preview";
-import { fetchOrderPaymentReceiptObjectUrl } from "@/lib/api-queries";
+import {
+  downloadOrderPaymentReceipt,
+  fetchOrderPaymentReceiptObjectUrl,
+} from "@/lib/api-queries";
 import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import { DetailPageActions } from "@/components/dashboard/detail-page-actions";
 import {
@@ -255,6 +258,7 @@ export function OrderDetailView({
   const [receiptImageSrc, setReceiptImageSrc] = useState<string | null>(null);
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptImageError, setReceiptImageError] = useState(false);
+  const [receiptDownloading, setReceiptDownloading] = useState(false);
   const [deliveryEditor, setDeliveryEditor] = useState<"edit" | "complete" | null>(
     null,
   );
@@ -279,9 +283,22 @@ export function OrderDetailView({
     setReceiptImageSrc(null);
     setReceiptImageError(false);
     setReceiptLoading(false);
+    setReceiptDownloading(false);
   }, [orderId]);
 
+  const receiptPreviewable =
+    data?.payment?.has_receipt &&
+    data.payment.receipt_previewable !== false;
+
   useEffect(() => {
+    if (!receiptPreviewable) {
+      setReceiptImageSrc(null);
+      setReceiptImageError(false);
+      setReceiptPreviewOpen(false);
+      setReceiptLoading(false);
+      return;
+    }
+
     if (!data?.payment?.has_receipt) {
       setReceiptImageSrc(null);
       setReceiptImageError(false);
@@ -308,7 +325,19 @@ export function OrderDetailView({
     return () => {
       cancelled = true;
     };
-  }, [data?.payment?.has_receipt, orderId]);
+  }, [data?.payment?.has_receipt, orderId, receiptPreviewable]);
+
+  const downloadPaymentReceipt = useCallback(async () => {
+    if (!data?.payment?.has_receipt || receiptDownloading) return;
+    setReceiptDownloading(true);
+    try {
+      await downloadOrderPaymentReceipt(orderId);
+    } catch {
+      showToast(copy.loadFailed, "error");
+    } finally {
+      setReceiptDownloading(false);
+    }
+  }, [copy.loadFailed, data?.payment?.has_receipt, orderId, receiptDownloading]);
 
   const openPaymentReceipt = useCallback(async () => {
     if (!data?.payment?.has_receipt) return;
@@ -676,6 +705,8 @@ export function OrderDetailView({
         copy.payment.empty
     : copy.payment.empty;
   const canOpenReceipt = Boolean(payment?.has_receipt);
+  const receiptIsPreviewable =
+    canOpenReceipt && payment?.receipt_previewable !== false;
 
   const renderPaymentSection = (className?: string) => (
     <>
@@ -706,20 +737,28 @@ export function OrderDetailView({
             value={
               <button
                 type="button"
-                disabled={!canOpenReceipt}
+                disabled={
+                  !canOpenReceipt ||
+                  (receiptIsPreviewable ? receiptLoading : receiptDownloading)
+                }
                 className={cn(
                   "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
                   !canOpenReceipt && "cursor-not-allowed opacity-40",
                 )}
-                onClick={() => void openPaymentReceipt()}
+                onClick={() =>
+                  void (receiptIsPreviewable
+                    ? openPaymentReceipt()
+                    : downloadPaymentReceipt())
+                }
               >
-                {copy.payment.openTxn}
+                {receiptIsPreviewable ? copy.payment.openTxn : copy.payment.downloadTxn}
               </button>
             }
           />
           <MetaRow label={copy.payment.date} value={paymentDateValue} />
         </div>
       </Section>
+      {receiptIsPreviewable ? (
       <ReceiptFloatingPreview
         open={receiptPreviewOpen}
         src={receiptImageSrc}
@@ -729,6 +768,7 @@ export function OrderDetailView({
         onClose={() => setReceiptPreviewOpen(false)}
         closeLabel={copy.actions.cancel}
       />
+      ) : null}
     </>
   );
 

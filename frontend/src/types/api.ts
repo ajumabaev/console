@@ -723,6 +723,8 @@ export type OrderDetailPayment = {
   paid_at: string;
   reference: string;
   has_receipt: boolean;
+  /** False for PDF and other non-image receipts (dashboard shows download). */
+  receipt_previewable?: boolean;
 };
 
 export type OrderDetail = {

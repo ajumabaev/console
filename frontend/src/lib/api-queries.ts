@@ -281,6 +281,27 @@ export async function fetchOrderPaymentReceiptObjectUrl(
   return blobToDisplayDataUrl(blob);
 }
 
+export async function downloadOrderPaymentReceipt(orderId: number): Promise<void> {
+  const path = orderPaymentReceiptApiPath(orderId);
+  const blob = await apiFetchBlob(path);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  const ext =
+    blob.type === "application/pdf"
+      ? "pdf"
+      : blob.type === "image/png"
+        ? "png"
+        : blob.type === "image/webp"
+          ? "webp"
+          : "jpg";
+  anchor.download = `receipt-${orderId}.${ext}`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 /** Authenticated receipt download (HTML attachment from billing API). */
 export async function downloadBillingInvoiceReceipt(
   invoiceId: number,

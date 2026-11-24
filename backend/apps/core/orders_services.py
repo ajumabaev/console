@@ -159,7 +159,11 @@ def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
     if payment is None:
         return None
     meta = payment.metadata if isinstance(payment.metadata, dict) else {}
+    from .payment_receipt_upload import receipt_is_previewable
+
     receipt_path = str(meta.get("receipt_path") or "").strip()
+    receipt_content_type = str(meta.get("receipt_content_type") or "").strip() or None
+    has_receipt = _receipt_on_storage(receipt_path)
     provider_ref = (payment.provider_ref or "").strip() or None
     return {
         "status": payment.status,
@@ -168,7 +172,10 @@ def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
         "currency": payment.currency,
         "paid_at": iso_dt(payment.updated_at),
         "reference": provider_ref or str(payment.pk),
-        "has_receipt": _receipt_on_storage(receipt_path),
+        "has_receipt": has_receipt,
+        "receipt_previewable": receipt_is_previewable(receipt_content_type, receipt_path)
+        if has_receipt
+        else False,
     }
 
 
@@ -271,6 +278,8 @@ def get_order_payment_receipt(store: Store, order_id: int):
 
     from config.storage_backends import guess_content_type
 
+    from .payment_receipt_upload import receipt_is_previewable, sniff_receipt_mime
+
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     if order is None:
         raise ClientError("ORDER_NOT_FOUND", "Order not found", 404)
@@ -284,12 +293,31 @@ def get_order_payment_receipt(store: Store, order_id: int):
     meta = payment.metadata if isinstance(payment.metadata, dict) else {}
     receipt_path = str(meta.get("receipt_path") or "").strip()
     body = _read_private_receipt_bytes(receipt_path)
-    content_type = guess_content_type(receipt_path)
-    if not content_type.startswith("image/"):
-        content_type = "image/jpeg"
+    stored_ct = str(meta.get("receipt_content_type") or "").strip()
+    content_type = stored_ct or guess_content_type(receipt_path)
+    if content_type in ("", "application/octet-stream"):
+        sniffed = sniff_receipt_mime(body)
+        if sniffed:
+            content_type = sniffed
+    if not content_type:
+        content_type = "application/octet-stream"
+    previewable = receipt_is_previewable(content_type, receipt_path)
+    if content_type == "application/pdf":
+        filename = "receipt.pdf"
+    elif content_type == "image/png":
+        filename = "receipt.png"
+    elif content_type == "image/webp":
+        filename = "receipt.webp"
+    else:
+        filename = "receipt.jpg"
+    disposition = (
+        f'inline; filename="{filename}"'
+        if previewable
+        else f'attachment; filename="{filename}"'
+    )
     response = HttpResponse(body, content_type=content_type)
     response["Cache-Control"] = "private, max-age=3600"
-    response["Content-Disposition"] = 'inline; filename="receipt"'
+    response["Content-Disposition"] = disposition
     return response
 
 

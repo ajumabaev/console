@@ -53,9 +53,10 @@ Daily **04:15 UTC**: truncate large docker logs, vacuum journal, and **prune unu
 
 ```bash
 cd /opt/apps/storebox
-sudo bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
-sudo bash deploy/vps-disk-maintenance.sh   # test run
-tail /var/log/storebox-disk-maintenance.log
+# Root → /etc/cron.d + /var/log/... ; runner user → crontab + logs/disk-maintenance.log
+bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
+bash deploy/vps-disk-maintenance.sh
+tail /opt/apps/storebox/logs/disk-maintenance.log 2>/dev/null || tail /var/log/storebox-disk-maintenance.log
 ```
 
 Or **Actions → VPS ops** → `install_disk_cron` (after workflow is on `main`).

@@ -1,6 +1,6 @@
 "use client";
 
-import { Copy, ImagePlus } from "lucide-react";
+import { Copy, FileText, ImagePlus } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -26,6 +26,11 @@ import {
 } from "@/market/lib/checkout-stack-session";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
+import {
+  isPaymentReceiptImage,
+  PAYMENT_RECEIPT_ACCEPT,
+  validatePaymentReceiptFile,
+} from "@/market/lib/payment-receipt-file";
 
 async function copyText(value: string): Promise<boolean> {
   const text = value.trim();
@@ -128,6 +133,7 @@ export function CardTransferView() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [receiptLabel, setReceiptLabel] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -176,13 +182,19 @@ export function CardTransferView() {
 
   const onPickReceipt = (file: File | null) => {
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      showToast(t.cardTransferReceiptRequired, "error");
+    if (!validatePaymentReceiptFile(file)) {
+      showToast(t.cardTransferReceiptInvalid, "error");
       return;
     }
     setReceiptFile(file);
     if (receiptPreview?.startsWith("blob:")) URL.revokeObjectURL(receiptPreview);
-    setReceiptPreview(URL.createObjectURL(file));
+    if (isPaymentReceiptImage(file)) {
+      setReceiptPreview(URL.createObjectURL(file));
+      setReceiptLabel(null);
+    } else {
+      setReceiptPreview(null);
+      setReceiptLabel(file.name.trim() || "receipt.pdf");
+    }
   };
 
   const onConfirm = useCallback(() => {
@@ -284,13 +296,11 @@ export function CardTransferView() {
         }
       >
         <div className="space-y-4 pb-4">
-          <p className="font-sans text-[13px] font-normal tracking-wide text-muted">
-            {t.cardTransferReceiptHint}
-          </p>
           <input
             ref={fileRef}
             type="file"
-            accept="image/*"
+            accept={PAYMENT_RECEIPT_ACCEPT}
+            aria-label={t.cardTransferReceiptAdd}
             className="sr-only"
             onChange={(event) => onPickReceipt(event.target.files?.[0] || null)}
           />
@@ -310,6 +320,13 @@ export function CardTransferView() {
                 alt=""
                 className="absolute inset-0 h-full w-full object-cover"
               />
+            ) : receiptLabel ? (
+              <div className="flex flex-col items-center gap-2 px-4 text-center">
+                <FileText className="h-8 w-8 text-ink" strokeWidth={1.75} />
+                <span className="line-clamp-2 font-sans text-[14px] font-medium tracking-wide text-ink">
+                  {receiptLabel}
+                </span>
+              </div>
             ) : (
               <>
                 <ImagePlus className="h-8 w-8 text-ink" strokeWidth={1.75} />

@@ -483,35 +483,19 @@ def get_storefront_card_checkout(slug: str, payment_id: str) -> dict[str, Any]:
     }
 
 
-def _save_card_receipt(store_id: int, payment_id: UUID, upload) -> str:
+def _save_card_receipt(store_id: int, payment_id: UUID, upload) -> tuple[str, str]:
     from django.core.files.base import ContentFile
 
+    from .payment_receipt_upload import read_and_validate_receipt_upload
     from .storage_access import get_private_storage
 
     storage = get_private_storage()
-
-    content_type = str(getattr(upload, "content_type", "") or "").lower()
-    if content_type and not content_type.startswith("image/"):
-        raise ClientError("VALIDATION_ERROR", "Receipt must be an image", 422)
-    raw = upload.read() if hasattr(upload, "read") else b""
-    if hasattr(upload, "seek"):
-        upload.seek(0)
-    if len(raw) > 6 * 1024 * 1024:
-        raise ClientError("VALIDATION_ERROR", "Image is too large", 422)
-    if len(raw) < 64:
-        raise ClientError("VALIDATION_ERROR", "Image is too small", 422)
-    ext = ".jpg"
-    if "png" in content_type:
-        ext = ".png"
-    elif "webp" in content_type:
-        ext = ".webp"
-    elif "jpeg" in content_type or "jpg" in content_type:
-        ext = ".jpg"
+    raw, content_type, ext = read_and_validate_receipt_upload(upload)
     path = f"storebox/receipts/{store_id}/{payment_id}{ext}"
     if storage.exists(path):
         storage.delete(path)
     storage.save(path, ContentFile(raw))
-    return path
+    return path, content_type
 
 
 @transaction.atomic
@@ -547,9 +531,13 @@ def confirm_storefront_card_checkout(
     if payment.status != StorefrontPayment.Status.PENDING:
         raise ClientError("PAYMENT_INVALID", "Payment is no longer pending", 422)
     if receipt_upload is None:
-        raise ClientError("RECEIPT_REQUIRED", "Payment receipt photo is required", 400)
+        raise ClientError("RECEIPT_REQUIRED", "Payment receipt file is required", 400)
 
-    receipt_path = _save_card_receipt(store.id, payment.pk, receipt_upload)
+    receipt_path, receipt_content_type = _save_card_receipt(
+        store.id,
+        payment.pk,
+        receipt_upload,
+    )
     snap = payment.metadata if isinstance(payment.metadata, dict) else {}
     items = snap.get("items") if isinstance(snap.get("items"), list) else []
     ship = snap.get("shipping") if isinstance(snap.get("shipping"), dict) else {}
@@ -577,6 +565,7 @@ def confirm_storefront_card_checkout(
 
     meta = dict(snap)
     meta["receipt_path"] = receipt_path
+    meta["receipt_content_type"] = receipt_content_type
     payment.metadata = meta
     payment.status = StorefrontPayment.Status.SUCCEEDED
     payment.order = order

@@ -169,7 +169,8 @@ jobs:
           docker logout ghcr.io >/dev/null 2>&1 || true
 
           if [ -f deploy/install-vps-disk-cron.sh ]; then
-            echo "[deploy] ensure disk maintenance cron"
+            echo "[deploy] ensure disk maintenance cron (runner user — no sudo)"
             chmod +x deploy/vps-disk-maintenance.sh deploy/install-vps-disk-cron.sh
-            sudo bash deploy/install-vps-disk-cron.sh "$APP_DIR"
+            bash deploy/install-vps-disk-cron.sh "$APP_DIR"
+            bash deploy/vps-disk-maintenance.sh | tail -3 || true
           fi
