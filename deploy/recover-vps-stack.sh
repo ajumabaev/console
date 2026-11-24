@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# Emergency: Redis MISCONF / Postgres recovery / disk pressure on 2GB VPS.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+COMPOSE=(docker compose --env-file .env --env-file deploy/images.env
+  -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml)
+
+echo "=== disk ==="
+df -h / /var/lib/docker 2>/dev/null || df -h
+
+echo "=== docker prune (dangling / old) ==="
+docker system prune -f --filter "until=48h" || true
+docker builder prune -f --filter "until=48h" 2>/dev/null || true
+
+if "${COMPOSE[@]}" ps redis 2>/dev/null | grep -q Up; then
+  echo "=== redis emergency config ==="
+  set -a
+  # shellcheck disable=SC1091
+  source .env
+  set +a
+  "${COMPOSE[@]}" exec -T redis redis-cli -a "${REDIS_PASSWORD}" CONFIG SET stop-writes-on-bgsave-error no || true
+  "${COMPOSE[@]}" exec -T redis redis-cli -a "${REDIS_PASSWORD}" CONFIG SET save "" || true
+fi
+
+echo "=== restart data tier ==="
+"${COMPOSE[@]}" up -d --force-recreate redis
+sleep 2
+"${COMPOSE[@]}" up -d --force-recreate db
+
+echo "=== wait postgres ==="
+for _ in $(seq 1 45); do
+  if "${COMPOSE[@]}" exec -T db pg_isready -U "${POSTGRES_USER:-storebox}" -d "${POSTGRES_DB:-storebox}" 2>/dev/null; then
+    break
+  fi
+  sleep 2
+done
+
+echo "=== restart app tier ==="
+"${COMPOSE[@]}" up -d backend celery_worker celery_beat frontend
+
+echo "=== restart gh runner (if installed) ==="
+if systemctl list-units --type=service 2>/dev/null | grep -q actions.runner; then
+  sudo systemctl restart 'actions.runner.*' 2>/dev/null || true
+fi
+
+echo RECOVER_OK

@@ -10,6 +10,21 @@ from .redis_client import get_redis
 logger = logging.getLogger(__name__)
 
 
+def _redis_unavailable_for_limit(exc: BaseException) -> bool:
+    """Redis up but writes blocked (disk/MISCONF) or still loading — do not 429 auth."""
+    msg = str(exc).lower()
+    return any(
+        token in msg
+        for token in (
+            "misconf",
+            "loading",
+            "readonly",
+            "unable to persist",
+            "stop-writes-on-bgsave-error",
+        )
+    )
+
+
 def allow_request(
     *,
     key: str,
@@ -37,6 +52,18 @@ def allow_request(
         pipe.expire(bucket_key, window_seconds + 5)
         _, _, count, _ = pipe.execute()
         return int(count) <= max_requests
-    except Exception:
-        logger.warning("rate_limit_redis_failed key=%s fail_closed=%s", key, fail_closed, exc_info=True)
+    except Exception as exc:
+        if _redis_unavailable_for_limit(exc):
+            logger.warning(
+                "rate_limit_redis_degraded key=%s fail_closed=%s (fail-open)",
+                key,
+                fail_closed,
+            )
+            return True
+        logger.warning(
+            "rate_limit_redis_failed key=%s fail_closed=%s",
+            key,
+            fail_closed,
+            exc_info=True,
+        )
         return not fail_closed

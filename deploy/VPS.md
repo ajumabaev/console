@@ -17,6 +17,31 @@ ufw delete N
 
 - Break-glass: MVPS panel **Console**. Console password (rotated at bootstrap) lived once in `/root/.console-password-once` — copy via console then `rm` it.
 
+## Emergency (Redis MISCONF / 500 / deploy runner stuck)
+
+Symptoms: logs `MISCONF Redis ... unable to persist`, Postgres `not yet accepting connections`, GH Actions **Waiting for a runner**.
+
+On the VPS (SSH or MVPS console):
+
+```bash
+cd /opt/apps/storebox
+bash deploy/recover-vps-stack.sh   # after pull; or run commands inside the script
+```
+
+Or one-shot Redis unblock (until next recreate):
+
+```bash
+source .env
+docker compose --env-file .env --env-file deploy/images.env \
+  -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
+  exec -T redis redis-cli -a "$REDIS_PASSWORD" CONFIG SET stop-writes-on-bgsave-error no
+docker compose ... restart redis db backend celery_worker celery_beat
+sudo systemctl restart 'actions.runner.*' 2>/dev/null || true
+df -h && docker system prune -f --filter 'until=48h'
+```
+
+After merge: **Actions → VPS ops** → `recover_stack` + `recreate_backend`.
+
 ## Firewall
 
 - 22: home IP only.

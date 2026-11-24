@@ -44,6 +44,10 @@ on:
         description: "Store display name for new owner bootstrap"
         required: false
         default: "Demo Store"
+      recover_stack:
+        description: "Prune disk, fix Redis MISCONF, restart db/redis/app (emergency)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -55,6 +59,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         if: ${{ (inputs.platform_admin_phone != '' && inputs.platform_admin_password != '') || (inputs.store_owner_phone != '' && inputs.store_owner_password != '') }}
+
+      - name: Recover stack (Redis MISCONF / disk / deploy runner)
+        if: ${{ inputs.recover_stack }}
+        run: |
+          set -euo pipefail
+          cd /opt/apps/storebox
+          install -m 0755 "${GITHUB_WORKSPACE}/deploy/recover-vps-stack.sh" deploy/recover-vps-stack.sh
+          bash deploy/recover-vps-stack.sh
 
       - name: Update UFW home SSH allowlist
         if: ${{ inputs.allow_ssh_ip != '' }}
