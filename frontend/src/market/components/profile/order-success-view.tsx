@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo } from "react";
 
 import { useCart } from "@/market/components/cart/cart-provider";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
+import { CheckoutPageSkeleton } from "@/market/components/ui/skeleton";
 import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
 import { formatMoney } from "@/market/lib/format";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
@@ -95,7 +96,9 @@ export function OrderSuccessView({
     }
   }, [leave, order.id, router]);
 
-  if (leave) return null;
+  if (leave) {
+    return <CheckoutPageSkeleton />;
+  }
 
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">

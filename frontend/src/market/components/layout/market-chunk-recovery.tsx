@@ -5,7 +5,24 @@ import { useEffect } from "react";
 const RELOAD_COOLDOWN_MS = 15_000;
 const RELOAD_KEY = "storebox:chunk-reload-at";
 
+function isHydrationMismatch(reason: unknown): boolean {
+  const text =
+    reason instanceof Error
+      ? `${reason.name} ${reason.message}`
+      : typeof reason === "string"
+        ? reason
+        : "";
+  const lower = text.toLowerCase();
+  return (
+    lower.includes("hydration") ||
+    lower.includes("418") ||
+    lower.includes("did not match") ||
+    lower.includes("hydrating")
+  );
+}
+
 function isChunkLoadError(reason: unknown): boolean {
+  if (isHydrationMismatch(reason)) return false;
   const text =
     reason instanceof Error
       ? `${reason.name} ${reason.message}`
@@ -47,11 +64,19 @@ function maybeHardReload(): void {
 export function MarketChunkRecovery() {
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
-      if (!isChunkLoadError(event.error ?? event.message)) return;
+      const payload = event.error ?? event.message;
+      if (isHydrationMismatch(payload)) {
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("[storebox] hydration mismatch (no hard reload)", payload);
+        }
+        return;
+      }
+      if (!isChunkLoadError(payload)) return;
       event.preventDefault();
       maybeHardReload();
     };
     const onRejection = (event: PromiseRejectionEvent) => {
+      if (isHydrationMismatch(event.reason)) return;
       if (!isChunkLoadError(event.reason)) return;
       event.preventDefault();
       maybeHardReload();

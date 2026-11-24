@@ -8,6 +8,7 @@ import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { OrderSuccessPageSkeleton } from "@/market/components/ui/skeleton";
 import { ClientApiError } from "@/market/lib/api";
 import { setCheckoutFlowLock } from "@/market/lib/checkout-flow";
+import { clearCheckoutStackSession } from "@/market/lib/checkout-stack-session";
 import { useCachedQuery } from "@/market/lib/hooks/use-cached-query";
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries } from "@/market/lib/i18n";
@@ -51,7 +52,10 @@ export function OrderSuccessPageClient({ id: idProp }: { id?: string }) {
 
   useEffect(() => {
     setCheckoutFlowLock(true);
-    return () => setCheckoutFlowLock(false);
+    return () => {
+      clearCheckoutStackSession();
+      setCheckoutFlowLock(false);
+    };
   }, []);
 
   const awaitingOrder = valid && (loading || !order) && !missing;

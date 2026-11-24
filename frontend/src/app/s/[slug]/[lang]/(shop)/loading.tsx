@@ -1,6 +1,5 @@
-import { ProductPageSkeleton } from "@/market/components/ui/skeleton";
+import { ShopRouteLoading } from "@/market/components/layout/shop-route-loading";
 
-/** Stack route soft-nav — never a blank main while RSC loads. */
 export default function ShopSegmentLoading() {
-  return <ProductPageSkeleton />;
+  return <ShopRouteLoading />;
 }

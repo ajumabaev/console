@@ -24,6 +24,10 @@ import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
 import { setCheckoutFlowLock } from "@/market/lib/checkout-flow";
+import {
+  clearCheckoutStackSession,
+  readCheckoutPaymentId,
+} from "@/market/lib/checkout-stack-session";
 import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
@@ -121,7 +125,8 @@ export function CardTransferView() {
   const t = dictionaries[locale];
   const router = useLocalizedRouter();
   const searchParams = useSearchParams();
-  const paymentId = (searchParams?.get("payment") || "").trim();
+  const paymentId =
+    (searchParams?.get("payment") || "").trim() || readCheckoutPaymentId() || "";
   const { currency } = useDisplayCurrency();
   const { refreshAfterCheckout } = useCart();
 
@@ -200,6 +205,8 @@ export function CardTransferView() {
       invalidateAfterCheckout();
       invalidateOrdersCaches();
       setConfirmOpen(false);
+      clearCheckoutStackSession();
+      setCheckoutFlowLock(false);
       router.push(`/orders/${order.id}/success`);
       void refreshAfterCheckout();
     } catch {

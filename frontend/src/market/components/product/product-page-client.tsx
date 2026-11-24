@@ -58,14 +58,15 @@ export function ProductPageClient({ slug: slugProp }: { slug?: string }) {
   });
 
   useEffect(() => {
+    if (!slug) return;
     if (!error) return;
     if (error instanceof ClientApiError && error.status === 404) {
       notFound();
     }
-  }, [error]);
+  }, [error, slug]);
 
   if (!slug) {
-    notFound();
+    return <ProductPageSkeleton />;
   }
 
   if (loading && !product) {
@@ -73,9 +74,6 @@ export function ProductPageClient({ slug: slugProp }: { slug?: string }) {
   }
 
   if (!product) {
-    if (error instanceof ClientApiError && error.status === 404) {
-      notFound();
-    }
     if (error) {
       return (
         <QueryErrorView

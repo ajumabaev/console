@@ -1,7 +1,15 @@
 "use client";
 
 import { CaretRight, MapPin, User } from "@phosphor-icons/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { useAuth } from "@/market/components/auth/auth-provider";
 import { useCart } from "@/market/components/cart/cart-provider";
@@ -48,6 +56,12 @@ import { readPickupSelection, type PickupSelection } from "@/market/lib/pickup-s
 import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
 import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
 import { isCheckoutFlowLock, setCheckoutFlowLock } from "@/market/lib/checkout-flow";
+import {
+  persistCheckoutHold,
+  persistCheckoutPaymentId,
+  readCheckoutHold,
+  type CheckoutHoldSnapshot,
+} from "@/market/lib/checkout-stack-session";
 import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
@@ -67,14 +81,6 @@ type ErrorField =
   | "branch"
   | "address"
   | "method";
-
-type CheckoutHoldSnapshot = {
-  items: CartItem[];
-  itemCount: number;
-  subtotal: number;
-  shipping: number;
-  total: number;
-};
 
 const CHECKOUT_ERROR_KEYS: Record<string, string> = {
   NAME_REQUIRED: "requiredField",
@@ -379,13 +385,15 @@ export function CheckoutView() {
   const recipientPhoneDisplay = phone.trim() ? formatUzPhone(phone) : "";
 
   const freezeCheckoutUi = useCallback(() => {
-    setHoldSnapshot({
+    const snap: CheckoutHoldSnapshot = {
       items: liveAvailableItems,
       itemCount: liveItemCount,
       subtotal: liveSubtotal,
       shipping: liveShipping,
       total: liveTotal,
-    });
+    };
+    setHoldSnapshot(snap);
+    persistCheckoutHold(snap);
   }, [liveAvailableItems, liveItemCount, liveShipping, liveSubtotal, liveTotal]);
 
   const beginHold = useCallback(() => {
@@ -395,8 +403,14 @@ export function CheckoutView() {
     goingToSuccessRef.current = true;
   }, [freezeCheckoutUi]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setCheckoutFlowLock(true);
+    const saved = readCheckoutHold();
+    if (saved) {
+      setHoldSnapshot(saved);
+      setHoldingCheckout(true);
+      goingToSuccessRef.current = true;
+    }
   }, []);
 
   const recipientDirty = useMemo(() => {
@@ -607,6 +621,7 @@ export function CheckoutView() {
           return;
         }
         if (!paymentId) throw new Error("Missing payment id");
+        persistCheckoutPaymentId(paymentId);
         router.push(`/checkout/card?payment=${encodeURIComponent(paymentId)}`);
         return;
       }

@@ -21,6 +21,7 @@ import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { dictionaries } from "@/market/lib/i18n";
 import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { useClientLocale } from "@/market/lib/use-client-locale";
+import { CheckoutPageSkeleton } from "@/market/components/ui/skeleton";
 import { cn } from "@/market/lib/cn";
 
 function mergeDraft(
@@ -118,7 +119,7 @@ export function DeliveryAddressDetailsView() {
   });
 
   if (!initial) {
-    return null;
+    return <CheckoutPageSkeleton />;
   }
 
   const addressLine = initial.line1 || initial.label;

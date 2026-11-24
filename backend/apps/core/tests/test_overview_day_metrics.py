@@ -20,24 +20,25 @@ def test_overview_metrics_use_today_vs_yesterday():
         username="u",
         display_name="U",
     )
-    Order.objects.create(
+    today_order = Order.objects.create(
         store=store,
         customer=customer,
         number="1001",
         status=Order.Status.COMPLETED,
         total=Decimal("1000"),
         customer_display_name="U",
-        created_at=today_since,
     )
-    Order.objects.create(
+    yesterday_order = Order.objects.create(
         store=store,
         customer=customer,
         number="1002",
         status=Order.Status.COMPLETED,
         total=Decimal("500"),
         customer_display_name="U",
-        created_at=y_since,
     )
+    # `auto_now_add` ignores `created_at` on insert — set reporting windows explicitly.
+    Order.objects.filter(pk=today_order.pk).update(created_at=today_since)
+    Order.objects.filter(pk=yesterday_order.pk).update(created_at=y_since)
 
     payload = get_overview(store, period="7d", reporting_tz=tz)
     assert payload["metrics"]["orders_count"] == 1

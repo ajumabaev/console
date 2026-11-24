@@ -55,7 +55,7 @@ export function ProductCard({
       className="min-w-0"
       onPointerEnter={() => warmIntent(true)}
       onFocus={() => warmIntent(true)}
-      onTouchStart={warmHero}
+      onTouchStart={() => warmIntent(true)}
     >
       <LocalizedLink
         href={`/product/${product.slug}`}

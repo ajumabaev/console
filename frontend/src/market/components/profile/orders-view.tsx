@@ -1,7 +1,7 @@
 "use client";
 
 import { Package } from "@phosphor-icons/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "@/market/components/auth/auth-provider";
 import { ProductImage } from "@/market/components/media/product-image";
@@ -58,10 +58,15 @@ export function OrdersView() {
     getItemId: (order) => order.id,
   });
 
+  const lastVisibilityReload = useRef(0);
   useEffect(() => {
     if (!authReady) return;
     const onVisible = () => {
-      if (document.visibilityState === "visible") void reload();
+      if (document.visibilityState !== "visible") return;
+      const now = Date.now();
+      if (now - lastVisibilityReload.current < 30_000) return;
+      lastVisibilityReload.current = now;
+      void reload();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
