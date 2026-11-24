@@ -1,4 +1,5 @@
 import { clearAuthSessionCookie } from "@/lib/auth-session";
+import { getStoreboxDeviceId, STOREBOX_DEVICE_HEADER } from "@/lib/device-id";
 import { getReportingTimezone } from "@/lib/reporting-timezone";
 import type { ApiErrorBody } from "@/types/api";
 import {
@@ -149,6 +150,9 @@ export async function apiFetch<T>(
   if (typeof window !== "undefined" && !headers.has("X-Timezone")) {
     const tz = getReportingTimezone();
     if (tz) headers.set("X-Timezone", tz);
+  }
+  if (typeof window !== "undefined" && !headers.has(STOREBOX_DEVICE_HEADER)) {
+    headers.set(STOREBOX_DEVICE_HEADER, getStoreboxDeviceId());
   }
 
   const doFetch = () =>

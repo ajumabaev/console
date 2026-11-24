@@ -90,12 +90,38 @@ export function isQueryCacheInvalidated(key: string): boolean {
   return Boolean(hit && hit.updatedAt <= 0);
 }
 
+const FETCH_CACHE_TIMEOUT_MS = 28_000;
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  if (ms <= 0 || typeof window === "undefined") return promise;
+  return new Promise<T>((resolve, reject) => {
+    const id = window.setTimeout(() => {
+      reject(new Error(`QUERY_CACHE_TIMEOUT:${ms}`));
+    }, ms);
+    promise.then(
+      (value) => {
+        window.clearTimeout(id);
+        resolve(value);
+      },
+      (err) => {
+        window.clearTimeout(id);
+        reject(err);
+      },
+    );
+  });
+}
+
 export async function fetchQueryCache<T>(key: string, fetcher: () => Promise<T>): Promise<T> {
   const bucket = getBucket();
   const existing = bucket.inflight.get(key);
   if (existing) return existing as Promise<T>;
 
-  const promise = fetcher()
+  const run =
+    typeof window !== "undefined"
+      ? () => withTimeout(fetcher(), FETCH_CACHE_TIMEOUT_MS)
+      : fetcher;
+
+  const promise = run()
     .then((data) => {
       writeQueryCache(key, data);
       return data;

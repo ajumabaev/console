@@ -45,6 +45,7 @@ const otpSendErrorMap = (copy: AuthCopy) => ({
   SMS_SEND_FAILED: copy.errors.smsSendFailed,
   SMS_NOT_CONFIGURED: copy.errors.smsSendFailed,
   INVALID_PHONE: copy.errors.phoneInvalid,
+  DEVICE_REQUIRED: copy.errors.deviceMismatch,
 });
 
 export function ForgotPasswordForm({
@@ -150,6 +151,8 @@ export function ForgotPasswordForm({
         OTP_LOCKED: copy.errors.codeLocked,
         OTP_EXPIRED: copy.errors.codeExpired,
         INVALID_TOKEN: copy.errors.codeExpired,
+        OTP_DEVICE_MISMATCH: copy.errors.deviceMismatch,
+        DEVICE_REQUIRED: copy.errors.deviceMismatch,
       });
       setCodeError(otpMessage);
       showToast(otpMessage, "error");
@@ -218,6 +221,8 @@ export function ForgotPasswordForm({
         clientToastMessage(error, copy.errors.generic, {
           WEAK_PASSWORD: copy.errors.passwordShort,
           INVALID_TOKEN: copy.errors.codeExpired,
+          RESET_DEVICE_MISMATCH: copy.errors.deviceMismatch,
+          DEVICE_REQUIRED: copy.errors.deviceMismatch,
         }),
         "error",
       );

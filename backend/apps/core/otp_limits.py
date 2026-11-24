@@ -13,6 +13,9 @@ from .redis_client import get_redis
 OTP_TTL_SEC = 300
 OTP_SEND_COOLDOWN_SEC = 60
 OTP_SEND_COOLDOWN_DEV_SEC = 5
+# Extra per-device+subject throttle (same OTP_COOLDOWN response — anti SMS spam).
+OTP_HIDDEN_SEND_COOLDOWN_SEC = 60
+OTP_HIDDEN_SEND_COOLDOWN_DEV_SEC = 5
 OTP_VERIFY_MAX = 5
 OTP_PHONE_SENDS_PER_DAY = 5
 OTP_IP_SENDS_PER_HOUR = 10
@@ -28,6 +31,37 @@ def is_otp_dev() -> bool:
 
 def otp_cooldown_sec() -> int:
     return OTP_SEND_COOLDOWN_DEV_SEC if is_otp_dev() else OTP_SEND_COOLDOWN_SEC
+
+
+def otp_hidden_cooldown_sec() -> int:
+    return OTP_HIDDEN_SEND_COOLDOWN_DEV_SEC if is_otp_dev() else OTP_HIDDEN_SEND_COOLDOWN_SEC
+
+
+def _hidden_send_key(*, purpose: str, subject: str, device_fp: str) -> str:
+    digest = hashlib.sha256(f"{purpose}:{subject}:{device_fp}".encode("utf-8")).hexdigest()
+    return f"storebox:otp:hd:{digest[:32]}"
+
+
+def assert_hidden_send_cooldown(*, purpose: str, subject: str, device_fp: str) -> None:
+    """Silent throttle before issuing another code (device + recipient)."""
+    device = (device_fp or "").strip()
+    if not device:
+        return
+    r = get_redis()
+    if r.exists(_hidden_send_key(purpose=purpose, subject=subject, device_fp=device)):
+        raise ClientError("OTP_COOLDOWN", "Wait before requesting another code", 429)
+
+
+def record_hidden_send_cooldown(*, purpose: str, subject: str, device_fp: str) -> None:
+    device = (device_fp or "").strip()
+    if not device:
+        return
+    r = get_redis()
+    r.setex(
+        _hidden_send_key(purpose=purpose, subject=subject, device_fp=device),
+        otp_hidden_cooldown_sec(),
+        "1",
+    )
 
 
 def phone_log_ref(phone_e164: str) -> str:

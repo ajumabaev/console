@@ -34,6 +34,8 @@ import {
 } from "@/market/lib/cart";
 import { normalizeCartPayload } from "@/market/lib/money";
 import { invalidateCatalogCache } from "@/market/lib/cache-invalidation";
+import { isCheckoutFlowLock } from "@/market/lib/checkout-flow";
+import { stripLocale } from "@/market/lib/i18n/locale";
 
 /** Idle before syncing coalesced intents to the backend. */
 const SYNC_IDLE_MS = 700;
@@ -145,6 +147,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const flushingRef = useRef(false);
   const flushPromiseRef = useRef<Promise<void> | null>(null);
   const pathFlushSkip = useRef(true);
+  const prevPathRef = useRef("");
   const accountScopeRef = useRef<string | null | undefined>(undefined);
   const cartLoadedOnce = useRef(false);
 
@@ -395,10 +398,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
         setCartState(cached);
       }
       const hardLoad = swappedOrOut || !cartLoadedOnce.current;
+      const barePath = stripLocale(pathname || "/");
+      const onCartRoute = barePath === "/cart";
       if (active && hardLoad && !cached) {
         setLoading(true);
-      } else if (active && hardLoad && cached) {
-        // Stale-while-revalidate: keep list visible, refresh quietly.
+      } else if (active && ((hardLoad && cached) || (onCartRoute && cached))) {
+        // Stale-while-revalidate on cart tab — never blank the list for a refetch.
         setLoading(false);
       } else if (active && !hardLoad) {
         setLoading(false);
@@ -435,10 +440,15 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   // Flush on route change (skip first paint), tab hide, and page teardown.
   useEffect(() => {
+    const bare = stripLocale(pathname || "/");
+    const prev = prevPathRef.current;
+    prevPathRef.current = bare;
     if (pathFlushSkip.current) {
       pathFlushSkip.current = false;
       return;
     }
+    if (isCheckoutFlowLock()) return;
+    if (prev.startsWith("/checkout") && bare.startsWith("/checkout")) return;
     void flushPending();
   }, [pathname, flushPending]);
 

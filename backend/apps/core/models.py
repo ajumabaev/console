@@ -436,6 +436,7 @@ class StoreCustomer(models.Model):
     display_name = models.CharField(max_length=128)
     username = models.CharField(max_length=64, blank=True, default="")
     phone = models.CharField(max_length=16, blank=True, default="")
+    phone_verified = models.BooleanField(default=False)
     telegram_id = models.BigIntegerField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     last_order_at = models.DateTimeField(null=True, blank=True, db_index=True)

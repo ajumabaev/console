@@ -6,6 +6,8 @@ import { getCurrentLocale } from "@/market/lib/locale-preference";
 import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
 import { toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { markMediaReady } from "@/market/lib/media-ready";
+import { touchBoundedSet } from "@/market/lib/bounded-set";
+import { isTelegramMobileWebView, shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
 import {
   fetchQueryCache,
   invalidateQueryCache,
@@ -16,9 +18,12 @@ const warmedRoutes = new Set<string>();
 const warmedApis = new Set<string>();
 const warmedImageKeys = new Set<string>();
 const preloadedHrefs = new Set<string>();
+const MAX_WARM_KEYS = 56;
+const MAX_PRELOAD_LINKS = 24;
 
-/** Cap parallel PDP JSON warms so scroll doesn't stampede the API. */
-const MAX_API_INFLIGHT = 2;
+function maxApiInflight(): number {
+  return typeof window !== "undefined" && isTelegramMobileWebView() ? 1 : 2;
+}
 let apiInflight = 0;
 const apiQueue: Array<() => void> = [];
 
@@ -38,7 +43,7 @@ const PDP_IMAGE_QUALITY = 90;
 const PDP_IMAGE_LIMIT = 2;
 
 function pumpApiQueue() {
-  while (apiInflight < MAX_API_INFLIGHT && apiQueue.length > 0) {
+  while (apiInflight < maxApiInflight() && apiQueue.length > 0) {
     const next = apiQueue.shift();
     if (next) next();
   }
@@ -52,7 +57,7 @@ function enqueueApiWarm(run: () => Promise<void>) {
       pumpApiQueue();
     });
   };
-  if (apiInflight >= MAX_API_INFLIGHT) {
+  if (apiInflight >= maxApiInflight()) {
     apiQueue.push(start);
     return;
   }
@@ -108,9 +113,22 @@ function nextImageHref(path: string, width: number): string {
   return `/_next/image?url=${encodeURIComponent(path)}&w=${width}&q=${PDP_IMAGE_QUALITY}`;
 }
 
+function pruneImagePreloadLinks(overflow: number): void {
+  if (typeof document === "undefined" || overflow <= 0) return;
+  const links = document.head.querySelectorAll<HTMLLinkElement>('link[data-img-preload="1"]');
+  for (let i = 0; i < overflow && i < links.length; i += 1) {
+    const link = links[i];
+    if (link?.href) preloadedHrefs.delete(link.href);
+    link?.remove();
+  }
+}
+
 function ensureImagePreload(href: string): void {
   if (typeof document === "undefined" || preloadedHrefs.has(href)) return;
-  preloadedHrefs.add(href);
+  touchBoundedSet(preloadedHrefs, href, MAX_PRELOAD_LINKS);
+  if (preloadedHrefs.size >= MAX_PRELOAD_LINKS) {
+    pruneImagePreloadLinks(preloadedHrefs.size - MAX_PRELOAD_LINKS + 1);
+  }
   const link = document.createElement("link");
   link.rel = "preload";
   link.as = "image";
@@ -145,8 +163,8 @@ function warmImage(url: string, opts?: { priority?: boolean }): void {
   const prio = Boolean(opts?.priority);
   const warmKey = `${key}:${prio ? "hi" : "lo"}`;
   if (warmedImageKeys.has(warmKey) && !prio) return;
-  warmedImageKeys.add(warmKey);
-  if (prio) warmedImageKeys.add(`${key}:lo`);
+  touchBoundedSet(warmedImageKeys, warmKey, MAX_WARM_KEYS);
+  if (prio) touchBoundedSet(warmedImageKeys, `${key}:lo`, MAX_WARM_KEYS);
 
   const onReady = () => {
     markMediaReady(path || src);
@@ -264,11 +282,13 @@ export function prefetchProductIntent(
   const includeRelated = opts?.includeRelated !== false;
 
   if (!warmedRoutes.has(routeKey)) {
-    warmedRoutes.add(routeKey);
-    try {
-      opts?.prefetchRoute?.(`/product/${key}`);
-    } catch {
-      warmedRoutes.delete(routeKey);
+    touchBoundedSet(warmedRoutes, routeKey, MAX_WARM_KEYS);
+    if (shouldPrefetchStorefrontRoutes()) {
+      try {
+        opts?.prefetchRoute?.(`/product/${key}`);
+      } catch {
+        warmedRoutes.delete(routeKey);
+      }
     }
   }
 
@@ -287,7 +307,7 @@ export function prefetchProductIntent(
   }
 
   if (warmedApis.has(routeKey)) return;
-  warmedApis.add(routeKey);
+  touchBoundedSet(warmedApis, routeKey, MAX_WARM_KEYS);
 
   const headers = {
     Accept: "application/json",

@@ -17,6 +17,7 @@ from .api_catalog import router as catalog_router
 from .api_notifications import router as notifications_router
 from .api_orders import router as orders_router
 from .api_webhooks import router as webhooks_router
+from .device_fingerprint import device_fp_from_request
 from .exceptions import ClientError
 from .public_storefront_services import (
     CART_TTL_SEC,
@@ -82,6 +83,7 @@ from .services import (
 from .store_delivery_services import save_store_delivery_settings
 from .store_notify_services import update_store_notify_telegram, verify_store_notify_telegram
 from .store_payment_services import reveal_store_payment_method, save_store_payment_method
+from .store_customer_otp import confirm_customer_phone_otp, request_customer_phone_otp
 from .store_setup_services import complete_store_setup
 
 api = NinjaAPI(title="StoreBox API", csrf=False)
@@ -107,6 +109,14 @@ class RegisterVerifyIn(Schema):
 
 class RegisterResendIn(Schema):
     phone: str
+
+
+class PublicPhoneOtpRequestIn(Schema):
+    phone: str | None = None
+
+
+class PublicPhoneOtpConfirmIn(Schema):
+    code: str
 
 
 class LoginIn(Schema):
@@ -291,6 +301,10 @@ def _client_ip_from_request(request: HttpRequest) -> str:
     return str(request.META.get("REMOTE_ADDR") or "")[:64]
 
 
+def _device_fp_from_request(request: HttpRequest) -> str:
+    return device_fp_from_request(request)
+
+
 def _cart_session_from_request(request: HttpRequest, store_id: int) -> str:
     return (request.COOKIES.get(cart_cookie_name(store_id), "") or "").strip()
 
@@ -432,6 +446,37 @@ def public_store_me(request: HttpRequest, slug: str, locale: str | None = None):
 @router.get("/public/store/{slug}/me/channel-subscription")
 def public_store_channel_subscription(request: HttpRequest, slug: str):
     return _no_store_json(get_public_channel_subscription(slug))
+
+
+@router.post("/public/store/{slug}/me/phone/request")
+def public_store_phone_request(request: HttpRequest, slug: str, body: PublicPhoneOtpRequestIn):
+    init_data = _telegram_init_from_request(request)
+    locale = (request.headers.get("X-Locale") or "en").strip()[:8] or "en"
+    return _no_store_json(
+        request_customer_phone_otp(
+            slug,
+            telegram_init_data=init_data,
+            phone=body.phone,
+            device_fp=_device_fp_from_request(request),
+            client_ip=_client_ip_from_request(request),
+            locale=locale,
+        )
+    )
+
+
+@router.post("/public/store/{slug}/me/phone/confirm")
+def public_store_phone_confirm(request: HttpRequest, slug: str, body: PublicPhoneOtpConfirmIn):
+    init_data = _telegram_init_from_request(request)
+    locale = (request.headers.get("X-Locale") or "en").strip()[:8] or "en"
+    return _no_store_json(
+        confirm_customer_phone_otp(
+            slug,
+            telegram_init_data=init_data,
+            code=body.code,
+            device_fp=_device_fp_from_request(request),
+            locale=locale,
+        )
+    )
 
 
 @router.post("/public/store/{slug}/auth/telegram")
@@ -863,6 +908,7 @@ def auth_register(request: HttpRequest, body: RegisterIn):
             store_name=body.store_name,
             locale=body.locale,
             client_ip=_client_ip_from_request(request),
+            device_fp=_device_fp_from_request(request),
         )
     )
 
@@ -873,6 +919,7 @@ def auth_register_verify(request: HttpRequest, body: RegisterVerifyIn):
     _user, _store, _membership, access, refresh, payload, session = verify_registration(
         phone=body.phone,
         code=body.code,
+        device_fp=_device_fp_from_request(request),
     )
     response = _no_store_json(payload, status=201)
     set_auth_cookies(response, access=access, refresh=refresh)
@@ -886,6 +933,7 @@ def auth_register_resend(request: HttpRequest, body: RegisterResendIn):
         resend_registration_otp(
             phone=body.phone,
             client_ip=_client_ip_from_request(request),
+            device_fp=_device_fp_from_request(request),
         )
     )
 
@@ -896,6 +944,7 @@ def auth_password_forgot(request: HttpRequest, body: PasswordForgotIn):
         request_password_reset(
             phone=body.phone,
             client_ip=_client_ip_from_request(request),
+            device_fp=_device_fp_from_request(request),
         )
     )
 
@@ -903,7 +952,11 @@ def auth_password_forgot(request: HttpRequest, body: PasswordForgotIn):
 @router.post("/auth/password/forgot/verify")
 def auth_password_forgot_verify(request: HttpRequest, body: PasswordForgotVerifyIn):
     return _no_store_json(
-        verify_password_reset_otp(phone=body.phone, code=body.code)
+        verify_password_reset_otp(
+            phone=body.phone,
+            code=body.code,
+            device_fp=_device_fp_from_request(request),
+        )
     )
 
 
@@ -913,6 +966,7 @@ def auth_password_reset(request: HttpRequest, body: PasswordResetIn):
         reset_password_with_token(
             reset_token=body.reset_token,
             new_password=body.new_password,
+            device_fp=_device_fp_from_request(request),
         )
     )
 

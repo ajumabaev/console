@@ -34,6 +34,9 @@ function otpErrorMessage(err: unknown, t: Record<string, string>, fallback: stri
   if (err.code === "INVALID_CODE") return t.invalidCode;
   if (err.code === "TOO_MANY_ATTEMPTS") return t.tooManyAttempts;
   if (err.code === "OTP_COOLDOWN") return t.otpCooldown;
+  if (err.code === "OTP_DEVICE_MISMATCH") return t.otpDeviceMismatch || fallback;
+  if (err.code === "OTP_ALREADY_USED") return t.otpAlreadyUsed || t.invalidCode;
+  if (err.code === "INVALID_OTP" || err.code === "OTP_EXPIRED") return t.invalidCode;
   if (err.code === "WEAK_PASSWORD") return t.weakPassword;
   if (err.code === "INVALID_PHONE") return t.invalidPhone;
   if (err.code === "INVALID_EMAIL") return t.invalidEmail || t.profileSaveError;

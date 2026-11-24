@@ -18,10 +18,16 @@ import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { cartItemsLabel, dictionaries, t } from "@/market/lib/i18n";
-import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
+import { setCheckoutFlowLock } from "@/market/lib/checkout-flow";
+import {
+  readCartSelectionIds,
+  readCartSelectionTouched,
+  writeCartSelectionIds,
+  writeCartSelectionTouched,
+} from "@/market/lib/cart-selection-store";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 /** `panelActive` — false when cart is mounted off-screen (tab-shell); skips bottom CTA. */
 export function CartView({ panelActive = true }: { panelActive?: boolean }) {
@@ -31,14 +37,19 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
   const router = useLocalizedRouter();
   const { canShop } = useAuth();
   const { cart, count, loading, ready, setQuantity } = useCart();
-  const showCartLoading = !ready || (loading && cart.items.length === 0);
+  const hasCachedLines = cart.items.length > 0;
+  const showCartLoading = !ready || (loading && !hasCachedLines);
 
-  usePageHeaderTitle(copy.cart, { loading: showCartLoading });
+  usePageHeaderTitle(copy.cart, { loading: !ready && !hasCachedLines });
   const commerceLocked = !canShop;
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selected, setSelected] = useState<number[]>(() => {
+    const stored = readCartSelectionIds();
+    if (stored?.length) return stored;
+    return cart.items.filter((item) => !item.unavailable).map((item) => item.id);
+  });
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const selectionTouchedRef = useRef(false);
+  const selectionTouchedRef = useRef(readCartSelectionTouched());
 
   const selectableIds = useMemo(
     () => cart.items.filter((item) => !item.unavailable).map((item) => item.id),
@@ -47,7 +58,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
   // Stable key — quantity edits must NOT re-run selection sync (that re-checked deselected rows).
   const selectableKey = selectableIds.join(",");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     setSelected((current) => {
       const still = current.filter((id) => selectableIds.includes(id));
       if (still.length > 0) return still;
@@ -55,14 +66,23 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
       if (current.length > 0 && current.length === selectableIds.length) {
         return selectableIds;
       }
-      // Default select-all only until the shopper toggles checkboxes.
       if (!selectionTouchedRef.current) {
         return selectableIds;
+      }
+      const stored = readCartSelectionIds();
+      if (stored?.length) {
+        const fromStore = stored.filter((id) => selectableIds.includes(id));
+        if (fromStore.length) return fromStore;
       }
       return still;
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selectableKey encodes id set
   }, [selectableKey]);
+
+  useLayoutEffect(() => {
+    writeCartSelectionIds(selected);
+    writeCartSelectionTouched(selectionTouchedRef.current);
+  }, [selected]);
 
   const selectedItems = cart.items.filter(
     (item) => selected.includes(item.id) && !item.unavailable,
@@ -91,6 +111,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
 
   const toggleAll = () => {
     selectionTouchedRef.current = true;
+    writeCartSelectionTouched(true);
     setSelected(allSelected ? [] : selectableIds);
   };
 
@@ -110,15 +131,12 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
     }
   }, [cart.items, deleting, selected, setQuantity]);
 
-  const onCheckout = useCallback(async () => {
+  const onCheckout = useCallback(() => {
     if (!canCheckout || busy) return;
+    setCheckoutFlowLock(true);
     setBusy(true);
-    try {
-      await withMinDelay(AUTH_BUSY_MIN_MS, async () => undefined);
-      router.push("/checkout");
-    } finally {
-      setBusy(false);
-    }
+    router.push("/checkout");
+    window.setTimeout(() => setBusy(false), 400);
   }, [busy, canCheckout, router]);
 
   const onCheckoutClick = useCallback(() => {
@@ -147,7 +165,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
       >
         <div className={cn("flex flex-1 flex-col px-4 py-6", count === 0 && !showCartLoading && "min-h-0")}>
           <div className="mx-auto flex w-full max-w-[48rem] flex-1 flex-col">
-            {!showCartLoading ? (
+            {hasCachedLines || !showCartLoading ? (
               <div className={cn(commerceLocked && COMMERCE_LOCKED_CLASS)}>
                 <div className="flex items-center justify-between gap-4">
                   <button
@@ -219,6 +237,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
                     showDivider={index < cart.items.length - 1}
                     onToggle={() => {
                       selectionTouchedRef.current = true;
+                      writeCartSelectionTouched(true);
                       setSelected((current) =>
                         current.includes(item.id)
                           ? current.filter((id) => id !== item.id)

@@ -7,7 +7,11 @@ import { OrderSuccessView } from "@/market/components/profile/order-success-view
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { OrderSuccessPageSkeleton } from "@/market/components/ui/skeleton";
 import { ClientApiError } from "@/market/lib/api";
+import { setCheckoutFlowLock } from "@/market/lib/checkout-flow";
 import { useCachedQuery } from "@/market/lib/hooks/use-cached-query";
+import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
+import { dictionaries } from "@/market/lib/i18n";
+import { useClientLocale } from "@/market/lib/use-client-locale";
 import { isValidOrderId } from "@/market/lib/order-id";
 import { fetchOrder, type Order } from "@/market/lib/orders";
 
@@ -18,6 +22,8 @@ import { fetchOrder, type Order } from "@/market/lib/orders";
 export function OrderSuccessPageClient({ id: idProp }: { id?: string }) {
   const params = useParams<{ id?: string }>();
   const router = useLocalizedRouter();
+  const { locale } = useClientLocale();
+  const t = dictionaries[locale];
   const id = (idProp || params?.id || "").trim();
   const valid = Boolean(id) && isValidOrderId(id);
 
@@ -42,6 +48,14 @@ export function OrderSuccessPageClient({ id: idProp }: { id?: string }) {
         error.status === 422 ||
         error.code === "ORDER_NOT_FOUND" ||
         error.code === "PHONE_REQUIRED"));
+
+  useEffect(() => {
+    setCheckoutFlowLock(true);
+    return () => setCheckoutFlowLock(false);
+  }, []);
+
+  const awaitingOrder = valid && (loading || !order) && !missing;
+  usePageHeaderTitle(t.orderCreatingTitle, { loading: awaitingOrder });
 
   useEffect(() => {
     if (missing) router.replace("/orders");

@@ -63,6 +63,7 @@ export type AuthCopy = {
     phoneTaken: string;
     smsSendFailed: string;
     rateLimited: string;
+    deviceMismatch: string;
     generic: string;
   };
 };
@@ -131,6 +132,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       phoneTaken: "This phone is already registered",
       smsSendFailed: "Could not send the code. Try again later.",
       rateLimited: "Too many requests. Please wait and try again.",
+      deviceMismatch: "Continue in the same browser where you started this step.",
       generic: "Something went wrong. Please try again.",
     },
   },
@@ -197,6 +199,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       phoneTaken: "Этот номер уже зарегистрирован",
       smsSendFailed: "Не удалось отправить код. Попробуйте позже.",
       rateLimited: "Слишком много запросов. Подождите и попробуйте снова.",
+      deviceMismatch: "Продолжите в том же браузере, где начали этот шаг.",
       generic: "Что-то пошло не так. Попробуйте ещё раз.",
     },
   },
@@ -263,6 +266,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       phoneTaken: "Bu raqam allaqachon ro'yxatdan o'tgan",
       smsSendFailed: "Kod yuborilmadi. Keyinroq urinib ko'ring.",
       rateLimited: "So'rovlar ko'p. Biroz kuting va qayta urinib ko'ring.",
+      deviceMismatch: "Bu bosqichni boshlagan brauzerda davom eting.",
       generic: "Xatolik yuz berdi. Qayta urinib ko'ring.",
     },
   },

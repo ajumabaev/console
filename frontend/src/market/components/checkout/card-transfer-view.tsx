@@ -20,10 +20,10 @@ import { formatMoney } from "@/market/lib/format";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries } from "@/market/lib/i18n";
-import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
+import { setCheckoutFlowLock } from "@/market/lib/checkout-flow";
 import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
@@ -166,7 +166,11 @@ export function CardTransferView() {
   }, [paymentId, router, t.cardTransferLoadFailed]);
 
   useEffect(() => {
+    setCheckoutFlowLock(true);
     void load();
+    return () => {
+      setCheckoutFlowLock(false);
+    };
   }, [load]);
 
   useEffect(() => {
@@ -194,15 +198,13 @@ export function CardTransferView() {
     }
     setConfirming(true);
     try {
-      const order = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
-        confirmCardCheckout(paymentId, receiptFile),
-      );
+      const order = await confirmCardCheckout(paymentId, receiptFile);
       writeQueryCache(`order:detail:${order.id}`, order);
       invalidateAfterCheckout();
       invalidateOrdersCaches();
       setConfirmOpen(false);
-      await refreshAfterCheckout();
       router.push(`/orders/${order.id}/success`);
+      void refreshAfterCheckout();
     } catch {
       showToast(t.cardTransferConfirmFailed, "error");
     } finally {

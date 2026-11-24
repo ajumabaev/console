@@ -1121,7 +1121,7 @@ def _serialize_public_customer(customer: StoreCustomer, *, locale: str = "en") -
         "preferred_currency": "UZS",
         "display_name": display,
         "phone": customer.phone or "",
-        "phone_verified": bool(customer.phone),
+        "phone_verified": bool(customer.phone_verified),
         "has_password": False,
         "email_verified": False,
         "telegram_id": customer.telegram_id,

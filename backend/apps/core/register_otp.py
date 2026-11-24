@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import json
 import logging
 from typing import Any
 
-from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.db import IntegrityError
 
@@ -16,13 +13,14 @@ from .exceptions import ClientError
 from .models import User
 from .otp_delivery import deliver_otp, generate_otp_code
 from .otp_limits import (
-    DEV_AUTO_OTP,
     OTP_TTL_SEC,
-    OTP_VERIFY_MAX,
-    is_otp_dev,
+    assert_hidden_send_cooldown,
+    assert_send_allowed,
     otp_cooldown_sec,
     phone_log_ref,
+    record_hidden_send_cooldown,
 )
+from .otp_session import account_key_register_pending, issue_otp_session, revoke_otp_session, verify_otp_session
 from .phones import normalize_uz_phone, uz_local_digits
 from .redis_client import get_redis
 from .services import register_user
@@ -33,32 +31,33 @@ PURPOSE = "register"
 PENDING_TTL_SEC = 600
 
 
-def _secret() -> bytes:
-    return settings.SECRET_KEY.encode()
-
-
-def _hash_code(phone_e164: str, code: str) -> str:
-    return hmac.new(
-        _secret(),
-        f"{PURPOSE}:{phone_e164}:{code}".encode(),
-        hashlib.sha256,
-    ).hexdigest()
-
-
 def _pending_key(phone_e164: str) -> str:
     return f"storebox:reg:pending:{phone_e164}"
 
 
-def _otp_key(phone_e164: str) -> str:
-    return f"storebox:reg:otp:{phone_e164}"
-
-
-def _attempts_key(phone_e164: str) -> str:
-    return f"storebox:reg:otp:attempts:{phone_e164}"
-
-
 def _cooldown_key(phone_e164: str) -> str:
     return f"storebox:reg:otp:cd:{phone_e164}"
+
+
+def _pending_device_fp(pending_raw: str) -> str:
+    try:
+        data = json.loads(pending_raw)
+    except json.JSONDecodeError:
+        return ""
+    return str(data.get("device_fp") or "").strip()
+
+
+def _assert_registration_device(pending_raw: str | None, device_fp: str) -> None:
+    device = (device_fp or "").strip()
+    if not pending_raw:
+        return
+    bound = _pending_device_fp(pending_raw)
+    if bound and device and bound != device:
+        raise ClientError(
+            "REGISTRATION_DEVICE_MISMATCH",
+            "Continue registration in the same browser where you started",
+            403,
+        )
 
 
 def mask_phone(phone_e164: str) -> str:
@@ -77,6 +76,7 @@ def start_registration(
     store_name: str | None = None,
     locale: str | None = None,
     client_ip: str = "",
+    device_fp: str = "",
 ) -> dict[str, Any]:
     if len(password) < 8:
         raise ClientError("WEAK_PASSWORD", "Password must be at least 8 characters", 400)
@@ -91,10 +91,20 @@ def start_registration(
     if User.objects.filter(phone=phone_e164).exists():
         raise ClientError("PHONE_TAKEN", "An account with this phone already exists", 409)
 
+    device = (device_fp or "").strip()
+    if not device:
+        raise ClientError("DEVICE_REQUIRED", "Device id required", 400)
+
     r = get_redis()
     cd_key = _cooldown_key(phone_e164)
     if r.exists(cd_key):
         raise ClientError("OTP_COOLDOWN", "Wait before requesting another code", 429)
+
+    assert_send_allowed(purpose=PURPOSE, phone_e164=phone_e164, client_ip=client_ip)
+    assert_hidden_send_cooldown(purpose=PURPOSE, subject=phone_e164, device_fp=device)
+
+    existing_pending = r.get(_pending_key(phone_e164))
+    _assert_registration_device(existing_pending, device)
 
     code = generate_otp_code()
     pending = {
@@ -104,11 +114,11 @@ def start_registration(
         "password_hash": make_password(password),
         "store_name": name,
         "locale": locale or "en",
+        "device_fp": device,
     }
+    account_key = account_key_register_pending(phone_e164)
     pipe = r.pipeline()
     pipe.setex(_pending_key(phone_e164), PENDING_TTL_SEC, json.dumps(pending))
-    pipe.setex(_otp_key(phone_e164), OTP_TTL_SEC, _hash_code(phone_e164, code))
-    pipe.delete(_attempts_key(phone_e164))
     pipe.setex(cd_key, otp_cooldown_sec(), "1")
     pipe.execute()
 
@@ -119,13 +129,17 @@ def start_registration(
             code=code,
             client_ip=client_ip,
         )
-    except ClientError:
-        r.delete(
-            _pending_key(phone_e164),
-            _otp_key(phone_e164),
-            _attempts_key(phone_e164),
-            cd_key,
+        issue_otp_session(
+            purpose=PURPOSE,
+            subject=phone_e164,
+            account_key=account_key,
+            device_fp=device,
+            code=code,
         )
+        record_hidden_send_cooldown(purpose=PURPOSE, subject=phone_e164, device_fp=device)
+    except ClientError:
+        r.delete(_pending_key(phone_e164), cd_key)
+        revoke_otp_session(purpose=PURPOSE, subject=phone_e164, account_key=account_key)
         raise
 
     logger.info("register_otp_issued phone_ref=%s", phone_log_ref(phone_e164))
@@ -141,21 +155,27 @@ def start_registration(
     return out
 
 
-def resend_registration_otp(*, phone: str, client_ip: str = "") -> dict[str, Any]:
+def resend_registration_otp(*, phone: str, client_ip: str = "", device_fp: str = "") -> dict[str, Any]:
     phone_e164 = normalize_uz_phone(phone)
     r = get_redis()
+    device = (device_fp or "").strip()
+    if not device:
+        raise ClientError("DEVICE_REQUIRED", "Device id required", 400)
+
     raw = r.get(_pending_key(phone_e164))
     if not raw:
         raise ClientError("REGISTRATION_EXPIRED", "Registration session expired. Start again.", 400)
+    _assert_registration_device(raw, device)
 
     cd_key = _cooldown_key(phone_e164)
     if r.exists(cd_key):
         raise ClientError("OTP_COOLDOWN", "Wait before requesting another code", 429)
 
+    assert_hidden_send_cooldown(purpose=PURPOSE, subject=phone_e164, device_fp=device)
+
     code = generate_otp_code()
+    account_key = account_key_register_pending(phone_e164)
     pipe = r.pipeline()
-    pipe.setex(_otp_key(phone_e164), OTP_TTL_SEC, _hash_code(phone_e164, code))
-    pipe.delete(_attempts_key(phone_e164))
     pipe.setex(cd_key, otp_cooldown_sec(), "1")
     pipe.expire(_pending_key(phone_e164), PENDING_TTL_SEC)
     pipe.execute()
@@ -167,8 +187,17 @@ def resend_registration_otp(*, phone: str, client_ip: str = "") -> dict[str, Any
             code=code,
             client_ip=client_ip,
         )
+        issue_otp_session(
+            purpose=PURPOSE,
+            subject=phone_e164,
+            account_key=account_key,
+            device_fp=device,
+            code=code,
+        )
+        record_hidden_send_cooldown(purpose=PURPOSE, subject=phone_e164, device_fp=device)
     except ClientError:
-        r.delete(_otp_key(phone_e164), _attempts_key(phone_e164), cd_key)
+        r.delete(cd_key)
+        revoke_otp_session(purpose=PURPOSE, subject=phone_e164, account_key=account_key)
         raise
 
     logger.info("register_otp_resent phone_ref=%s", phone_log_ref(phone_e164))
@@ -184,34 +213,28 @@ def resend_registration_otp(*, phone: str, client_ip: str = "") -> dict[str, Any
     return out
 
 
-def verify_registration(*, phone: str, code: str) -> tuple:
+def verify_registration(*, phone: str, code: str, device_fp: str = "") -> tuple:
     phone_e164 = normalize_uz_phone(phone)
-    code_clean = "".join(ch for ch in (code or "") if ch.isdigit())
-    if len(code_clean) != 6:
-        raise ClientError("INVALID_OTP", "Enter the 6-digit code", 400)
+    account_key = account_key_register_pending(phone_e164)
 
     r = get_redis()
-    attempts_key = _attempts_key(phone_e164)
-    attempts = int(r.get(attempts_key) or 0)
-    if attempts >= OTP_VERIFY_MAX:
-        raise ClientError("OTP_LOCKED", "Too many attempts. Request a new code.", 429)
+    device = (device_fp or "").strip()
+    if not device:
+        raise ClientError("DEVICE_REQUIRED", "Device id required", 400)
 
-    expected = r.get(_otp_key(phone_e164))
     pending_raw = r.get(_pending_key(phone_e164))
-    if not expected or not pending_raw:
+    if not pending_raw:
         raise ClientError("REGISTRATION_EXPIRED", "Registration session expired. Start again.", 400)
+    _assert_registration_device(pending_raw, device)
 
-    ok = hmac.compare_digest(expected, _hash_code(phone_e164, code_clean))
-    # Dev without USMS: also accept stable auto-OTP.
-    if not ok and is_otp_dev() and code_clean == DEV_AUTO_OTP:
-        from .sms_usms import usms_configured
-
-        if not usms_configured():
-            ok = True
-    if not ok:
-        r.incr(attempts_key)
-        r.expire(attempts_key, OTP_TTL_SEC)
-        raise ClientError("INVALID_OTP", "Invalid confirmation code", 400)
+    verify_otp_session(
+        purpose=PURPOSE,
+        subject=phone_e164,
+        account_key=account_key,
+        device_fp=device,
+        code=code,
+        consume=True,
+    )
 
     try:
         pending = json.loads(pending_raw)
@@ -219,7 +242,7 @@ def verify_registration(*, phone: str, code: str) -> tuple:
         raise ClientError("REGISTRATION_EXPIRED", "Registration session expired. Start again.", 400) from exc
 
     if User.objects.filter(phone=phone_e164).exists():
-        r.delete(_pending_key(phone_e164), _otp_key(phone_e164), attempts_key)
+        r.delete(_pending_key(phone_e164))
         raise ClientError("PHONE_TAKEN", "An account with this phone already exists", 409)
 
     try:
@@ -234,12 +257,12 @@ def verify_registration(*, phone: str, code: str) -> tuple:
             phone_verified=True,
         )
     except IntegrityError as exc:
-        r.delete(_pending_key(phone_e164), _otp_key(phone_e164), attempts_key)
+        r.delete(_pending_key(phone_e164))
         raise ClientError(
             "PHONE_TAKEN",
             "An account with this phone already exists",
             409,
         ) from exc
 
-    r.delete(_pending_key(phone_e164), _otp_key(phone_e164), attempts_key, _cooldown_key(phone_e164))
+    r.delete(_pending_key(phone_e164), _cooldown_key(phone_e164))
     return result

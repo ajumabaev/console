@@ -6,6 +6,7 @@ import { ProductImage } from "@/market/components/media/product-image";
 import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { ProductCardSkeleton } from "@/market/components/ui/skeleton";
 import { mediaUrl, type ProductCard as ProductCardData } from "@/market/lib/catalog";
+import { shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
 import { observeProductPrefetch, prefetchProductIntent, warmProductHeroImages } from "@/market/lib/prefetch-product";
 import { productListPrice } from "@/market/lib/money";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
@@ -21,6 +22,7 @@ export function ProductCard({
   const { formatPrice } = useDisplayCurrency();
   const { amount, currency: priceCurrency } = productListPrice(product);
   const router = useLocalizedRouter();
+  const routePrefetch = shouldPrefetchStorefrontRoutes();
   const rootRef = useRef<HTMLElement>(null);
   const src = mediaUrl(product.cover);
   const warmedRef = useRef(false);
@@ -35,8 +37,8 @@ export function ProductCard({
     warmedRef.current = true;
     prefetchProductIntent(product.slug, {
       coverUrl: src || undefined,
-      prefetchRoute: (href) => router.prefetch(href),
-      includeRelated,
+      prefetchRoute: routePrefetch ? (href) => router.prefetch(href) : undefined,
+      includeRelated: routePrefetch ? includeRelated : false,
     });
   };
 
@@ -55,7 +57,11 @@ export function ProductCard({
       onFocus={() => warmIntent(true)}
       onTouchStart={warmHero}
     >
-      <LocalizedLink href={`/product/${product.slug}`} className="block min-w-0" prefetch>
+      <LocalizedLink
+        href={`/product/${product.slug}`}
+        className="block min-w-0"
+        prefetch={routePrefetch}
+      >
         <ProductImage
           src={src}
           alt={product.name}

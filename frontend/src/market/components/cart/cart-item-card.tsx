@@ -12,6 +12,7 @@ import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
 import { dictionaries } from "@/market/lib/i18n";
 import { formatLineItemOptions } from "@/market/lib/product";
+import { shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
 import { prefetchProductIntent, warmProductHeroImages } from "@/market/lib/prefetch-product";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
@@ -57,7 +58,8 @@ export function CartItemCard({
     if (src) warmProductHeroImages([src]);
     prefetchProductIntent(item.product_slug, {
       coverUrl: src || undefined,
-      prefetchRoute: (href) => router.prefetch(href),
+      prefetchRoute: shouldPrefetchStorefrontRoutes() ? (href) => router.prefetch(href) : undefined,
+      includeRelated: false,
     });
   };
 

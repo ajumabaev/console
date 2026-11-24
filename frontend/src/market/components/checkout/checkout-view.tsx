@@ -47,6 +47,7 @@ import {
 import { readPickupSelection, type PickupSelection } from "@/market/lib/pickup-selection";
 import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
 import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
+import { isCheckoutFlowLock, setCheckoutFlowLock } from "@/market/lib/checkout-flow";
 import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
@@ -245,10 +246,11 @@ export function CheckoutView() {
     enqueueAnalytics({ type: "checkout_start", path: "/checkout" });
   }, []);
 
-  // Ensure lazy cart mutations land before the user pays.
+  // Sync cart once on entry — no loading chrome (holdSnapshot covers pay flow).
   useEffect(() => {
     void flushPending().then(() => refreshCart()).catch(() => undefined);
-  }, [flushPending, refreshCart]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount once
+  }, []);
 
   const holdCheckoutChrome =
     busy ||
@@ -256,10 +258,6 @@ export function CheckoutView() {
     Boolean(holdSnapshot) ||
     Boolean(pendingPaymentId) ||
     goingToSuccessRef.current;
-
-  const checkoutHeaderLoading =
-    (authLoading || cartLoading || !cartReady) && !holdCheckoutChrome;
-  usePageHeaderTitle(t.checkoutPageTitle || t.checkout, { loading: checkoutHeaderLoading });
 
   useEffect(() => {
     if (
@@ -274,6 +272,7 @@ export function CheckoutView() {
       return;
     }
     const available = cart.items.some((item) => !item.unavailable);
+    if (isCheckoutFlowLock()) return;
     if (!available) router.replace("/");
   }, [
     busy,
@@ -344,6 +343,14 @@ export function CheckoutView() {
     () => cart.items.filter((item) => !item.unavailable),
     [cart.items],
   );
+
+  const hasCheckoutLines =
+    liveAvailableItems.length > 0 || (holdSnapshot?.items?.length ?? 0) > 0;
+
+  const checkoutHeaderLoading =
+    (authLoading || ((cartLoading || !cartReady) && !hasCheckoutLines)) && !holdCheckoutChrome;
+  usePageHeaderTitle(t.checkoutPageTitle || t.checkout, { loading: checkoutHeaderLoading });
+
   const liveItemCount = liveAvailableItems.reduce(
     (sum, item) => sum + (Number(item.quantity) || 0),
     0,
@@ -382,10 +389,15 @@ export function CheckoutView() {
   }, [liveAvailableItems, liveItemCount, liveShipping, liveSubtotal, liveTotal]);
 
   const beginHold = useCallback(() => {
+    setCheckoutFlowLock(true);
     freezeCheckoutUi();
     setHoldingCheckout(true);
     goingToSuccessRef.current = true;
   }, [freezeCheckoutUi]);
+
+  useEffect(() => {
+    setCheckoutFlowLock(true);
+  }, []);
 
   const recipientDirty = useMemo(() => {
     return (
@@ -583,16 +595,15 @@ export function CheckoutView() {
         availablePaymentMethods.some((method) => method.id === "card");
 
       if (payByCard) {
-        const session = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
-          startCardCheckout({
-            idempotency_key: idempotency.current,
-            currency,
-            shipping: shippingPayload(),
-          }),
-        );
+        const session = await startCardCheckout({
+          idempotency_key: idempotency.current,
+          currency,
+          shipping: shippingPayload(),
+        });
         const paymentId = session.payment_id || session.id;
         if (session.already_paid && session.order_id) {
           router.push(`/orders/${session.order_id}/success`);
+          void refreshAfterCheckout();
           return;
         }
         if (!paymentId) throw new Error("Missing payment id");
@@ -606,22 +617,20 @@ export function CheckoutView() {
         return;
       }
 
-      const session = await withMinDelay(AUTH_BUSY_MIN_MS, () =>
-        startCheckoutPayment({
-          idempotency_key: idempotency.current,
-          currency,
-          shipping: shippingPayload(),
-          method: paymentMethod,
-        }),
-      );
+      const session = await startCheckoutPayment({
+        idempotency_key: idempotency.current,
+        currency,
+        shipping: shippingPayload(),
+        method: paymentMethod,
+      });
       invalidateAfterCheckout();
       invalidateOrdersCaches();
       if (session.already_paid && session.order_id) {
         const orderId = session.order_id;
         setPendingPaymentId(null);
         paymentCartFingerprint.current = null;
-        await refreshAfterCheckout();
         router.push(`/orders/${orderId}/success`);
+        void refreshAfterCheckout();
         return;
       }
       if (!session.payment_id) {
@@ -692,9 +701,8 @@ export function CheckoutView() {
           paymentCartFingerprint.current = null;
           invalidateAfterCheckout();
           invalidateOrdersCaches();
-          void refreshAfterCheckout().then(() => {
-            router.push(`/orders/${orderId}/success`);
-          });
+          router.push(`/orders/${orderId}/success`);
+          void refreshAfterCheckout();
         }
       } catch {
         /* transient network — keep polling until timeout */
@@ -739,7 +747,7 @@ export function CheckoutView() {
     stack: true,
   });
 
-  if ((authLoading || cartLoading || !cartReady) && !holdCheckoutChrome) {
+  if ((authLoading || ((cartLoading || !cartReady) && !hasCheckoutLines)) && !holdCheckoutChrome) {
     return <CheckoutPageSkeleton />;
   }
 
@@ -884,6 +892,7 @@ export function CheckoutView() {
                       src={src}
                       alt={item.name}
                       sizes="60px"
+                      priority
                       className="w-[3.75rem] shrink-0 rounded-card"
                     />
                   );

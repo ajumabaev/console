@@ -23,6 +23,7 @@ type CacheShape<T> = {
 };
 
 const lastByKey = new Map<string, CacheShape<unknown>>();
+const MAX_PAGED_MEMORY_KEYS = 24;
 
 function clearPagedQueryMemory(prefix?: string) {
   if (!prefix) {
@@ -41,7 +42,13 @@ function readCache<T>(key: string): CacheShape<T> | undefined {
 }
 
 function writeCache<T>(key: string, data: CacheShape<T>): void {
+  if (lastByKey.has(key)) lastByKey.delete(key);
   lastByKey.set(key, data as CacheShape<unknown>);
+  while (lastByKey.size > MAX_PAGED_MEMORY_KEYS) {
+    const first = lastByKey.keys().next().value;
+    if (first === undefined) break;
+    lastByKey.delete(first);
+  }
   writeQueryCache(key, data);
 }
 

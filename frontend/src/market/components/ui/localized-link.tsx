@@ -16,6 +16,7 @@ import {
   stripLocale,
   type Locale,
 } from "@/market/lib/i18n/locale";
+import { shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
 import {
   isPrimaryStorefrontTabPath,
   storefrontTabFromPath,
@@ -32,10 +33,11 @@ function useResolvedLocale(): Locale {
 
 export function LocalizedLink({
   href,
-  prefetch = true,
+  prefetch: prefetchProp,
   onClick,
   ...rest
 }: LocalizedLinkProps) {
+  const prefetch = prefetchProp ?? shouldPrefetchStorefrontRoutes();
   const locale = useResolvedLocale();
   const storeSlug = useStoreSlugOptional();
   const tabCtx = useStorefrontTabOptional();

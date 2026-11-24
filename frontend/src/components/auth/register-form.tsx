@@ -144,6 +144,8 @@ export function RegisterForm({ copy, locale, onStepChange }: RegisterFormProps) 
           OTP_RATE_LIMIT: copy.errors.rateLimited,
           SMS_SEND_FAILED: copy.errors.smsSendFailed,
           SMS_NOT_CONFIGURED: copy.errors.smsSendFailed,
+          DEVICE_REQUIRED: copy.errors.deviceMismatch,
+          REGISTRATION_DEVICE_MISMATCH: copy.errors.deviceMismatch,
         }),
         "error",
       );
@@ -187,6 +189,9 @@ export function RegisterForm({ copy, locale, onStepChange }: RegisterFormProps) 
         OTP_LOCKED: copy.errors.codeLocked,
         REGISTRATION_EXPIRED: copy.errors.codeExpired,
         PHONE_TAKEN: copy.errors.phoneTaken,
+        OTP_DEVICE_MISMATCH: copy.errors.deviceMismatch,
+        REGISTRATION_DEVICE_MISMATCH: copy.errors.deviceMismatch,
+        DEVICE_REQUIRED: copy.errors.deviceMismatch,
       });
       setCodeError(otpMessage);
       showToast(otpMessage, "error");
@@ -247,6 +252,8 @@ export function RegisterForm({ copy, locale, onStepChange }: RegisterFormProps) 
           SMS_SEND_FAILED: copy.errors.smsSendFailed,
           SMS_NOT_CONFIGURED: copy.errors.smsSendFailed,
           REGISTRATION_EXPIRED: copy.errors.generic,
+          DEVICE_REQUIRED: copy.errors.deviceMismatch,
+          REGISTRATION_DEVICE_MISMATCH: copy.errors.deviceMismatch,
         }),
         "error",
       );

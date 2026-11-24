@@ -10,6 +10,7 @@ import { isDesignMode } from "@/market/lib/design-mode";
 import { markCustomerBlocked } from "@/market/lib/customer-blocked-store";
 import { markSessionExpired } from "@/market/lib/session-expired-store";
 import { getActiveStoreSlug } from "@/market/lib/store-slug";
+import { getStoreboxDeviceId, STOREBOX_DEVICE_HEADER } from "@/lib/device-id";
 import { getTelegramInitData } from "@/market/lib/telegram-webapp";
 
 export { normalizeApiPath } from "@/market/lib/api-path";
@@ -208,6 +209,7 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
     const locale = getCurrentLocale();
     headers.set("Accept-Language", locale);
     headers.set("X-Locale", locale);
+    headers.set(STOREBOX_DEVICE_HEADER, getStoreboxDeviceId());
   }
   const storeSlug = getActiveStoreSlug();
   if (storeSlug) {
@@ -231,9 +233,18 @@ export async function apiFetch<T>(path: string, init: ApiFetchOptions = {}): Pro
     headers.delete("X-Telegram-Init-Data");
   }
 
+  const method = (init.method || "GET").toUpperCase();
+  const canTimeout =
+    typeof window !== "undefined" &&
+    method === "GET" &&
+    typeof AbortSignal !== "undefined" &&
+    typeof AbortSignal.timeout === "function";
+  const signal = init.signal ?? (canTimeout ? AbortSignal.timeout(28_000) : undefined);
+
   const doFetch = () =>
     fetch(`${getApiBase()}${normalized}`, {
       ...init,
+      signal,
       headers,
       credentials: "include",
       cache: "no-store",

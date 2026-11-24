@@ -17,6 +17,9 @@ function isChunkLoadError(reason: unknown): boolean {
     lower.includes("chunkloaderror") ||
     lower.includes("loading chunk") ||
     lower.includes("failed to fetch dynamically imported module") ||
+    lower.includes("rsc payload") ||
+    lower.includes("failed to fetch rsc") ||
+    (lower.includes("failed to fetch") && lower.includes("_next")) ||
     /\/_next\/static\/chunks\//.test(lower)
   );
 }

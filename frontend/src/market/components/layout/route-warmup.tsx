@@ -34,11 +34,13 @@ export function RouteWarmup() {
     const primaryRoutes = tgMobile ? MOBILE_TG_PRIMARY : DATA_ROUTES;
 
     const warmPrimary = () => {
-      for (const path of primaryRoutes) {
-        try {
-          router.prefetch(`${prefix}${path === "/" ? "" : path}` || prefix);
-        } catch {
-          /* ignore */
+      if (!tgMobile) {
+        for (const path of primaryRoutes) {
+          try {
+            router.prefetch(`${prefix}${path === "/" ? "" : path}` || prefix);
+          } catch {
+            /* ignore */
+          }
         }
       }
       void warmAppData(locale, {
