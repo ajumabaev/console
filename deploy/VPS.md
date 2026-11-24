@@ -37,7 +37,8 @@ docker compose --env-file .env --env-file deploy/images.env \
   exec -T redis redis-cli -a "$REDIS_PASSWORD" CONFIG SET stop-writes-on-bgsave-error no
 docker compose ... restart redis db backend celery_worker celery_beat
 sudo systemctl restart 'actions.runner.*' 2>/dev/null || true
-df -h && docker system prune -f --filter 'until=48h'
+df -h
+bash deploy/emergency-free-disk.sh
 ```
 
 After merge: **Actions → VPS ops** → `recover_stack` + `recreate_backend`.

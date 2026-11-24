@@ -11,9 +11,16 @@ COMPOSE=(docker compose --env-file .env --env-file deploy/images.env
 echo "=== disk ==="
 df -h / /var/lib/docker 2>/dev/null || df -h
 
-echo "=== docker prune (dangling / old) ==="
-docker system prune -f --filter "until=48h" || true
-docker builder prune -f --filter "until=48h" 2>/dev/null || true
+echo "=== free disk (images/logs) ==="
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "${SCRIPT_DIR}/emergency-free-disk.sh" ]]; then
+  bash "${SCRIPT_DIR}/emergency-free-disk.sh"
+else
+  docker image prune -af 2>/dev/null || true
+  docker builder prune -af 2>/dev/null || true
+  find /var/lib/docker/containers -name '*-json.log' -size +5M -exec truncate -s 2M {} \; 2>/dev/null || true
+  journalctl --vacuum-size=80M 2>/dev/null || true
+fi
 
 if "${COMPOSE[@]}" ps redis 2>/dev/null | grep -q Up; then
   echo "=== redis emergency config ==="
