@@ -1,8 +1,12 @@
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
 import pytest
 from django.test import Client
 
 from apps.core.jwt_auth import ACCESS_COOKIE
 from apps.core.models import Order, Store, StoreCustomer, User
+from apps.core.period import reporting_day_comparison_bounds
 from apps.core.services import issue_tokens
 
 
@@ -32,15 +36,18 @@ def test_platform_overview_timezone_and_recent_orders(django_user_model):
         first_name="B",
         display_name="Buyer",
     )
-    Order.objects.create(
+    tz = ZoneInfo("Asia/Tashkent")
+    today_since, _, _, _ = reporting_day_comparison_bounds(tz)
+    completed = Order.objects.create(
         store=store,
         customer=customer,
         number="1001",
-        status=Order.Status.NEW,
-        total="1000",
+        status=Order.Status.COMPLETED,
+        total=Decimal("1000"),
         customer_display_name="Buyer",
         delivery_address_meta={"line1": "Test st", "lat": 41.3, "lng": 69.2},
     )
+    Order.objects.filter(pk=completed.pk).update(created_at=today_since)
 
     client = _auth_client(admin)
     resp = client.get(
@@ -49,5 +56,6 @@ def test_platform_overview_timezone_and_recent_orders(django_user_model):
     )
     assert resp.status_code == 200, resp.content
     body = resp.json()
-    assert body["metrics"]["orders_count"] >= 1
+    assert body["metrics"]["orders_count"] == 1
+    assert body["reporting_timezone"] == "Asia/Tashkent"
     assert len(body["recent_orders"]) >= 1
