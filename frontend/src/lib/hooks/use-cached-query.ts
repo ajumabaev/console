@@ -61,8 +61,18 @@ export function useCachedQuery<T>(
   const [loading, setLoading] = useState(
     () => enabled && !!key && readCached<T>(key) === undefined,
   );
+  const [trackedKey, setTrackedKey] = useState(key);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
+
+  if (trackedKey !== key) {
+    setTrackedKey(key);
+    const hit = readCached<T>(key);
+    setData(hit);
+    setLoading(enabled && !!key && hit === undefined);
+    setRefreshing(false);
+    setError(null);
+  }
 
   dataRef.current = data;
 
@@ -156,7 +166,7 @@ export function useCachedQuery<T>(
     [key],
   );
 
-  const coldLoad = data === undefined && loading;
+  const coldLoad = data === undefined && (loading || (enabled && !!key));
 
   return {
     data,

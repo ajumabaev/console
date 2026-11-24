@@ -345,11 +345,11 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
     [copy.statuses, filtered],
   );
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <TableRowsSkeleton columns={6} label="Loading products" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

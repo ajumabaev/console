@@ -1094,8 +1094,18 @@ def get_overview(
     )
 
     # Header KPIs = calendar today; % = vs yesterday (same TZ).
-    orders_today = _count_orders(store.id, since=today_since, until=today_until)
-    orders_yesterday = _count_orders(store.id, since=y_since, until=y_until)
+    orders_today = _count_orders(
+        store.id,
+        since=today_since,
+        until=today_until,
+        status=Order.Status.COMPLETED,
+    )
+    orders_yesterday = _count_orders(
+        store.id,
+        since=y_since,
+        until=y_until,
+        status=Order.Status.COMPLETED,
+    )
     revenue_today = _sum_revenue(store.id, since=today_since, until=today_until)
     revenue_yesterday = _sum_revenue(store.id, since=y_since, until=y_until)
     customers_today = StoreCustomer.objects.filter(

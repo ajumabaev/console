@@ -225,28 +225,18 @@ export function CategoryEditView({ copy, categoryId }: CategoryEditViewProps) {
     }
   };
 
-  if (loading && !data) {
-    return <DashboardPageSkeleton label="Loading category" />;
-  }
-
-  if (error && !data) {
-    const notFound =
-      error instanceof ApiError && error.code === "CATEGORY_NOT_FOUND";
-    return (
-      <QueryError
-        error={notFound ? new Error(copy.notFound) : error}
-        onRetry={() => void reload()}
-      />
-    );
-  }
-
   if (!data) {
-    return (
-      <QueryError
-        error={new Error(copy.loadFailed)}
-        onRetry={() => void reload()}
-      />
-    );
+    if (error) {
+      const notFound =
+        error instanceof ApiError && error.code === "CATEGORY_NOT_FOUND";
+      return (
+        <QueryError
+          error={notFound ? new Error(copy.notFound) : error}
+          onRetry={() => void reload()}
+        />
+      );
+    }
+    return <DashboardPageSkeleton label="Loading category" />;
   }
 
   return (

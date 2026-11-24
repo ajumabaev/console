@@ -37,11 +37,11 @@ export function PlatformBotDetailView({ locale, storeId }: PlatformBotDetailView
 
   const row = data?.items?.[0];
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <TableRowsSkeleton columns={2} label="Loading bot" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
   if (!row) {
     return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -20,6 +20,7 @@ import {
 } from "@/market/lib/storefront-nav-mode";
 import {
   isDeepStorefrontRoute,
+  isPrimaryStorefrontTabPath,
   STOREFRONT_TAB_PATHS,
   storefrontTabFromPath,
   type StorefrontTabId,
@@ -70,6 +71,7 @@ function replaceStorefrontUrl(barePath: string, locale: Locale, storeSlug: strin
 
 export function StorefrontTabProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const barePath = stripLocale(pathname || "/");
   const { locale } = useClientLocale();
   const storeSlug = useStoreSlugOptional();
@@ -121,9 +123,16 @@ export function StorefrontTabProvider({ children }: { children: ReactNode }) {
       if (!isTabShell) return;
       setActiveTab(tab);
       setViewLayer("tabs");
-      replaceStorefrontUrl(STOREFRONT_TAB_PATHS[tab], locale, storeSlug);
+      const target = STOREFRONT_TAB_PATHS[tab];
+      replaceStorefrontUrl(target, locale, storeSlug);
+      if (
+        isDeepStorefrontRoute(barePath) &&
+        isPrimaryStorefrontTabPath(target)
+      ) {
+        router.replace(localizePath(target, locale, storeSlug));
+      }
     },
-    [isTabShell, locale, storeSlug],
+    [barePath, isTabShell, locale, router, storeSlug],
   );
 
   const isShowingPrimaryTabs = isTabShell && viewLayer === "tabs";

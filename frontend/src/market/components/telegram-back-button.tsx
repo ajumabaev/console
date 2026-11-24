@@ -66,7 +66,18 @@ export function TelegramBackButton() {
     let attempts = 0;
     let attached: NonNullable<typeof window.Telegram>["WebApp"]["BackButton"] | null = null;
 
-    const goBack = (fallback: string) => {
+    const isBlockedBack = (
+      pathname: string,
+      prefixes: readonly string[] | undefined,
+    ): boolean => {
+      if (!prefixes?.length) return false;
+      const bare = stripLocale(pathname);
+      return prefixes.some(
+        (prefix) => bare === prefix || bare.startsWith(`${prefix}/`),
+      );
+    };
+
+    const goBack = (fallback: string, route: BackRouteEntry) => {
       if (inAppDepthRef.current <= 0) {
         routerRef.current.push(fallback);
         return;
@@ -75,9 +86,20 @@ export function TelegramBackButton() {
       pendingBackRef.current = true;
       routerRef.current.back();
       window.setTimeout(() => {
-        if (`${window.location.pathname}${window.location.search}` !== before) return;
-        pendingBackRef.current = false;
-        routerRef.current.push(fallback);
+        const after = `${window.location.pathname}${window.location.search}`;
+        if (after === before) {
+          pendingBackRef.current = false;
+          routerRef.current.push(fallback);
+          return;
+        }
+        if (
+          route.mode === "history" &&
+          isBlockedBack(window.location.pathname, route.blockBackPrefixes)
+        ) {
+          pendingBackRef.current = false;
+          routerRef.current.replace(fallback);
+          return;
+        }
       }, HISTORY_FALLBACK_MS);
     };
 
@@ -89,7 +111,14 @@ export function TelegramBackButton() {
         routerRef.current.push(route.target);
         return;
       }
-      goBack(resolveRouteParams(route.fallback, stripLocale(window.location.pathname), route.pattern));
+      goBack(
+        resolveRouteParams(
+          route.fallback,
+          stripLocale(window.location.pathname),
+          route.pattern,
+        ),
+        route,
+      );
     };
 
     const attach = () => {

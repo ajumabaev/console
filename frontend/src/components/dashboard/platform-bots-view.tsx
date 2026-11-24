@@ -57,11 +57,11 @@ export function PlatformBotsView({ locale }: PlatformBotsViewProps) {
       ? copy.bots.emptySearch
       : copy.bots.empty;
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <TableRowsSkeleton columns={4} label="Loading bots" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

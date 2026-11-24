@@ -172,11 +172,11 @@ export function CustomersView({ copy, locale }: CustomersViewProps) {
     [copy.offlineBadge, copy.onlineBadge, copy.statuses, filtered],
   );
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <TableRowsSkeleton columns={7} label="Loading customers" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

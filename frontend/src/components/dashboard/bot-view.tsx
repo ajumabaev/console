@@ -248,8 +248,13 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
     if (seriesChart?.values && seriesChart.values.length > 0) {
       return seriesChart.values.map((v) => Number(v) || 0);
     }
+    if (activityData == null) {
+      return null;
+    }
     return chartLabels.map(() => 0);
-  }, [activityData?.charts, chartLabels, series]);
+  }, [activityData, activityData?.charts, chartLabels, series]);
+
+  const activityChartReady = chartValues != null;
 
   const popularCommands = useMemo(() => {
     const items = (commandsData?.items ?? [])
@@ -338,20 +343,11 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
     }
   };
 
-  if (loading && !bot) {
+  if (!bot) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <DashboardPageSkeleton label="Loading bot" />;
-  }
-  if (error && !bot) {
-    return (
-      <QueryError
-        error={error}
-        onRetry={() => {
-          void reload();
-          void reloadCommands();
-          void reloadEvents();
-        }}
-      />
-    );
   }
 
   const tokenMasked = bot?.has_token ? bot.token_masked || "" : "";
@@ -670,14 +666,22 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
                 </DashboardFilterTabs>
               </div>
 
-              <TrendChart
-                className="h-[300px] w-full"
-                labels={chartLabels}
-                values={chartValues}
-                ariaLabel={copy.activityTitle}
-                valueFormat="count"
-                locale={locale}
-              />
+              {activityChartReady ? (
+                <TrendChart
+                  className="h-[300px] w-full"
+                  labels={chartLabels}
+                  values={chartValues ?? []}
+                  ariaLabel={copy.activityTitle}
+                  valueFormat="count"
+                  locale={locale}
+                />
+              ) : (
+                <div
+                  className="storebox-skeleton-block h-[300px] w-full rounded-xl"
+                  aria-busy
+                  aria-label={copy.activityTitle}
+                />
+              )}
             </section>
 
             <div className="hidden xl:block">

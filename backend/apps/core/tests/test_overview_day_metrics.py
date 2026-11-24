@@ -40,6 +40,16 @@ def test_overview_metrics_use_today_vs_yesterday():
     Order.objects.filter(pk=today_order.pk).update(created_at=today_since)
     Order.objects.filter(pk=yesterday_order.pk).update(created_at=y_since)
 
+    in_progress = Order.objects.create(
+        store=store,
+        customer=customer,
+        number="1003",
+        status=Order.Status.NEW,
+        total=Decimal("200"),
+        customer_display_name="U",
+    )
+    Order.objects.filter(pk=in_progress.pk).update(created_at=today_since)
+
     payload = get_overview(store, period="7d", reporting_tz=tz)
     assert payload["metrics"]["orders_count"] == 1
     assert payload["metrics"]["revenue"] == "1000"

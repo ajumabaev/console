@@ -400,20 +400,19 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     }
   };
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      const notFound =
+        error instanceof ApiError &&
+        (error.code === "PRODUCT_NOT_FOUND" || error.status === 404);
+      return (
+        <QueryError
+          error={notFound ? new Error(copy.notFound) : error}
+          onRetry={() => void reload()}
+        />
+      );
+    }
     return <DashboardPageSkeleton label="Loading product" />;
-  }
-
-  if (error && !data) {
-    const notFound =
-      error instanceof ApiError &&
-      (error.code === "PRODUCT_NOT_FOUND" || error.status === 404);
-    return (
-      <QueryError
-        error={notFound ? new Error(copy.notFound) : error}
-        onRetry={() => void reload()}
-      />
-    );
   }
 
   if (!data) {

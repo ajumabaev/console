@@ -78,19 +78,18 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
     : storeQueriesEnabled;
   const display = data ?? (!queriesReady ? EMPTY_OVERVIEW : undefined);
 
-  if (loading && !display) {
+  if (!display) {
+    if (error) {
+      return (
+        <QueryError
+          error={error}
+          message={copy.errors.loadFailed}
+          retryLabel={copy.errors.retry}
+          onRetry={() => void reload()}
+        />
+      );
+    }
     return <DashboardPageSkeleton label="Loading overview" />;
-  }
-
-  if (error && !display) {
-    return (
-      <QueryError
-        error={error}
-        message={copy.errors.loadFailed}
-        retryLabel={copy.errors.retry}
-        onRetry={() => void reload()}
-      />
-    );
   }
 
   const aside = (

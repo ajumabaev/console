@@ -139,17 +139,19 @@ export function CustomerSessionsTable({
         />
       </div>
 
-      {loading && !data ? (
-        <TableRowsSkeleton rows={4} />
-      ) : error && !data ? (
-        <QueryError
-          error={
-            error instanceof Error
-              ? error
-              : new Error(copy.sessions.loadFailed)
-          }
-          onRetry={() => void reload()}
-        />
+      {!data ? (
+        error ? (
+          <QueryError
+            error={
+              error instanceof Error
+                ? error
+                : new Error(copy.sessions.loadFailed)
+            }
+            onRetry={() => void reload()}
+          />
+        ) : (
+          <TableRowsSkeleton rows={4} />
+        )
       ) : sessions.length === 0 ? (
         <TableEmptyState
           icon={Monitor}

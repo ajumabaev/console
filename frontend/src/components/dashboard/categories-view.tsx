@@ -227,11 +227,11 @@ export function CategoriesView({ copy, locale }: CategoriesViewProps) {
     void runDelete([...selected]);
   };
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <TableRowsSkeleton columns={5} label="Loading categories" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

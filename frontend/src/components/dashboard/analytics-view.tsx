@@ -790,11 +790,11 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
       ? formatPercentLabel(apiOverview.conversion_pct)
       : "0%";
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <DashboardPageSkeleton label="Loading analytics" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

@@ -186,11 +186,11 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
     [copy.statuses, filtered],
   );
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <TableRowsSkeleton columns={6} label="Loading orders" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

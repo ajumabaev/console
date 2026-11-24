@@ -18,6 +18,7 @@ import {
 } from "@/market/lib/i18n/locale";
 import { shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
 import {
+  isDeepStorefrontRoute,
   isPrimaryStorefrontTabPath,
   storefrontTabFromPath,
 } from "@/market/lib/storefront-tabs";
@@ -40,6 +41,8 @@ export function LocalizedLink({
   const prefetch = prefetchProp ?? shouldPrefetchStorefrontRoutes();
   const locale = useResolvedLocale();
   const storeSlug = useStoreSlugOptional();
+  const pathname = usePathname();
+  const router = useRouter();
   const tabCtx = useStorefrontTabOptional();
   const localizedHref =
     typeof href === "string" ? localizePath(href, locale, storeSlug) : href;
@@ -61,11 +64,25 @@ export function LocalizedLink({
   const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
     onClick?.(event);
     if (event.defaultPrevented) return;
-    if (!tabShellHandoff || typeof bare !== "string") return;
-    const tab = storefrontTabFromPath(bare);
-    if (!tab) return;
-    event.preventDefault();
-    tabCtx.setTab(tab);
+    if (tabShellHandoff && typeof bare === "string") {
+      const tab = storefrontTabFromPath(bare);
+      if (tab) {
+        event.preventDefault();
+        tabCtx!.setTab(tab);
+        return;
+      }
+    }
+    if (typeof bare === "string" && isPrimaryStorefrontTabPath(bare)) {
+      const current = stripLocale(pathname || "/");
+      if (isDeepStorefrontRoute(current)) {
+        event.preventDefault();
+        const href =
+          typeof localizedHref === "string"
+            ? localizedHref
+            : localizePath(bare, locale, storeSlug);
+        router.replace(href);
+      }
+    }
   };
 
   return (
@@ -100,7 +117,15 @@ export function useLocalizedRouter() {
             return;
           }
         }
-        router.push(localizePath(href, locale, storeSlug), opts);
+        const localized = localizePath(href, locale, storeSlug);
+        const current = stripLocale(
+          typeof window !== "undefined" ? window.location.pathname : "/",
+        );
+        if (isPrimaryStorefrontTabPath(bare) && isDeepStorefrontRoute(current)) {
+          router.replace(localized, opts);
+          return;
+        }
+        router.push(localized, opts);
       },
       replace: (href: string, opts?: { scroll?: boolean }) =>
         router.replace(localizePath(href, locale, storeSlug), opts),

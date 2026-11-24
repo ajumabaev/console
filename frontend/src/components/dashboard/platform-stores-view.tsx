@@ -37,11 +37,11 @@ export function PlatformStoresView({ locale }: { locale: Locale }) {
       ? copy.stores.emptySearch
       : copy.stores.empty;
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <TableRowsSkeleton columns={2} label="Loading stores" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

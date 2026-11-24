@@ -457,23 +457,22 @@ export function OrderDetailView({
 
   useSetDashboardHeaderActions(renderActionButtons());
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      const notFound =
+        error instanceof ApiError &&
+        (error.code === "ORDER_NOT_FOUND" || error.status === 404);
+      return (
+        <QueryError
+          error={notFound ? new Error(copy.notFound) : error}
+          onRetry={() => void reload()}
+        />
+      );
+    }
     return <DashboardPageSkeleton label="Loading order" />;
   }
 
-  if (error && !data) {
-    const notFound =
-      error instanceof ApiError &&
-      (error.code === "ORDER_NOT_FOUND" || error.status === 404);
-    return (
-      <QueryError
-        error={notFound ? new Error(copy.notFound) : error}
-        onRetry={() => void reload()}
-      />
-    );
-  }
-
-  if (!data || !status) {
+  if (!status) {
     return (
       <QueryError
         error={new Error(copy.loadFailed)}

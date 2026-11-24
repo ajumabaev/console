@@ -49,7 +49,9 @@ export function OverviewMetrics({ copy, metrics }: OverviewMetricsProps) {
           <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink sm:text-2xl">
             {item.value}
           </p>
-          {item.delta != null ? <MetricDelta value={item.delta} /> : null}
+          {item.delta != null ? (
+            <MetricDelta value={item.delta} hideNegative />
+          ) : null}
         </div>
       ))}
     </div>

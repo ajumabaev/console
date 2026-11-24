@@ -256,14 +256,14 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       retry: "Try again",
     },
     metrics: {
-      orders: { label: "Orders", value: "247", delta: "+12%" },
+      orders: { label: "Completed orders", value: "247", delta: "+12%" },
       revenue: {
         label: "Revenue",
         amount: "24900000",
         suffix: " UZS",
         delta: "+16%",
       },
-      customers: { label: "Customers", value: "186", delta: "+8%" },
+      customers: { label: "New customers", value: "186", delta: "+8%" },
       products: { label: "Products", value: "32" },
     },
     sales: {
@@ -455,14 +455,14 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       retry: "Повторить",
     },
     metrics: {
-      orders: { label: "Заказы", value: "247", delta: "+12%" },
+      orders: { label: "Выполненные заказы", value: "247", delta: "+12%" },
       revenue: {
         label: "Выручка",
         amount: "24900000",
         suffix: " сум",
         delta: "+16%",
       },
-      customers: { label: "Клиенты", value: "186", delta: "+8%" },
+      customers: { label: "Новые клиенты", value: "186", delta: "+8%" },
       products: { label: "Товары", value: "32" },
     },
     sales: {
@@ -654,14 +654,14 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
       retry: "Qayta urinish",
     },
     metrics: {
-      orders: { label: "Buyurtmalar", value: "247", delta: "+12%" },
+      orders: { label: "Bajarilgan buyurtmalar", value: "247", delta: "+12%" },
       revenue: {
         label: "Daromad",
         amount: "24900000",
         suffix: " so‘m",
         delta: "+16%",
       },
-      customers: { label: "Mijozlar", value: "186", delta: "+8%" },
+      customers: { label: "Yangi mijozlar", value: "186", delta: "+8%" },
       products: { label: "Mahsulotlar", value: "32" },
     },
     sales: {

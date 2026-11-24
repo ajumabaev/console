@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { DashboardSettingsPageClient } from "@/components/dashboard/dashboard-dynamic-pages";
+import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
 import { isLocale } from "@/lib/locale";
 
@@ -17,7 +18,7 @@ export async function generateMetadata({
 
 export default function DashboardSettingsPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DashboardPageSkeleton label="Loading settings" />}>
       <DashboardSettingsPageClient />
     </Suspense>
   );

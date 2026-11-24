@@ -1,7 +1,13 @@
 export type BackRouteEntry =
   | { pattern: string; mode: "target"; target: string }
   /** Goes back in history, but falls back to `fallback` when there is nothing to go back to. */
-  | { pattern: string; mode: "history"; fallback: string };
+  | {
+      pattern: string;
+      mode: "history";
+      fallback: string;
+      /** If history lands here (stale checkout/cart), exit via `fallback` instead. */
+      blockBackPrefixes?: readonly string[];
+    };
 
 /**
  * Routes where Telegram native BackButton is shown.
@@ -19,7 +25,12 @@ export const TELEGRAM_BACK_ROUTES: BackRouteEntry[] = [
 
   // Catalog category pages — no Telegram back (chips / home tab handle exit)
   // Search tab — history when opened from elsewhere; else home
-  { pattern: "/search", mode: "history", fallback: "/" },
+  {
+    pattern: "/search",
+    mode: "history",
+    fallback: "/",
+    blockBackPrefixes: ["/checkout", "/cart"],
+  },
 
   // Cart flow (more specific checkout/* before /checkout — startsWith match)
   { pattern: "/checkout/pickup/search", mode: "history", fallback: "/checkout/pickup" },

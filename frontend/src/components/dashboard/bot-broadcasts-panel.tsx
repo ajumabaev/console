@@ -132,11 +132,11 @@ export function BotBroadcastsPanel({ locale }: BotBroadcastsPanelProps) {
     });
   };
 
-  if (loading && !data) {
+  if (!data) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <DashboardPageSkeleton label="Loading broadcasts" />;
-  }
-  if (error && !data) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

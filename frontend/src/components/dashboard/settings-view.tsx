@@ -498,11 +498,11 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
 
   const planSuccessCopy = getDashboardCopy(locale).plan;
 
-  if (meLoading && !me) {
+  if (!me) {
+    if (meError) {
+      return <QueryError error={meError} onRetry={() => void reloadMe()} />;
+    }
     return <DashboardPageSkeleton label="Loading settings" />;
-  }
-  if (meError && !me) {
-    return <QueryError error={meError} onRetry={() => void reloadMe()} />;
   }
 
   return (

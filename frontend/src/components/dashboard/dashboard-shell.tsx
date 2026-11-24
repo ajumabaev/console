@@ -12,6 +12,7 @@ import {
 import { usePathname } from "next/navigation";
 
 import { DashboardContactFab } from "@/components/dashboard/contact-fab";
+import { DashboardRouteSkeleton } from "@/components/dashboard/dashboard-route-skeleton";
 import { DashboardPageSkeleton } from "@/components/ui/skeleton";
 import { DashboardSidebar } from "@/components/dashboard/sidebar";
 import { DashboardTopbar } from "@/components/dashboard/topbar";
@@ -807,9 +808,13 @@ function DashboardShellInner({
             <main className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5">
               {!identityReady && !peekQueryCache(QUERY_KEYS.meShell) ? (
                 <DashboardPageSkeleton label="Loading dashboard" />
-              ) : showChildren ? (
+              ) : !showChildren ? (
+                <DashboardRouteSkeleton pathname={pathname || "/"} />
+              ) : children ? (
                 children
-              ) : null}
+              ) : (
+                <DashboardRouteSkeleton pathname={pathname || "/"} />
+              )}
             </main>
           </div>
         </div>

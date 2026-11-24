@@ -100,7 +100,9 @@ export function NotificationsPageView({ locale }: NotificationsPageViewProps) {
     });
   };
 
-  if (phone == null) return null;
+  if (phone == null) {
+    return <DashboardPageSkeleton label="Loading notifications" />;
+  }
 
   if (phone === false) return null;
 
@@ -109,12 +111,11 @@ export function NotificationsPageView({ locale }: NotificationsPageViewProps) {
     return null;
   }
 
-  if (loading && !notifications) {
+  if (!notifications) {
+    if (error) {
+      return <QueryError error={error} onRetry={() => void reload()} />;
+    }
     return <DashboardPageSkeleton label="Loading notifications" />;
-  }
-
-  if (error && !notifications) {
-    return <QueryError error={error} onRetry={() => void reload()} />;
   }
 
   return (

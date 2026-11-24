@@ -396,29 +396,19 @@ export function CustomerEditView({
 
   useSetDashboardHeaderActions(renderActionButtons());
 
-  if (loading && !data) {
-    return <DashboardPageSkeleton label="Loading customer" />;
-  }
-
-  if (error && !data) {
-    const notFound =
-      error instanceof ApiError &&
-      (error.code === "CUSTOMER_NOT_FOUND" || error.status === 404);
-    return (
-      <QueryError
-        error={notFound ? new Error(copy.notFound) : error}
-        onRetry={() => void reload()}
-      />
-    );
-  }
-
   if (!data) {
-    return (
-      <QueryError
-        error={new Error(copy.loadFailed)}
-        onRetry={() => void reload()}
-      />
-    );
+    if (error) {
+      const notFound =
+        error instanceof ApiError &&
+        (error.code === "CUSTOMER_NOT_FOUND" || error.status === 404);
+      return (
+        <QueryError
+          error={notFound ? new Error(copy.notFound) : error}
+          onRetry={() => void reload()}
+        />
+      );
+    }
+    return <DashboardPageSkeleton label="Loading customer" />;
   }
 
   const customerStatus = data.status as CustomerStatusKey;

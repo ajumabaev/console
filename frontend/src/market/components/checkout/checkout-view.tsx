@@ -60,6 +60,7 @@ import {
   persistCheckoutHold,
   persistCheckoutPaymentId,
   readCheckoutHold,
+  readCheckoutPaymentId,
   type CheckoutHoldSnapshot,
 } from "@/market/lib/checkout-stack-session";
 import { writeQueryCache } from "@/market/lib/query-cache";
@@ -404,14 +405,31 @@ export function CheckoutView() {
   }, [freezeCheckoutUi]);
 
   useLayoutEffect(() => {
-    setCheckoutFlowLock(true);
     const saved = readCheckoutHold();
     if (saved) {
       setHoldSnapshot(saved);
-      setHoldingCheckout(true);
-      goingToSuccessRef.current = true;
+    }
+    if (isCheckoutFlowLock()) {
+      setCheckoutFlowLock(true);
     }
   }, []);
+
+  /** Back from card / external pay — keep lines, unlock pay CTA. */
+  useEffect(() => {
+  const resetPayChrome = () => {
+    if (stripLocale(pathname) !== "/checkout") return;
+    if (pendingPaymentId) return;
+    setBusy(false);
+    setHoldingCheckout(false);
+    goingToSuccessRef.current = false;
+    if (!readCheckoutPaymentId()) {
+      setCheckoutFlowLock(false);
+    }
+  };
+  resetPayChrome();
+  window.addEventListener("pageshow", resetPayChrome);
+  return () => window.removeEventListener("pageshow", resetPayChrome);
+}, [pathname, pendingPaymentId]);
 
   const recipientDirty = useMemo(() => {
     return (
@@ -622,6 +640,7 @@ export function CheckoutView() {
         }
         if (!paymentId) throw new Error("Missing payment id");
         persistCheckoutPaymentId(paymentId);
+        setBusy(false);
         router.push(`/checkout/card?payment=${encodeURIComponent(paymentId)}`);
         return;
       }

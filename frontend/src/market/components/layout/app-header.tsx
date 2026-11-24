@@ -23,7 +23,8 @@ export function AppHeader() {
         : null;
   const titleLoading = titleState.mode === "loading";
 
-  if (!titleLoading && !(title || "").trim()) {
+  const visible = titleLoading || Boolean((title || "").trim());
+  if (!visible) {
     return null;
   }
 
@@ -35,13 +36,16 @@ export function AppHeader() {
       )}
     >
       <div className="flex h-full items-center justify-center px-4">
-        {titleLoading ? (
-          <Skeleton className="h-4 w-36" />
-        ) : (
-          <h1 className="max-w-[80%] truncate text-center font-display text-base font-extrabold tracking-tight text-ink">
-            {title}
-          </h1>
-        )}
+        <h1
+          className="max-w-[80%] truncate text-center font-display text-base font-extrabold tracking-tight text-ink"
+          aria-busy={titleLoading}
+        >
+          {titleLoading ? (
+            <Skeleton className="mx-auto h-4 w-36" aria-hidden />
+          ) : (
+            title
+          )}
+        </h1>
       </div>
     </header>
   );
