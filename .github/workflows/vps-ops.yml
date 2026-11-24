@@ -48,6 +48,10 @@ on:
         description: "Prune disk, fix Redis MISCONF, restart db/redis/app (emergency)"
         type: boolean
         default: false
+      install_disk_cron:
+        description: "Install /etc/cron.d/storebox-disk (daily 04:15 UTC maintenance)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -59,6 +63,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         if: ${{ (inputs.platform_admin_phone != '' && inputs.platform_admin_password != '') || (inputs.store_owner_phone != '' && inputs.store_owner_password != '') }}
+
+      - name: Install disk maintenance cron
+        if: ${{ inputs.install_disk_cron }}
+        run: |
+          set -euo pipefail
+          cd /opt/apps/storebox
+          install -m 0755 "${GITHUB_WORKSPACE}/deploy/vps-disk-maintenance.sh" deploy/vps-disk-maintenance.sh
+          install -m 0755 "${GITHUB_WORKSPACE}/deploy/install-vps-disk-cron.sh" deploy/install-vps-disk-cron.sh
+          sudo bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
+          sudo bash deploy/vps-disk-maintenance.sh | tail -5
 
       - name: Recover stack (Redis MISCONF / disk / deploy runner)
         if: ${{ inputs.recover_stack }}

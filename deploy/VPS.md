@@ -43,6 +43,24 @@ bash deploy/emergency-free-disk.sh
 
 After merge: **Actions → VPS ops** → `recover_stack` + `recreate_backend`.
 
+## Disk maintenance (cron)
+
+Daily **04:15 UTC**: truncate large docker logs, vacuum journal, and **prune unused images** when disk ≥70% or on Sundays.
+
+**One-time install** (SSH root):
+
+```bash
+cd /opt/apps/storebox
+git pull   # or after deploy
+sudo bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
+sudo bash deploy/vps-disk-maintenance.sh   # test run
+tail /var/log/storebox-disk-maintenance.log
+```
+
+Or **Actions → VPS ops** → `install_disk_cron` (after workflow is on `main`).
+
+Manual aggressive run: `sudo AGGRESSIVE=1 bash deploy/vps-disk-maintenance.sh`
+
 ## Firewall
 
 - 22: home IP only.
