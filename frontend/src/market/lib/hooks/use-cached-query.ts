@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   fetchQueryCache,
@@ -68,6 +68,30 @@ export function useCachedQuery<T>(
     [enabled, key],
   );
 
+  useLayoutEffect(() => {
+    if (!key || !enabled) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
+
+    const hit = peekQueryCache<T>(key);
+    if (hit !== undefined) {
+      setData(hit);
+      setLoading(false);
+      setRefreshing(
+        revalidate === "on-invalidate"
+          ? isQueryCacheInvalidated(key)
+          : !isQueryCacheFresh(key, staleMs),
+      );
+      return;
+    }
+
+    setData(undefined);
+    setLoading(true);
+    setRefreshing(false);
+  }, [enabled, key, revalidate, staleMs]);
+
   useEffect(() => {
     if (!key || !enabled) {
       setLoading(false);
@@ -85,15 +109,7 @@ export function useCachedQuery<T>(
       return;
     }
 
-    if (dataRef.current === undefined) {
-      setData(undefined);
-      void reload({ silent: false }).catch(() => {
-        /* surfaced via error state */
-      });
-      return;
-    }
-
-    void reload({ silent: true }).catch(() => {
+    void reload({ silent: false }).catch(() => {
       /* surfaced via error state */
     });
   }, [enabled, key, reload, revalidate, staleMs]);

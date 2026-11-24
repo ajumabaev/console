@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { PaymentMethodRow } from "@/market/components/checkout/payment-method-row";
 import { ProductImage } from "@/market/components/media/product-image";
+import { MarketOrderStatusBadge } from "@/market/components/orders/order-status-badge";
 import { PickupCodeSheet } from "@/market/components/orders/pickup-code-sheet";
 import { useSiteConfig } from "@/market/components/site-config-provider";
 import { showToast } from "@/market/components/toast/toast-provider";
@@ -21,7 +22,6 @@ import {
   fetchOrder,
   formatOrderDate,
   isOrderPickupReady,
-  orderStatusKey,
   stripDistrictFromAddress,
   type Order,
   type OrderAddress,
@@ -35,21 +35,6 @@ import {
   type PaymentMethodId,
 } from "@/market/lib/payment-methods";
 import { useClientLocale } from "@/market/lib/use-client-locale";
-
-const STATUS_TONE: Record<string, string> = {
-  pending_payment: "bg-gold-muted text-gold",
-  paid: "bg-gold-muted text-ink",
-  new: "bg-gold-muted text-gold",
-  confirmed: "bg-gold-muted text-gold",
-  fulfilling: "bg-gold-muted text-gold",
-  assembling: "bg-gold-muted text-gold",
-  shipped: "bg-gold-muted text-gold",
-  delivering: "bg-gold-muted text-gold",
-  completed: "bg-gold-muted text-gold",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]",
-  expired: "bg-ink/5 text-muted",
-  failed: "bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]",
-};
 
 function isPaymentMethod(value: string | null): value is PaymentMethodId {
   return value === "card" || value === "click" || value === "payme";
@@ -93,21 +78,6 @@ function deliveryAddressFields(address: OrderAddress, t: (typeof dictionaries)["
   if (country && country.toUpperCase() !== "UZ") fields.push({ label: t.countryLabel, value: country });
 
   return fields;
-}
-
-function OrderStatusBadge({ status }: { status: string }) {
-  const { locale } = useClientLocale();
-  const t = dictionaries[locale];
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center rounded-control px-2.5 py-1 font-sans text-[11px] font-medium tracking-wide",
-        STATUS_TONE[status] || "bg-ink/5 text-muted",
-      )}
-    >
-      {t[orderStatusKey(status)]}
-    </span>
-  );
 }
 
 export function OrderDetailView({ order }: { order: Order }) {
@@ -267,7 +237,7 @@ export function OrderDetailView({ order }: { order: Order }) {
             <p className="min-w-0 font-sans text-[13px] font-normal tracking-wide text-muted">
               {formatOrderDate(order.created_at, locale)}
             </p>
-            <OrderStatusBadge status={order.status} />
+            <MarketOrderStatusBadge status={order.status} />
           </div>
         </div>
       </section>

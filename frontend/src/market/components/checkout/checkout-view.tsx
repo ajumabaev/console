@@ -623,12 +623,12 @@ export function CheckoutView() {
         shipping: shippingPayload(),
         method: paymentMethod,
       });
-      invalidateAfterCheckout();
-      invalidateOrdersCaches();
       if (session.already_paid && session.order_id) {
         const orderId = session.order_id;
         setPendingPaymentId(null);
         paymentCartFingerprint.current = null;
+        invalidateAfterCheckout();
+        invalidateOrdersCaches();
         router.push(`/orders/${orderId}/success`);
         void refreshAfterCheckout();
         return;
@@ -643,6 +643,11 @@ export function CheckoutView() {
       }
       openExternalPayUrl(session.pay_url);
       setBusy(false);
+      queueMicrotask(() => {
+        invalidateAfterCheckout();
+        invalidateOrdersCaches();
+      });
+      return;
     } catch (err) {
       goingToSuccessRef.current = false;
       setHoldingCheckout(false);
@@ -762,7 +767,7 @@ export function CheckoutView() {
     if (cartLoading || !cartReady) {
       return <CheckoutPageSkeleton />;
     }
-    return null;
+    return <CheckoutPageSkeleton />;
   }
 
   return (

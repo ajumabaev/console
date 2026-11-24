@@ -168,9 +168,6 @@ export function CardTransferView() {
   useEffect(() => {
     setCheckoutFlowLock(true);
     void load();
-    return () => {
-      setCheckoutFlowLock(false);
-    };
   }, [load]);
 
   useEffect(() => {
@@ -236,7 +233,7 @@ export function CardTransferView() {
   }
 
   if (!session) {
-    return null;
+    return <CheckoutPageSkeleton />;
   }
 
   return (

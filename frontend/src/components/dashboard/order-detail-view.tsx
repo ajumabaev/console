@@ -591,20 +591,22 @@ export function OrderDetailView({
         {detailRow(copy.delivery.detailFloor, details?.floor)}
         {detailRow(copy.delivery.detailIntercom, details?.intercom_code)}
         {detailRow(copy.delivery.detailCourierComment, details?.courier_comment)}
-        {data.delivery?.map_url ? (
-          <div className="flex items-center justify-between gap-3 py-3 text-sm">
-            <span className="text-muted-foreground">{copy.delivery.openMap}</span>
-            <a
-              href={data.delivery.map_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-primary underline-offset-2 hover:underline"
-            >
-              Yandex Maps
-            </a>
-          </div>
-        ) : null}
         <MetaRow label={copy.delivery.cost} value={deliveryCostValue} />
+        {data.delivery?.map_url ? (
+          <MetaRow
+            label={copy.delivery.map}
+            value={
+              <a
+                href={data.delivery.map_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90"
+              >
+                {copy.payment.openTxn}
+              </a>
+            }
+          />
+        ) : null}
       </div>
     );
   };

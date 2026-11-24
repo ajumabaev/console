@@ -40,7 +40,14 @@ _CUSTOMER_LEGACY_PURCHASE_STATUSES = frozenset(
 from .money import ZERO, money_str
 from .notification_services import notify_new_customer, notify_new_order
 from .pagination import list_envelope, paginate_queryset
-from .period import analytics_period_bounds, iso_dt, period_filter_bounds, pct_delta, utc_now
+from .period import (
+    analytics_period_bounds,
+    iso_dt,
+    period_filter_bounds,
+    pct_delta,
+    reporting_day_comparison_bounds,
+    utc_now,
+)
 from .public_refs import next_order_number, normalize_legacy_order_numbers
 
 
@@ -1078,45 +1085,50 @@ def get_overview(
     reporting_tz: ZoneInfo,
 ) -> dict[str, Any]:
     normalize_legacy_order_numbers(store)
-    period_key, since, until, prev_since, prev_until, days, first_day = analytics_period_bounds(
+    period_key, since, until, _prev_since, _prev_until, days, first_day = analytics_period_bounds(
         period, tz=reporting_tz
     )
 
-    orders_count = _count_orders(store.id, since=since, until=until)
-    prev_orders = _count_orders(store.id, since=prev_since, until=prev_until)
-    revenue = _sum_revenue(store.id, since=since, until=until)
-    prev_revenue = _sum_revenue(store.id, since=prev_since, until=prev_until)
+    today_since, today_until, y_since, y_until = reporting_day_comparison_bounds(
+        reporting_tz
+    )
 
-    customers_count = StoreCustomer.objects.filter(
-        store_id=store.id, created_at__gte=since, created_at__lt=until
-    )
-    customers_n = customers_count.count()
-    prev_customers = StoreCustomer.objects.filter(
-        store_id=store.id, created_at__gte=prev_since, created_at__lt=prev_until
-    )
-    prev_customers_n = prev_customers.count()
+    # Header KPIs = calendar today; % = vs yesterday (same TZ).
+    orders_today = _count_orders(store.id, since=today_since, until=today_until)
+    orders_yesterday = _count_orders(store.id, since=y_since, until=y_until)
+    revenue_today = _sum_revenue(store.id, since=today_since, until=today_until)
+    revenue_yesterday = _sum_revenue(store.id, since=y_since, until=y_until)
+    customers_today = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=today_since, created_at__lt=today_until
+    ).count()
+    customers_yesterday = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__gte=y_since, created_at__lt=y_until
+    ).count()
 
     products_count = Product.objects.filter(store_id=store.id).exclude(status=Product.Status.ARCHIVED).count()
 
     recent = list(_orders_base_qs(store.id).order_by("-created_at", "-id")[:5])
     bot = StoreBot.objects.filter(store_id=store.id).first()
 
-    conversion, conversion_num, conversion_funnel = _conversion_funnel_window(
+    _period_conversion, _conversion_num, conversion_funnel = _conversion_funnel_window(
         store.id, since=since, until=until
     )
-    _prev_conversion, prev_conversion_num, _prev_funnel = _conversion_funnel_window(
-        store.id, since=prev_since, until=prev_until
+    today_conversion, today_conversion_num, _ = _conversion_funnel_window(
+        store.id, since=today_since, until=today_until
     )
-    conversion_delta = pct_delta(conversion_num, prev_conversion_num)
+    _y_conversion, y_conversion_num, _ = _conversion_funnel_window(
+        store.id, since=y_since, until=y_until
+    )
+    conversion_delta = pct_delta(today_conversion_num, y_conversion_num)
 
     return {
         "metrics": {
-            "orders_count": orders_count,
-            "orders_delta_pct": pct_delta(orders_count, prev_orders),
-            "revenue": money_str(revenue),
-            "revenue_delta_pct": pct_delta(revenue, prev_revenue),
-            "customers_count": customers_n,
-            "customers_delta_pct": pct_delta(customers_n, prev_customers_n),
+            "orders_count": orders_today,
+            "orders_delta_pct": pct_delta(orders_today, orders_yesterday),
+            "revenue": money_str(revenue_today),
+            "revenue_delta_pct": pct_delta(revenue_today, revenue_yesterday),
+            "customers_count": customers_today,
+            "customers_delta_pct": pct_delta(customers_today, customers_yesterday),
             "products_count": products_count,
         },
         "sales_chart": _sales_chart(
@@ -1132,7 +1144,7 @@ def get_overview(
             "is_running": bool(bot.is_running) if bot else False,
             "username": (bot.username or None) if bot else None,
         },
-        "conversion_pct": conversion,
+        "conversion_pct": today_conversion,
         "conversion_delta_pct": conversion_delta,
         "conversion_funnel": conversion_funnel,
         "reporting_timezone": str(reporting_tz.key),

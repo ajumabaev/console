@@ -28,6 +28,30 @@ def normalize_period_key(
     return value
 
 
+def calendar_day_bounds(
+    day: date,
+    *,
+    tz: ZoneInfo,
+) -> tuple[datetime, datetime]:
+    """UTC `[since, until)` for one local calendar day."""
+    since = datetime.combine(day, time.min, tzinfo=tz).astimezone(timezone.utc)
+    until = datetime.combine(day + timedelta(days=1), time.min, tzinfo=tz).astimezone(
+        timezone.utc
+    )
+    return since, until
+
+
+def reporting_day_comparison_bounds(
+    tz: ZoneInfo,
+) -> tuple[datetime, datetime, datetime, datetime]:
+    """Today and yesterday in `tz` — for overview KPI deltas (day over day)."""
+    today = utc_now().astimezone(tz).date()
+    yesterday = today - timedelta(days=1)
+    today_since, today_until = calendar_day_bounds(today, tz=tz)
+    y_since, y_until = calendar_day_bounds(yesterday, tz=tz)
+    return today_since, today_until, y_since, y_until
+
+
 def analytics_period_bounds(
     period: str | None,
     *,

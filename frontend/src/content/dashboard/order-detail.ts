@@ -48,7 +48,8 @@ export type OrderDetailCopy = {
     detailFloor: string;
     detailIntercom: string;
     detailCourierComment: string;
-    openMap: string;
+    /** Detail row label (value is open-map pill button). */
+    map: string;
     cost: string;
     costFree: string;
     costUnknown: string;
@@ -234,7 +235,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       detailFloor: "Floor",
       detailIntercom: "Door code",
       detailCourierComment: "Courier note",
-      openMap: "Open on map",
+      map: "Map",
       cost: "Cost",
       costFree: "Free",
       costUnknown: "To be confirmed",
@@ -359,7 +360,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       detailFloor: "Этаж",
       detailIntercom: "Домофон",
       detailCourierComment: "Комментарий для курьера",
-      openMap: "Открыть на карте",
+      map: "Карта",
       cost: "Стоимость",
       costFree: "Бесплатно",
       costUnknown: "Уточняется",
@@ -484,7 +485,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       detailFloor: "Qavat",
       detailIntercom: "Domofon",
       detailCourierComment: "Kuryer uchun izoh",
-      openMap: "Xaritada ochish",
+      map: "Xarita",
       cost: "Narx",
       costFree: "Bepul",
       costUnknown: "Aniqlanadi",

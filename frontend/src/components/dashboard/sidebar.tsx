@@ -315,12 +315,8 @@ export function DashboardSidebar({
     </nav>
   );
 
-  const showPlanCard =
-    !isPlatformAdmin &&
-    !iconMode &&
-    plan != null &&
-    plan.status !== "none" &&
-    (plan.status === "active" || Boolean(plan.code));
+  /** Merchants always see plan card (start / active / expired) unless rail is icon-only. */
+  const showPlanCard = !isPlatformAdmin && !iconMode;
 
   const planCard = showPlanCard ? (
     <div className="m-3 mt-auto shrink-0 rounded-2xl bg-inset p-3.5">

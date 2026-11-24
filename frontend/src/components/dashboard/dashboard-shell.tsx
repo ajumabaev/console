@@ -404,21 +404,25 @@ function DashboardShellInner({
   );
 
   useEffect(() => {
+    if (!meShellLoaded) return;
     setPlan(planProp);
     if (planProp?.status === "active") setForcePlanModal(false);
-  }, [planProp]);
+  }, [meShellLoaded, planProp]);
 
   useEffect(() => {
+    if (!meShellLoaded) return;
     setNavBadges(navBadgesProp);
-  }, [navBadgesProp]);
+  }, [meShellLoaded, navBadgesProp]);
 
   useEffect(() => {
+    if (!meShellLoaded) return;
     setMarketSetup(marketSetupProp ?? EMPTY_MARKET_SETUP);
-  }, [marketSetupProp]);
+  }, [meShellLoaded, marketSetupProp]);
 
   useEffect(() => {
+    if (!meShellLoaded) return;
     setUserDisplayName(formatUserDisplayName(userFirstName, userLastName));
-  }, [userFirstName, userLastName]);
+  }, [meShellLoaded, userFirstName, userLastName]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -801,7 +805,7 @@ function DashboardShellInner({
               userDisplayName={userDisplayName}
             />
             <main className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5">
-              {!identityReady ? (
+              {!identityReady && !peekQueryCache(QUERY_KEYS.meShell) ? (
                 <DashboardPageSkeleton label="Loading dashboard" />
               ) : showChildren ? (
                 children

@@ -17,27 +17,13 @@ import { formatMoney } from "@/market/lib/format";
 import { useInfinitePagedQuery } from "@/market/lib/hooks/use-infinite-paged-query";
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
-import { fetchOrder, fetchOrders, formatOrderDate, isOrderPickupReady, orderStatusKey, type Order } from "@/market/lib/orders";
+import { MarketOrderStatusBadge } from "@/market/components/orders/order-status-badge";
+import { fetchOrder, fetchOrders, formatOrderDate, isOrderPickupReady, type Order } from "@/market/lib/orders";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { seedOrderDetailCache } from "@/market/lib/warm-app-data";
 
 const PAGE_SIZE = 10;
 type Tab = "all" | "active";
-
-const STATUS_TONE: Record<string, string> = {
-  pending_payment: "bg-gold-muted text-gold",
-  paid: "bg-gold-muted text-ink",
-  new: "bg-gold-muted text-gold",
-  confirmed: "bg-gold-muted text-gold",
-  fulfilling: "bg-gold-muted text-gold",
-  assembling: "bg-gold-muted text-gold",
-  shipped: "bg-gold-muted text-gold",
-  delivering: "bg-gold-muted text-gold",
-  completed: "bg-gold-muted text-gold",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]",
-  expired: "bg-ink/5 text-muted",
-  failed: "bg-[color-mix(in_srgb,var(--danger)_10%,transparent)] text-[var(--danger)]",
-};
 
 function trenchRadius(index: number, total: number): string {
   // Top trench always sits above the first card → top corners rounded.
@@ -154,21 +140,6 @@ export function OrdersView() {
   );
 }
 
-function OrderStatusBadge({ status }: { status: string }) {
-  const { locale } = useClientLocale();
-  const t = dictionaries[locale];
-  return (
-    <span
-      className={cn(
-        "inline-flex shrink-0 items-center rounded-control px-2.5 py-1 font-sans text-[11px] font-medium tracking-wide",
-        STATUS_TONE[status] || "bg-ink/5 text-muted",
-      )}
-    >
-      {t[orderStatusKey(status)]}
-    </span>
-  );
-}
-
 function OrderCard({ order: initial }: { order: Order }) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
@@ -211,7 +182,7 @@ function OrderCard({ order: initial }: { order: Order }) {
                 {formatOrderDate(order.created_at, locale)}
               </p>
             </div>
-            <OrderStatusBadge status={order.status} />
+            <MarketOrderStatusBadge status={order.status} />
           </div>
 
           {order.items.length > 0 ? (

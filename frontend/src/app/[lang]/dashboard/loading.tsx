@@ -1,4 +1,6 @@
-/** SPA soft-nav: keep prior page visible — per-view skeletons only on cold cache miss. */
+import { DashboardPageSkeleton } from "@/components/ui/skeleton";
+
+/** Soft-nav: skeleton in main — never blank while RSC chunk loads. */
 export default function DashboardLoading() {
-  return null;
+  return <DashboardPageSkeleton label="Loading page" />;
 }

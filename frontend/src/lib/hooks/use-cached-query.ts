@@ -103,11 +103,9 @@ export function useCachedQuery<T>(
       setRefreshing(!isQueryCacheFresh(key, staleMs));
       return;
     }
-    if (dataRef.current === undefined) {
-      setLoading(true);
-    } else {
-      setRefreshing(true);
-    }
+    setData(undefined);
+    setLoading(true);
+    setRefreshing(false);
   }, [enabled, key, staleMs]);
 
   useEffect(() => {

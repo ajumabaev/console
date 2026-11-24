@@ -77,7 +77,7 @@ export function Reveal({
     return (
       <motion.div
         className={cn(className)}
-        initial={hidden[variant]}
+        initial={false}
         animate={shown}
         transition={transition}
         {...rest}
@@ -136,7 +136,7 @@ export function RevealGroup({
     return (
       <motion.div
         className={cn(className)}
-        initial="hidden"
+        initial={false}
         animate="show"
         variants={variants}
       >
