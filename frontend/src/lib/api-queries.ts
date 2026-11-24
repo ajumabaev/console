@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, apiFetch } from "@/lib/api-client";
+import { ApiError, apiFetch, apiFetchBlob } from "@/lib/api-client";
 import { reportingTimezoneQuery } from "@/lib/reporting-timezone";
 import type {
   AnalyticsCustomersResponse,
@@ -233,6 +233,19 @@ export function fetchBillingInvoiceStatus(
 
 export function billingInvoiceReceiptUrl(invoiceId: number): string {
   return `/api/billing/invoices/${invoiceId}/receipt`;
+}
+
+export function orderPaymentReceiptApiPath(orderId: number): string {
+  return `/api/orders/${orderId}/payment/receipt`;
+}
+
+/** Authenticated payment receipt image — object URL (caller must revoke on unmount). */
+export async function fetchOrderPaymentReceiptObjectUrl(
+  orderId: number,
+): Promise<string> {
+  const path = orderPaymentReceiptApiPath(orderId);
+  const blob = await apiFetchBlob(path);
+  return URL.createObjectURL(blob);
 }
 
 /** Authenticated receipt download (HTML attachment from billing API). */

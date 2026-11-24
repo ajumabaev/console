@@ -500,7 +500,14 @@ def _save_card_receipt(store_id: int, payment_id: UUID, upload) -> str:
         raise ClientError("VALIDATION_ERROR", "Image is too large", 422)
     if len(raw) < 64:
         raise ClientError("VALIDATION_ERROR", "Image is too small", 422)
-    path = f"storebox/receipts/{store_id}/{payment_id}.jpg"
+    ext = ".jpg"
+    if "png" in content_type:
+        ext = ".png"
+    elif "webp" in content_type:
+        ext = ".webp"
+    elif "jpeg" in content_type or "jpg" in content_type:
+        ext = ".jpg"
+    path = f"storebox/receipts/{store_id}/{payment_id}{ext}"
     if storage.exists(path):
         storage.delete(path)
     storage.save(path, ContentFile(raw))

@@ -135,6 +135,18 @@ def _membership_role(store: Store, user: User | None) -> str:
     return (membership.role if membership is not None else "")[:32]
 
 
+def _receipt_on_storage(receipt_path: str) -> bool:
+    from .storage_access import get_private_storage
+
+    path = (receipt_path or "").strip()
+    if not path:
+        return False
+    try:
+        return bool(get_private_storage().exists(path))
+    except Exception:
+        return False
+
+
 def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
     payment = (
         StorefrontPayment.objects.filter(order_id=order.id)
@@ -153,7 +165,7 @@ def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
         "currency": payment.currency,
         "paid_at": iso_dt(payment.updated_at),
         "reference": provider_ref or str(payment.pk),
-        "has_receipt": bool(receipt_path),
+        "has_receipt": _receipt_on_storage(receipt_path),
     }
 
 
@@ -242,8 +254,13 @@ def get_order_payment_receipt(store: Store, order_id: int):
     storage = get_private_storage()
     if not receipt_path or not storage.exists(receipt_path):
         raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
+    from .storage_backends import guess_content_type
+
     handle = storage.open(receipt_path, "rb")
-    response = FileResponse(handle, content_type="image/jpeg")
+    content_type = guess_content_type(receipt_path)
+    if not content_type.startswith("image/"):
+        content_type = "image/jpeg"
+    response = FileResponse(handle, content_type=content_type)
     response["Cache-Control"] = "private, max-age=3600"
     return response
 

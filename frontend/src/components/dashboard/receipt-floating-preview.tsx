@@ -1,14 +1,16 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Loader2, X } from "lucide-react";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 
 import { cn } from "@/lib/cn";
+import { orderPaymentReceiptApiPath } from "@/lib/api-queries";
 
 type ReceiptFloatingPreviewProps = {
   open: boolean;
-  src: string;
+  src: string | null;
+  loading?: boolean;
   onClose: () => void;
   closeLabel: string;
 };
@@ -16,6 +18,7 @@ type ReceiptFloatingPreviewProps = {
 export function ReceiptFloatingPreview({
   open,
   src,
+  loading = false,
   onClose,
   closeLabel,
 }: ReceiptFloatingPreviewProps) {
@@ -60,18 +63,27 @@ export function ReceiptFloatingPreview({
       >
         <X className="h-5 w-5" strokeWidth={2.25} aria-hidden />
       </button>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={src}
-        alt=""
-        className="pointer-events-auto relative max-h-[min(88dvh,calc(100dvh-2rem))] max-w-[min(100%,42rem)] object-contain"
-        onClick={(event) => event.stopPropagation()}
-      />
+      {loading || !src ? (
+        <div
+          className="pointer-events-auto relative flex min-h-[12rem] min-w-[12rem] items-center justify-center rounded-card bg-surface p-8"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <Loader2 className="h-8 w-8 animate-spin text-ink" aria-hidden />
+        </div>
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          className="pointer-events-auto relative max-h-[min(88dvh,calc(100dvh-2rem))] max-w-[min(100%,42rem)] object-contain"
+          onClick={(event) => event.stopPropagation()}
+        />
+      )}
     </div>,
     document.body,
   );
 }
 
 export function orderPaymentReceiptSrc(orderId: number): string {
-  return `/api/orders/${orderId}/payment/receipt`;
+  return orderPaymentReceiptApiPath(orderId);
 }

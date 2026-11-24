@@ -208,6 +208,95 @@ export async function apiFetch<T>(
   return data as T;
 }
 
+function applyBrowserApiHeaders(headers: Headers): void {
+  if (typeof window === "undefined") return;
+  if (!headers.has("X-Timezone")) {
+    const tz = getReportingTimezone();
+    if (tz) headers.set("X-Timezone", tz);
+  }
+  if (!headers.has(STOREBOX_DEVICE_HEADER)) {
+    headers.set(STOREBOX_DEVICE_HEADER, getStoreboxDeviceId());
+  }
+}
+
+/**
+ * Authenticated GET returning a Blob (images, attachments). Uses apiUrl + session refresh.
+ */
+export async function apiFetchBlob(
+  path: string,
+  init: ApiFetchOptions & { accept?: string } = {},
+): Promise<Blob> {
+  const {
+    accept,
+    skipAuthRefresh,
+    headers: initHeaders,
+    body: _body,
+    ...rest
+  } = init;
+  const headers = new Headers(initHeaders);
+  if (!headers.has("Accept")) {
+    headers.set(
+      "Accept",
+      accept ?? "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+    );
+  }
+  applyBrowserApiHeaders(headers);
+
+  const doFetch = () =>
+    fetch(apiUrl(path), {
+      ...rest,
+      method: rest.method ?? "GET",
+      headers,
+      credentials: "include",
+      cache: "no-store",
+    });
+
+  let res: Response;
+  try {
+    res = await doFetch();
+  } catch {
+    throw new ApiError("", "NETWORK_ERROR", 0);
+  }
+
+  if (res.status === 401 && shouldAttemptRefresh(path, skipAuthRefresh)) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      try {
+        res = await doFetch();
+      } catch {
+        throw new ApiError("", "NETWORK_ERROR", 0);
+      }
+    }
+  }
+
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => null);
+    const err = parseErrorBody(data);
+    throw new ApiError(
+      err.detail || "Request failed",
+      err.code,
+      res.status,
+    );
+  }
+
+  const raw = await res.blob();
+  const headerType =
+    (res.headers.get("Content-Type") || "").split(";")[0]?.trim() ?? "";
+  const type =
+    (raw.type && raw.type !== "application/octet-stream"
+      ? raw.type
+      : headerType) || "image/jpeg";
+  if (!type.startsWith("image/")) {
+    throw new ApiError(
+      "Could not load image",
+      "RECEIPT_NOT_FOUND",
+      res.status,
+    );
+  }
+  if (raw.type === type) return raw;
+  return new Blob([await raw.arrayBuffer()], { type });
+}
+
 function mergeCookieHeader(
   cookieHeader: string,
   setCookies: string[],

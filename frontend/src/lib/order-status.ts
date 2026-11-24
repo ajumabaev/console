@@ -40,20 +40,46 @@ export function orderTimelineIndex(status: OrderStatusKey): number {
 }
 
 /**
- * Furthest pipeline step reached before cancel (from status_events).
- * Cancel can sit on any active stage — not a separate 2-node timeline.
+ * Timeline step where cancel is shown — matches the stage the order was on
+ * (e.g. `new` → «awaiting confirmation» at index 1, not the «new» node 0).
  */
 export function orderCancelAtIndex(
-  events: Array<{ status: string }>,
+  events: Array<{ status: string; from_status?: string | null }>,
 ): number {
+  const cancelEvent = events.find(
+    (event) => normalizeOrderStatus(event.status) === "cancelled",
+  );
+  const fromRaw = (cancelEvent?.from_status ?? "").trim();
+  if (fromRaw) {
+    const fromKey = normalizeOrderStatus(fromRaw);
+    if (fromKey !== "cancelled") {
+      return orderTimelineActiveIndex(fromKey);
+    }
+  }
+
   let max = 0;
   for (const event of events) {
-    const idx = ORDER_TIMELINE_STEPS.indexOf(
-      event.status as OrderTimelineStepKey,
-    );
-    if (idx >= 0) max = Math.max(max, idx);
+    const key = normalizeOrderStatus(event.status);
+    if (key === "cancelled") continue;
+    if (!ORDER_TIMELINE_STEPS.includes(key as OrderTimelineStepKey)) continue;
+    const visual =
+      key === "new" ? orderTimelineActiveIndex("new") : orderTimelineIndex(key);
+    max = Math.max(max, visual);
+  }
+  if (cancelEvent && max === 0 && !fromRaw) {
+    return orderTimelineActiveIndex("new");
   }
   return max;
+}
+
+/** ISO timestamp of the cancellation event, if any. */
+export function orderCancelEventAt(
+  events: Array<{ status: string; at?: string }>,
+): string | null {
+  const hit = events.find(
+    (event) => normalizeOrderStatus(event.status) === "cancelled",
+  );
+  return hit?.at?.trim() || null;
 }
 
 /** Normalize legacy `processing` from older clients/demo into assembling. */

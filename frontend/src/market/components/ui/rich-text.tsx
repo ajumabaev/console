@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import { cn } from "@/market/lib/cn";
 import {
@@ -22,7 +22,7 @@ export function RichText({
   const isHtml = looksLikeHtml(text);
   const [htmlReady, setHtmlReady] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!isHtml) return;
     setHtmlReady(true);
   }, [isHtml]);

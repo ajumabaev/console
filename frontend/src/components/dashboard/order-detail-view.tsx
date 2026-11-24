@@ -18,10 +18,8 @@ import {
   OrderDeliveryEditorModal,
   type OrderDeliveryEditorResult,
 } from "@/components/dashboard/order-delivery-editor-modal";
-import {
-  orderPaymentReceiptSrc,
-  ReceiptFloatingPreview,
-} from "@/components/dashboard/receipt-floating-preview";
+import { ReceiptFloatingPreview } from "@/components/dashboard/receipt-floating-preview";
+import { fetchOrderPaymentReceiptObjectUrl } from "@/lib/api-queries";
 import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import { DetailPageActions } from "@/components/dashboard/detail-page-actions";
 import {
@@ -59,6 +57,7 @@ import {
   ORDER_STATUS_TONE,
   ORDER_TIMELINE_STEPS,
   orderCancelAtIndex,
+  orderCancelEventAt,
   orderTimelineActiveIndex,
   orderTimelineIndex,
 } from "@/lib/order-status";
@@ -254,6 +253,7 @@ export function OrderDetailView({
   const [saving, setSaving] = useState(false);
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false);
   const [receiptImageSrc, setReceiptImageSrc] = useState<string | null>(null);
+  const [receiptLoading, setReceiptLoading] = useState(false);
   const [deliveryEditor, setDeliveryEditor] = useState<"edit" | "complete" | null>(
     null,
   );
@@ -275,35 +275,84 @@ export function OrderDetailView({
     setPendingCompleteDelivery(null);
     setDeliverySaving(false);
     setReceiptPreviewOpen(false);
-    setReceiptImageSrc(null);
+    setReceiptImageSrc((prev) => {
+      if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
+      return null;
+    });
+    setReceiptLoading(false);
   }, [orderId]);
 
   useEffect(() => {
     if (!data?.payment?.has_receipt) {
-      setReceiptImageSrc(null);
+      setReceiptImageSrc((prev) => {
+        if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
+        return null;
+      });
+      setReceiptPreviewOpen(false);
+      setReceiptLoading(false);
       return;
     }
+
     let cancelled = false;
-    let objectUrl: string | null = null;
-    const fallback = orderPaymentReceiptSrc(orderId);
-    void fetch(fallback, { credentials: "include" })
-      .then((res) => {
-        if (!res.ok) throw new Error("receipt_fetch_failed");
-        return res.blob();
-      })
-      .then((blob) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setReceiptImageSrc(objectUrl);
+    setReceiptLoading(true);
+    void fetchOrderPaymentReceiptObjectUrl(orderId)
+      .then((url) => {
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        setReceiptImageSrc((prev) => {
+          if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
+          return url;
+        });
       })
       .catch(() => {
-        if (!cancelled) setReceiptImageSrc(fallback);
+        if (!cancelled) {
+          setReceiptImageSrc((prev) => {
+            if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
+            return null;
+          });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setReceiptLoading(false);
       });
+
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [data?.payment?.has_receipt, orderId]);
+
+  const openPaymentReceipt = useCallback(async () => {
+    if (!data?.payment?.has_receipt) return;
+    setReceiptPreviewOpen(true);
+    if (receiptImageSrc || receiptLoading) return;
+    setReceiptLoading(true);
+    try {
+      const url = await fetchOrderPaymentReceiptObjectUrl(orderId);
+      setReceiptImageSrc((prev) => {
+        if (prev?.startsWith("blob:")) URL.revokeObjectURL(prev);
+        return url;
+      });
+    } catch {
+      setReceiptPreviewOpen(false);
+      showToast(copy.loadFailed, "error");
+    } finally {
+      setReceiptLoading(false);
+    }
+  }, [
+    copy.loadFailed,
+    data?.payment?.has_receipt,
+    orderId,
+    receiptImageSrc,
+    receiptLoading,
+  ]);
+
+  useEffect(() => {
+    return () => {
+      if (receiptImageSrc?.startsWith("blob:")) URL.revokeObjectURL(receiptImageSrc);
+    };
+  }, [receiptImageSrc]);
 
   const statusAtByKey = useMemo(() => {
     const map = new Map<string, string>();
@@ -489,6 +538,7 @@ export function OrderDetailView({
   const events = data.status_events ?? [];
   const cancelled = status === "cancelled";
   /** Pipeline freeze point when cancelled; otherwise live step index. */
+  const cancelAt = cancelled ? orderCancelEventAt(events) : null;
   const pipelineIndex = cancelled
     ? orderCancelAtIndex(events)
     : orderTimelineIndex(status);
@@ -680,13 +730,9 @@ export function OrderDetailView({
                 disabled={!canOpenReceipt}
                 className={cn(
                   "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
-                  (!canOpenReceipt || !receiptImageSrc) &&
-                    "cursor-not-allowed opacity-40",
+                  !canOpenReceipt && "cursor-not-allowed opacity-40",
                 )}
-                onClick={() => {
-                  if (!canOpenReceipt || !receiptImageSrc) return;
-                  setReceiptPreviewOpen(true);
-                }}
+                onClick={() => void openPaymentReceipt()}
               >
                 {copy.payment.openTxn}
               </button>
@@ -695,14 +741,13 @@ export function OrderDetailView({
           <MetaRow label={copy.payment.date} value={paymentDateValue} />
         </div>
       </Section>
-      {receiptImageSrc ? (
-        <ReceiptFloatingPreview
-          open={receiptPreviewOpen}
-          src={receiptImageSrc}
-          onClose={() => setReceiptPreviewOpen(false)}
-          closeLabel={copy.actions.cancel}
-        />
-      ) : null}
+      <ReceiptFloatingPreview
+        open={receiptPreviewOpen}
+        src={receiptImageSrc}
+        loading={receiptLoading}
+        onClose={() => setReceiptPreviewOpen(false)}
+        closeLabel={copy.actions.cancel}
+      />
     </>
   );
 
@@ -718,7 +763,10 @@ export function OrderDetailView({
       const current =
         !cancelled && status !== "completed" && index === progressIndex;
       const upcoming = !cancelHere && !done && !current;
-      const dateLabel = formatStepDate(step);
+      const dateLabel =
+        cancelHere && cancelAt
+          ? formatTimelineDateTime(cancelAt, locale, { timeZone: reportingTz })
+          : formatStepDate(step);
       // Current step is in progress — never show its entered-at date.
       const metaLabel = current
         ? copy.statusBox.awaiting
