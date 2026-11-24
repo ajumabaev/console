@@ -5,7 +5,7 @@ from __future__ import annotations
 from ninja import Router, Schema
 
 from . import bot_services
-from .api_helpers import require_store_user
+from .api_helpers import require_store_user, resolve_reporting_timezone
 
 router = Router(tags=["bot"])
 
@@ -86,3 +86,10 @@ def bot_broadcasts(request):
 def bot_events(request):
     _user, store, _membership = require_store_user(request)
     return bot_services.list_bot_events(store)
+
+
+@router.get("/bot/activity")
+def bot_activity(request, period: str | None = None, timezone: str | None = None):
+    user, store, _membership = require_store_user(request)
+    tz = resolve_reporting_timezone(request, query_timezone=timezone, user=user)
+    return bot_services.bot_activity_charts(store, period=period, reporting_tz=tz)

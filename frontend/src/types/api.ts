@@ -969,6 +969,20 @@ export type BotEventsListResponse = {
   total: number;
 };
 
+export type BotActivityChartSeries = {
+  labels: string[];
+  values: number[];
+};
+
+export type BotActivityChartsResponse = {
+  period: string;
+  charts: {
+    messages: BotActivityChartSeries;
+    users: BotActivityChartSeries;
+    orders: BotActivityChartSeries;
+  };
+};
+
 export type AnalyticsKpi = {
   key: string;
   value: string;

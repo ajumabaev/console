@@ -206,6 +206,7 @@ export const QUERY_KEYS = {
   botCommands: "bot:commands",
   botBroadcasts: "bot:broadcasts",
   botEvents: "bot:events",
+  botActivity: (period: string, tz = "UTC") => `bot:activity:${period}:${tz}`,
   analyticsOverview: (period: string, tz = "UTC") =>
     `analytics:overview:${period}:${tz}`,
   analyticsSales: (period: string, granularity: string, tz = "UTC") =>

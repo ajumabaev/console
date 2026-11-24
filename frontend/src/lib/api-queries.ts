@@ -11,6 +11,7 @@ import type {
   BillingSummaryResponse,
   SelectPlanRequest,
   SelectPlanResponse,
+  BotActivityChartsResponse,
   BotBroadcastsListResponse,
   BotEventsListResponse,
   BotCommandsListResponse,
@@ -620,6 +621,23 @@ export function fetchBotEvents(): Promise<BotEventsListResponse> {
   return fetchOrEmptyList(
     () => apiFetch<BotEventsListResponse>("/api/bot/events"),
     { items: [], total: 0 },
+  );
+}
+
+export function fetchBotActivity(
+  period: string,
+): Promise<BotActivityChartsResponse> {
+  const qs = buildQuery({ period }, { includeReportingTz: true });
+  return fetchOrEmptyList(
+    () => apiFetch<BotActivityChartsResponse>(`/api/bot/activity${qs}`),
+    {
+      period,
+      charts: {
+        messages: { labels: [], values: [] },
+        users: { labels: [], values: [] },
+        orders: { labels: [], values: [] },
+      },
+    },
   );
 }
 

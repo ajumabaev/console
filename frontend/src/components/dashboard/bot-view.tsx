@@ -57,6 +57,7 @@ import { useBotTelegramPoll } from "@/lib/hooks/use-bot-telegram-poll";
 import { useSilentCooldown } from "@/lib/hooks/use-silent-cooldown";
 import {
   fetchBot,
+  fetchBotActivity,
   fetchBotCommands,
   fetchBotEvents,
   revealBotToken,
@@ -71,6 +72,7 @@ import {
   localeTag,
 } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import { QUERY_KEYS } from "@/lib/query-cache";
 import {
   PERIOD_ORDER,
@@ -173,6 +175,13 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
   const [tab, setTab] = useDashboardTab(TAB_ORDER, "overview", initialTab);
   const [series, setSeries] = useState<BotSeriesKey>("messages");
   const [period, setPeriod] = useState<PeriodKey>("7d");
+  const reportingTz = useUserTimezone();
+  const apiPeriod = period === "all" ? "90d" : period;
+  const { data: activityData } = useCachedQuery(
+    QUERY_KEYS.botActivity(apiPeriod, reportingTz),
+    () => fetchBotActivity(apiPeriod),
+    { staleMs: 45_000 },
+  );
   const [periodOpen, setPeriodOpen] = useState(false);
   const [commandQuery, setCommandQuery] = useState("");
   const [commandStatus, setCommandStatus] = useState<"all" | BotCommandStatusKey>("all");
@@ -226,15 +235,21 @@ export function BotView({ copy, locale, initialTab }: BotViewProps) {
     });
   }, [commandQuery, commandStatus, commandRows]);
 
-  /** No timeseries API yet — flat zero line until real series exist. */
-  const chartLabels = useMemo(
-    () => zeroDayLabels(periodMaxDays(period) ?? 7),
-    [period],
-  );
-  const chartValues = useMemo(
-    () => chartLabels.map(() => 0),
-    [chartLabels],
-  );
+  const chartLabels = useMemo(() => {
+    const seriesChart = activityData?.charts?.[series];
+    if (seriesChart?.labels && seriesChart.labels.length > 0) {
+      return seriesChart.labels;
+    }
+    return zeroDayLabels(periodMaxDays(period) ?? 7);
+  }, [activityData?.charts, period, series]);
+
+  const chartValues = useMemo(() => {
+    const seriesChart = activityData?.charts?.[series];
+    if (seriesChart?.values && seriesChart.values.length > 0) {
+      return seriesChart.values.map((v) => Number(v) || 0);
+    }
+    return chartLabels.map(() => 0);
+  }, [activityData?.charts, chartLabels, series]);
 
   const popularCommands = useMemo(() => {
     const items = (commandsData?.items ?? [])

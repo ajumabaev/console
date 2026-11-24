@@ -4,23 +4,27 @@ from __future__ import annotations
 
 import hashlib
 import logging
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from django.db import IntegrityError, transaction
+from django.db.models import Count
+from django.db.models.functions import TruncDate
+from zoneinfo import ZoneInfo
 
 from .crypto import decrypt_text, encrypt_text
 from .exceptions import ClientError
 from .models import (
     BotBroadcast,
     BotCommand,
+    CustomerActivity,
     Order,
     Store,
     StoreBot,
     StoreCustomer,
     StoreMembership,
 )
-from .period import utc_now
+from .period import analytics_period_bounds, utc_now
 from .rate_limit import allow_request
 from .telegram_webapp_labels import WEBAPP_CTA
 from .webhook_services import (
@@ -224,11 +228,87 @@ def _bot_stats(store_id: int) -> dict[str, int]:
     since = utc_now() - timedelta(days=7)
     orders_7d = Order.objects.filter(store_id=store_id, created_at__gte=since).count()
     users_7d = StoreCustomer.objects.filter(store_id=store_id, created_at__gte=since).count()
-    # No message log yet — mirror users as a soft proxy for messages_7d UI.
+    messages_7d = CustomerActivity.objects.filter(
+        store_id=store_id, created_at__gte=since
+    ).count()
     return {
-        "messages_7d": users_7d * 3,
+        "messages_7d": messages_7d,
         "users_7d": users_7d,
         "orders_7d": orders_7d,
+    }
+
+
+def _count_rows_by_local_day(
+    qs,
+    *,
+    since,
+    until,
+    first_day: date,
+    days: int,
+    reporting_tz: ZoneInfo,
+) -> tuple[list[str], list[int]]:
+    rows = (
+        qs.filter(created_at__gte=since, created_at__lt=until)
+        .annotate(day=TruncDate("created_at", tzinfo=reporting_tz))
+        .values("day")
+        .annotate(c=Count("id"))
+    )
+    by_day: dict[date, int] = {}
+    for row in rows:
+        bucket = row["day"]
+        if hasattr(bucket, "date"):
+            bucket = bucket.date()
+        by_day[bucket] = int(row["c"] or 0)
+    labels: list[str] = []
+    values: list[int] = []
+    for i in range(days):
+        day = first_day + timedelta(days=i)
+        labels.append(day.isoformat())
+        values.append(by_day.get(day, 0))
+    return labels, values
+
+
+def bot_activity_charts(
+    store: Store,
+    *,
+    period: str | None,
+    reporting_tz: ZoneInfo,
+) -> dict[str, Any]:
+    period_key, since, until, _, _, days, first_day = analytics_period_bounds(
+        period, tz=reporting_tz
+    )
+    store_id = store.id
+    messages = _count_rows_by_local_day(
+        CustomerActivity.objects.filter(store_id=store_id),
+        since=since,
+        until=until,
+        first_day=first_day,
+        days=days,
+        reporting_tz=reporting_tz,
+    )
+    users = _count_rows_by_local_day(
+        StoreCustomer.objects.filter(store_id=store_id),
+        since=since,
+        until=until,
+        first_day=first_day,
+        days=days,
+        reporting_tz=reporting_tz,
+    )
+    orders = _count_rows_by_local_day(
+        Order.objects.filter(store_id=store_id),
+        since=since,
+        until=until,
+        first_day=first_day,
+        days=days,
+        reporting_tz=reporting_tz,
+    )
+    return {
+        "period": period_key,
+        "charts": {
+            "messages": {"labels": messages[0], "values": messages[1]},
+            "users": {"labels": users[0], "values": users[1]},
+            "orders": {"labels": orders[0], "values": orders[1]},
+        },
     }
 
 
