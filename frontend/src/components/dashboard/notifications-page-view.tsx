@@ -100,13 +100,13 @@ export function NotificationsPageView({ locale }: NotificationsPageViewProps) {
     });
   };
 
-  if (phone !== true) {
-    return <DashboardPageSkeleton label="Loading notifications" />;
-  }
+  if (phone == null) return null;
+
+  if (phone === false) return null;
 
   if (!notificationsEnabled) {
     router.replace(dashboardHref);
-    return <DashboardPageSkeleton label="Loading notifications" />;
+    return null;
   }
 
   if (loading && !notifications) {

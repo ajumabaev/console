@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-
+import { DashboardRoutePage } from "@/components/dashboard/dashboard-route-page";
 import { OverviewView } from "@/components/dashboard/overview-view";
 import { getDashboardCopy } from "@/content/dashboard/messages";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
@@ -16,15 +15,10 @@ export async function generateMetadata({
   return dashboardPageMetadata(lang, "home");
 }
 
-export default async function DashboardOverviewPage({
-  params,
-}: {
-  params: Promise<{ lang: string }>;
-}) {
-  const { lang } = await params;
-  if (!isLocale(lang)) notFound();
-
-  const copy = getDashboardCopy(lang);
-
-  return <OverviewView copy={copy} locale={lang} />;
+export default function DashboardOverviewPage() {
+  return (
+    <DashboardRoutePage>
+      {(locale) => <OverviewView copy={getDashboardCopy(locale)} locale={locale} />}
+    </DashboardRoutePage>
+  );
 }

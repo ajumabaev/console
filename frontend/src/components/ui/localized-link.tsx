@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, type ComponentProps } from "react";
+import { startTransition, useMemo, type ComponentProps } from "react";
 
 import {
   DEFAULT_LOCALE,
@@ -18,10 +18,12 @@ function useActiveLocale(): Locale {
   return getLocaleFromPathname(pathname) ?? DEFAULT_LOCALE;
 }
 
-/** Soft-nav link: localizes path and enables Next prefetch by default. */
+/**
+ * Soft-nav link. Default `prefetch={false}` — navigate immediately; warm caches on hover.
+ */
 export function LocalizedLink({
   href,
-  prefetch = true,
+  prefetch = false,
   ...rest
 }: LocalizedLinkProps) {
   const locale = useActiveLocale();
@@ -37,10 +39,16 @@ export function useLocalizedRouter() {
 
   return useMemo(
     () => ({
-      push: (href: string, opts?: { scroll?: boolean }) =>
-        router.push(localizePath(href, locale), opts),
-      replace: (href: string, opts?: { scroll?: boolean }) =>
-        router.replace(localizePath(href, locale), opts),
+      push: (href: string, opts?: { scroll?: boolean }) => {
+        startTransition(() => {
+          router.push(localizePath(href, locale), opts);
+        });
+      },
+      replace: (href: string, opts?: { scroll?: boolean }) => {
+        startTransition(() => {
+          router.replace(localizePath(href, locale), opts);
+        });
+      },
       back: () => router.back(),
       forward: () => router.forward(),
       refresh: () => router.refresh(),

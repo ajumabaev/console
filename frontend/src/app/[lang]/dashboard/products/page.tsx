@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
+import { DashboardRoutePage } from "@/components/dashboard/dashboard-route-page";
 import { ProductsView } from "@/components/dashboard/products-view";
 import { getProductsPageCopy } from "@/content/dashboard/products";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
@@ -16,23 +16,10 @@ export async function generateMetadata({
   return dashboardPageMetadata(lang, "products");
 }
 
-export default async function DashboardProductsPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ lang: string }>;
-  searchParams: Promise<{ tab?: string | string[] }>;
-}) {
-  const { lang } = await params;
-  if (!isLocale(lang)) notFound();
-  const { tab } = await searchParams;
-  const initialTab = Array.isArray(tab) ? tab[0] : tab;
-
+export default function DashboardProductsPage() {
   return (
-    <ProductsView
-      copy={getProductsPageCopy(lang)}
-      locale={lang}
-      initialTab={initialTab}
-    />
+    <DashboardRoutePage>
+      {(locale) => <ProductsView copy={getProductsPageCopy(locale)} locale={locale} />}
+    </DashboardRoutePage>
   );
 }

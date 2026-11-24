@@ -59,7 +59,7 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "@phosphor-icons/react"],
     staleTimes: {
-      dynamic: 60,
+      dynamic: 180,
       static: 300,
     },
   },

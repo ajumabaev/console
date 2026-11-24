@@ -187,8 +187,8 @@ export function DashboardTopbar({
             onClick={() => {
               if (isPhone) {
                 setOverlay(null);
-                warmDashboardRoute("/dashboard/notifications");
                 router.push(notificationsHref);
+                warmDashboardRoute("/dashboard/notifications");
                 return;
               }
               setOverlay((prev) =>

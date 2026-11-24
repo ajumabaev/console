@@ -6,14 +6,12 @@ import type { ReactNode } from "react";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { QueryCacheHydrate } from "@/components/dashboard/query-cache-hydrate";
 import { getDashboardCopy } from "@/content/dashboard/messages";
-import { ApiError, apiFetchServer } from "@/lib/api-client";
 import {
   AUTH_SESSION_COOKIE,
   parseAuthSession,
   resolveGateDecision,
 } from "@/lib/auth-session";
 import { isLocale } from "@/lib/locale";
-import type { MeShellResponse, StoresListResponse } from "@/types/api";
 
 export async function generateMetadata({
   params,
@@ -36,6 +34,7 @@ export async function generateMetadata({
   };
 }
 
+/** Fast layout: cookie gate only — no server `/me` on soft-nav (client cache + fetch). */
 export default async function DashboardLayout({
   children,
   params,
@@ -68,60 +67,26 @@ export default async function DashboardLayout({
     redirect(`/${lang}/status/frozen`);
   }
 
-  let me: MeShellResponse | null = null;
-  let stores: StoresListResponse | null = null;
-  let meLoaded = false;
-  try {
-    me = await apiFetchServer<MeShellResponse>("/api/me?view=shell");
-    meLoaded = true;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      if (error.status === 401 || error.code === "DASHBOARD_FORBIDDEN") {
-        // Proxy clears auth cookies on /login?reason=auth (avoids redirect loop).
-        const next = encodeURIComponent(`/${lang}/dashboard`);
-        redirect(`/${lang}/login?reason=auth&next=${next}`);
-      }
-      if (error.code === "USER_BLOCKED") {
-        redirect(`/${lang}/status/blocked`);
-      }
-      if (error.code === "MAINTENANCE_MODE") {
-        redirect(`/${lang}/status/maintenance`);
-      }
-    }
-    meLoaded = false;
-  }
-
-  if (meLoaded) {
-    try {
-      stores = await apiFetchServer<StoresListResponse>("/api/stores");
-    } catch {
-      stores = me?.stores ? { items: me.stores } : null;
-    }
-  }
-
   const copy = getDashboardCopy(lang);
-  const permissions = meLoaded && me ? me.permissions : null;
-  const isPlatformAdmin = me?.is_platform_admin ?? false;
-  const storeItems = stores?.items ?? me?.stores ?? [];
 
   return (
     <>
-      <QueryCacheHydrate meShell={me} stores={stores} />
+      <QueryCacheHydrate />
       <DashboardShell
         copy={copy}
         locale={lang}
-        meShellLoaded={meLoaded}
-        permissions={permissions}
-        isPlatformAdmin={isPlatformAdmin}
-        stores={storeItems}
-        currentStoreId={me?.current_store?.id ?? null}
-        plan={me?.plan ?? null}
-        navBadges={me?.nav_badges ?? { orders: 0, customers: 0 }}
-        marketSetup={me?.market_setup ?? null}
-        userTimezone={me?.timezone ?? null}
-        userLocale={me?.locale ?? null}
-        userFirstName={me?.first_name ?? null}
-        userLastName={me?.last_name ?? null}
+        meShellLoaded={false}
+        permissions={null}
+        isPlatformAdmin={false}
+        stores={[]}
+        currentStoreId={null}
+        plan={null}
+        navBadges={{ orders: 0, customers: 0 }}
+        marketSetup={null}
+        userTimezone={null}
+        userLocale={null}
+        userFirstName={null}
+        userLastName={null}
       >
         {children}
       </DashboardShell>

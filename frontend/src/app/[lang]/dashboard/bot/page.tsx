@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
-import { BotView } from "@/components/dashboard/bot-view";
-import { getBotPageCopy } from "@/content/dashboard/bot";
+import { DashboardBotPageClient } from "@/components/dashboard/dashboard-dynamic-pages";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
 import { isLocale } from "@/lib/locale";
 
@@ -16,19 +15,10 @@ export async function generateMetadata({
   return dashboardPageMetadata(lang, "bot");
 }
 
-export default async function DashboardBotPage({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ lang: string }>;
-  searchParams: Promise<{ tab?: string | string[] }>;
-}) {
-  const { lang } = await params;
-  if (!isLocale(lang)) notFound();
-  const { tab } = await searchParams;
-  const initialTab = Array.isArray(tab) ? tab[0] : tab;
-
+export default function DashboardBotPage() {
   return (
-    <BotView copy={getBotPageCopy(lang)} locale={lang} initialTab={initialTab} />
+    <Suspense fallback={null}>
+      <DashboardBotPageClient />
+    </Suspense>
   );
 }

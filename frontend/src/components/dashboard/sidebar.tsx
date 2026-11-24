@@ -291,7 +291,7 @@ export function DashboardSidebar({
               ) : (
                 <LocalizedLink
                   href={bareHref}
-                  prefetch
+                  prefetch={false}
                   title={iconMode ? label : undefined}
                   onPointerEnter={warm}
                   onFocus={warm}

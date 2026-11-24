@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-
+import { DashboardRoutePage } from "@/components/dashboard/dashboard-route-page";
 import { OrdersView } from "@/components/dashboard/orders-view";
 import { getOrdersPageCopy } from "@/content/dashboard/orders";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
@@ -16,13 +15,10 @@ export async function generateMetadata({
   return dashboardPageMetadata(lang, "orders");
 }
 
-export default async function DashboardOrdersPage({
-  params,
-}: {
-  params: Promise<{ lang: string }>;
-}) {
-  const { lang } = await params;
-  if (!isLocale(lang)) notFound();
-
-  return <OrdersView copy={getOrdersPageCopy(lang)} locale={lang} />;
+export default function DashboardOrdersPage() {
+  return (
+    <DashboardRoutePage>
+      {(locale) => <OrdersView copy={getOrdersPageCopy(locale)} locale={locale} />}
+    </DashboardRoutePage>
+  );
 }

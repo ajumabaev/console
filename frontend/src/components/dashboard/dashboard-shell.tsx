@@ -77,6 +77,7 @@ import {
 import {
   QUERY_KEYS,
   markQueryCacheStale,
+  isQueryCacheFresh,
   peekQueryCache,
   writeQueryCache,
 } from "@/lib/query-cache";
@@ -113,6 +114,35 @@ function formatUserDisplayName(
     .map((part) => (part ?? "").trim())
     .filter(Boolean)
     .join(" ");
+}
+
+const ME_SHELL_STALE_MS = 45_000;
+
+function applyMeShellToState(
+  me: MeShellResponse,
+  setters: {
+    setIsPlatformAdmin: (v: boolean) => void;
+    setPlan: (v: MePlan | null) => void;
+    setNavBadges: (v: NavBadges) => void;
+    setMarketSetup: (v: MarketSetup) => void;
+    setUserDisplayName: (v: string) => void;
+    setPermissions: (v: readonly string[] | null) => void;
+    setStoreItems: (v: readonly MeStoreSummary[]) => void;
+    setActiveStoreId: (v: number | null) => void;
+    setIdentityReady: (v: boolean) => void;
+  },
+): void {
+  setters.setIsPlatformAdmin(Boolean(me.is_platform_admin));
+  setters.setPlan(me.plan ?? null);
+  setters.setNavBadges(me.nav_badges);
+  setters.setMarketSetup(me.market_setup ?? EMPTY_MARKET_SETUP);
+  setters.setUserDisplayName(
+    formatUserDisplayName(me.first_name, me.last_name),
+  );
+  setters.setPermissions(me.permissions ?? null);
+  setters.setStoreItems(me.stores ?? []);
+  setters.setActiveStoreId(me.current_store?.id ?? null);
+  setters.setIdentityReady(true);
 }
 
 type DashboardShellProps = {
@@ -217,10 +247,10 @@ function DashboardShellInner({
   copy,
   locale,
   meShellLoaded = true,
-  permissions = null,
+  permissions: permissionsProp = null,
   isPlatformAdmin: isPlatformAdminProp = false,
-  stores = [],
-  currentStoreId = null,
+  stores: storesProp = [],
+  currentStoreId: currentStoreIdProp = null,
   plan: planProp = null,
   navBadges: navBadgesProp = { orders: 0, customers: 0 },
   marketSetup: marketSetupProp = null,
@@ -255,16 +285,58 @@ function DashboardShellInner({
   const [userDisplayName, setUserDisplayName] = useState(() =>
     formatUserDisplayName(userFirstName, userLastName),
   );
-  const [identityReady, setIdentityReady] = useState(meShellLoaded);
+  const [permissions, setPermissions] = useState<readonly string[] | null>(
+    permissionsProp,
+  );
+  const [storeItems, setStoreItems] = useState<readonly MeStoreSummary[]>([
+    ...storesProp,
+  ]);
+  const [activeStoreId, setActiveStoreId] = useState<number | null>(
+    currentStoreIdProp,
+  );
+  const [identityReady, setIdentityReady] = useState(() => {
+    if (meShellLoaded) return true;
+    if (typeof window === "undefined") return false;
+    return peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell) !== undefined;
+  });
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(isPlatformAdminProp);
+
+  const meSetters = useMemo(
+    () => ({
+      setIsPlatformAdmin,
+      setPlan,
+      setNavBadges,
+      setMarketSetup,
+      setUserDisplayName,
+      setPermissions,
+      setStoreItems,
+      setActiveStoreId,
+      setIdentityReady,
+    }),
+    [],
+  );
 
   useEffect(() => {
     setIsPlatformAdmin(isPlatformAdminProp);
   }, [isPlatformAdminProp]);
 
+  useLayoutEffect(() => {
+    if (meShellLoaded) return;
+    const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+    if (cached) applyMeShellToState(cached, meSetters);
+  }, [meShellLoaded, meSetters]);
+
   useEffect(() => {
     if (meShellLoaded) {
       setIdentityReady(true);
+      setPermissions(permissionsProp);
+      setStoreItems([...storesProp]);
+      setActiveStoreId(currentStoreIdProp);
+      return;
+    }
+    const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+    if (cached) applyMeShellToState(cached, meSetters);
+    if (cached && isQueryCacheFresh(QUERY_KEYS.meShell, ME_SHELL_STALE_MS)) {
       return;
     }
     let cancelled = false;
@@ -273,36 +345,24 @@ function DashboardShellInner({
         const next = await fetchMeShell();
         if (cancelled) return;
         writeQueryCache(QUERY_KEYS.meShell, next);
-        setIsPlatformAdmin(next.is_platform_admin);
-        setPlan((prev) => next.plan ?? prev);
-        setNavBadges(next.nav_badges);
-        setMarketSetup(next.market_setup ?? EMPTY_MARKET_SETUP);
-        setUserDisplayName(
-          formatUserDisplayName(next.first_name, next.last_name),
-        );
-        setIdentityReady(true);
+        applyMeShellToState(next, meSetters);
       } catch {
         if (cancelled) return;
-        const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
-        if (cached) {
-          writeQueryCache(QUERY_KEYS.meShell, cached);
-          setIsPlatformAdmin(Boolean(cached.is_platform_admin));
-          setPlan((prev) => cached.plan ?? prev);
-          setNavBadges(cached.nav_badges);
-          setMarketSetup(cached.market_setup ?? EMPTY_MARKET_SETUP);
-          setUserDisplayName(
-            formatUserDisplayName(cached.first_name, cached.last_name),
-          );
-          setIdentityReady(true);
-        } else {
-          setIdentityReady(false);
-        }
+        const fallback = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+        if (fallback) applyMeShellToState(fallback, meSetters);
+        else setIdentityReady(false);
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [meShellLoaded]);
+  }, [
+    currentStoreIdProp,
+    meSetters,
+    meShellLoaded,
+    permissionsProp,
+    storesProp,
+  ]);
 
   useLayoutEffect(() => {
     const width = getClientSidebarWidth();
@@ -735,8 +795,8 @@ function DashboardShellInner({
               pageTitle={pageTitle}
               sidebarOpen={sidebarOpen}
               onSidebarToggle={() => setSidebarOpenSafe((prev) => !prev)}
-              stores={stores}
-              currentStoreId={currentStoreId}
+              stores={storeItems}
+              currentStoreId={activeStoreId}
               isPlatformAdmin={isPlatformAdmin}
               userDisplayName={userDisplayName}
             />

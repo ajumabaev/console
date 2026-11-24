@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
+import { DashboardRoutePage } from "@/components/dashboard/dashboard-route-page";
 import { NotificationsPageView } from "@/components/dashboard/notifications-page-view";
 import { getNotificationsPanelCopy } from "@/content/dashboard/notifications";
 import { isLocale } from "@/lib/locale";
@@ -16,12 +16,10 @@ export async function generateMetadata({
   return { title: copy.title };
 }
 
-export default async function DashboardNotificationsPage({
-  params,
-}: {
-  params: Promise<{ lang: string }>;
-}) {
-  const { lang } = await params;
-  if (!isLocale(lang)) notFound();
-  return <NotificationsPageView locale={lang} />;
+export default function DashboardNotificationsPage() {
+  return (
+    <DashboardRoutePage>
+      {(locale) => <NotificationsPageView locale={locale} />}
+    </DashboardRoutePage>
+  );
 }

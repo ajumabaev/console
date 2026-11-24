@@ -28,11 +28,15 @@ type UseCachedQueryOptions = {
   platformScope?: boolean;
 };
 
+function readCached<T>(key: string | null): T | undefined {
+  if (!key || typeof window === "undefined") return undefined;
+  return peekQueryCache<T>(key);
+}
+
 /**
- * Cache-backed query. Initial state is always empty on SSR + first client
- * paint (avoids hydration mismatch with sessionStorage). Cache is adopted in
- * useLayoutEffect before paint — soft-nav stays instant, reload skips skeleton.
- * Store APIs stay idle while plan/market gates block (unless bypassStoreGate).
+ * Cache-backed query (dashboard). Seeds from session/memory cache on client
+ * so soft-nav paints instantly; skeleton only on true cold miss.
+ * SSR first paint stays empty — useLayoutEffect adopts cache before paint when possible.
  */
 export function useCachedQuery<T>(
   key: string | null,
@@ -53,8 +57,10 @@ export function useCachedQuery<T>(
   fetcherRef.current = fetcher;
   const dataRef = useRef<T | undefined>(undefined);
 
-  const [data, setData] = useState<T | undefined>(undefined);
-  const [loading, setLoading] = useState(() => Boolean(enabled && key));
+  const [data, setData] = useState<T | undefined>(() => readCached<T>(key));
+  const [loading, setLoading] = useState(
+    () => enabled && !!key && readCached<T>(key) === undefined,
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<unknown>(null);
 
@@ -76,7 +82,6 @@ export function useCachedQuery<T>(
         setData(next);
       } catch (err) {
         setError(err);
-        /* Keep rejection local — callers use `error` state / QueryError. */
       } finally {
         setLoading(false);
         setRefreshing(false);
@@ -85,9 +90,6 @@ export function useCachedQuery<T>(
     [enabled, key],
   );
 
-  // Adopt session/memory cache before paint (SSR HTML still matched empty state).
-  // On key change without a hit, keep previous data and mark refreshing — avoids
-  // empty-state / skeleton flashes (analytics product table tabs, etc.).
   useLayoutEffect(() => {
     if (!key || !enabled) {
       setLoading(false);
@@ -98,7 +100,7 @@ export function useCachedQuery<T>(
     if (hit !== undefined) {
       setData(hit);
       setLoading(false);
-      if (!isQueryCacheFresh(key, staleMs)) setRefreshing(true);
+      setRefreshing(!isQueryCacheFresh(key, staleMs));
       return;
     }
     if (dataRef.current === undefined) {
@@ -156,10 +158,13 @@ export function useCachedQuery<T>(
     [key],
   );
 
+  const coldLoad = data === undefined && loading;
+
   return {
     data,
     loading,
     refreshing,
+    coldLoad,
     error,
     reload: () => reload({ silent: true }),
     mutate,

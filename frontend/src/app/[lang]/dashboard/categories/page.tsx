@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
 
+import { DashboardRoutePage } from "@/components/dashboard/dashboard-route-page";
 import { CategoriesView } from "@/components/dashboard/categories-view";
 import { getCategoriesPageCopy } from "@/content/dashboard/categories";
 import { dashboardPageMetadata } from "@/lib/dashboard-metadata";
@@ -16,13 +16,10 @@ export async function generateMetadata({
   return dashboardPageMetadata(lang, "categories");
 }
 
-export default async function DashboardCategoriesPage({
-  params,
-}: {
-  params: Promise<{ lang: string }>;
-}) {
-  const { lang } = await params;
-  if (!isLocale(lang)) notFound();
-
-  return <CategoriesView copy={getCategoriesPageCopy(lang)} locale={lang} />;
+export default function DashboardCategoriesPage() {
+  return (
+    <DashboardRoutePage>
+      {(locale) => <CategoriesView copy={getCategoriesPageCopy(locale)} locale={locale} />}
+    </DashboardRoutePage>
+  );
 }

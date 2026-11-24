@@ -2,13 +2,20 @@
 
 const STORAGE_KEY = "storebox_device_id_v1";
 
+function webCrypto(): Crypto | undefined {
+  if (typeof globalThis === "undefined") return undefined;
+  const c = globalThis.crypto;
+  return c && typeof c === "object" ? c : undefined;
+}
+
 function randomId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
-    return crypto.randomUUID().replace(/-/g, "");
+  const c = webCrypto();
+  if (c?.randomUUID) {
+    return c.randomUUID().replace(/-/g, "");
   }
   const bytes = new Uint8Array(16);
-  if (typeof crypto !== "undefined" && crypto.getRandomValues) {
-    crypto.getRandomValues(bytes);
+  if (c?.getRandomValues) {
+    c.getRandomValues(bytes);
   } else {
     for (let i = 0; i < bytes.length; i += 1) {
       bytes[i] = Math.floor(Math.random() * 256);
