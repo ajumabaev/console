@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  Bold,
-  ImagePlus,
-  Italic,
-  Link2,
-  List,
-  ListOrdered,
-  Trash2,
-  Underline,
-} from "lucide-react";
+import { ImagePlus, Trash2 } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
 import {
@@ -441,23 +432,8 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
                   {copy.basic.fullDescription}
                 </span>
                 <div className="flex min-h-[13.5rem] flex-1 flex-col overflow-hidden rounded-2xl bg-inset">
-                  <div className="flex shrink-0 flex-wrap gap-1 border-b border-border px-2 py-1.5">
-                    {[Bold, Italic, Underline, List, ListOrdered, Link2].map(
-                      (Icon, index) => (
-                        <button
-                          key={index}
-                          type="button"
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-surface hover:text-ink"
-                          tabIndex={-1}
-                          aria-hidden
-                        >
-                          <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
-                        </button>
-                      ),
-                    )}
-                  </div>
                   <textarea
-                    rows={6}
+                    rows={7}
                     value={fullDescription}
                     maxLength={copy.basic.fullMax}
                     onChange={(e) => setFullDescription(e.target.value)}

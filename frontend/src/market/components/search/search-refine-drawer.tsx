@@ -116,7 +116,7 @@ export function SearchRefineDrawer({
         <div className="grid min-w-0 grid-cols-2 gap-3">
           <Button
             variant="secondary"
-            className="w-full min-w-0"
+            className="w-full min-w-0 rounded-full"
             disabled={!dirty}
             onClick={() => setDraft(EMPTY)}
           >
@@ -124,7 +124,7 @@ export function SearchRefineDrawer({
           </Button>
           <Button
             variant="primary"
-            className="w-full min-w-0"
+            className="w-full min-w-0 rounded-full"
             onClick={() => {
               onApply(draft);
               onClose();
@@ -238,7 +238,7 @@ export function SearchRefineDrawer({
 
         <div
           className={cn(
-            "overflow-hidden rounded-control border bg-surface",
+            "overflow-hidden rounded-full border bg-surface",
             draft.inStock ? "border-gold/30" : "border-ink/10",
           )}
         >

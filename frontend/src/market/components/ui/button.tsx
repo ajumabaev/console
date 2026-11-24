@@ -26,7 +26,7 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        "inline-flex items-center justify-center rounded-control font-sans font-semibold tracking-cta transition-colors",
+        "inline-flex items-center justify-center rounded-full font-sans font-semibold tracking-cta transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
         "disabled:pointer-events-none disabled:opacity-50",
         size === "md" && "h-12 px-8 text-[13px]",

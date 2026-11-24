@@ -25,8 +25,8 @@ export function FilterSection({
   return (
     <section
       className={cn(
-        "overflow-hidden rounded-control border bg-surface transition-colors",
-        open ? "border-gold/30" : "border-ink/10",
+        "overflow-hidden border bg-surface transition-[border-radius,border-color] duration-200",
+        open ? "rounded-2xl border-gold/30" : "rounded-full border-ink/10",
       )}
     >
       <button

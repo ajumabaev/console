@@ -13,6 +13,9 @@ export function AppHeader() {
   const t = dictionaries[locale];
   const routeTitle = resolveAppHeaderTitle(pathname, t);
   const titleState = useHeaderTitleState();
+  if (titleState.mode === "hidden") {
+    return null;
+  }
   const title =
     titleState.mode === "title"
       ? titleState.title

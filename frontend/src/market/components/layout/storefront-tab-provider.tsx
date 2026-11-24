@@ -13,6 +13,7 @@ import {
 } from "react";
 
 import { useStoreSlugOptional } from "@/market/components/store-slug-provider";
+import { shouldKeepStorefrontStackLayer } from "@/market/lib/checkout-flow";
 import { localizePath, stripLocale, type Locale } from "@/market/lib/i18n/locale";
 import {
   resolveStorefrontNavMode,
@@ -93,6 +94,10 @@ export function StorefrontTabProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isTabShell) return;
     const path = stripLocale(pathname || "/");
+    if (shouldKeepStorefrontStackLayer(path)) {
+      setViewLayer("stack");
+      return;
+    }
     if (isDeepStorefrontRoute(path)) {
       setViewLayer("stack");
       return;
@@ -106,7 +111,7 @@ export function StorefrontTabProvider({ children }: { children: ReactNode }) {
     if (!isTabShell) return;
     const onPopState = () => {
       const path = stripLocale(`${window.location.pathname}${window.location.search}` || "/");
-      if (isDeepStorefrontRoute(path)) {
+      if (shouldKeepStorefrontStackLayer(path) || isDeepStorefrontRoute(path)) {
         setViewLayer("stack");
         return;
       }

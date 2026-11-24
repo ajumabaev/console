@@ -3,6 +3,7 @@ type Listener = () => void;
 export type HeaderTitleState =
   | { mode: "idle" }
   | { mode: "loading" }
+  | { mode: "hidden" }
   | { mode: "title"; title: string };
 
 let state: HeaderTitleState = { mode: "idle" };
@@ -36,6 +37,20 @@ export function setHeaderTitleLoading(): void {
   if (state.mode === "loading") return;
   state = { mode: "loading" };
   emit();
+}
+
+export function setHeaderTitleHidden(hidden: boolean): void {
+  if (hidden) {
+    if (state.mode === "hidden") return;
+    state = { mode: "hidden" };
+    emit();
+    return;
+  }
+  if (state.mode === "hidden") clearHeaderTitleOverride();
+}
+
+export function isHeaderTitleHidden(): boolean {
+  return state.mode === "hidden";
 }
 
 export function clearHeaderTitleOverride(): void {

@@ -5,6 +5,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import {
   clearHeaderTitleOverride,
   getHeaderTitleState,
+  setHeaderTitleHidden,
   setHeaderTitleLoading,
   setHeaderTitleOverride,
   type HeaderTitleState,
@@ -21,11 +22,18 @@ export function useHeaderTitleState(): HeaderTitleState {
 /** While mounted, replace the AppHeader center title. */
 export function usePageHeaderTitle(
   title: string | null | undefined,
-  opts?: { loading?: boolean },
+  opts?: { loading?: boolean; hidden?: boolean },
 ) {
   const loading = Boolean(opts?.loading);
+  const hidden = Boolean(opts?.hidden);
 
   useEffect(() => {
+    if (hidden) {
+      setHeaderTitleHidden(true);
+      return () => {
+        setHeaderTitleHidden(false);
+      };
+    }
     if (loading) {
       setHeaderTitleLoading();
       return () => {
@@ -35,11 +43,13 @@ export function usePageHeaderTitle(
     const next = (title || "").trim();
     if (!next) {
       clearHeaderTitleOverride();
-      return;
+      return () => {
+        clearHeaderTitleOverride();
+      };
     }
     setHeaderTitleOverride(next);
     return () => {
       clearHeaderTitleOverride();
     };
-  }, [title, loading]);
+  }, [title, loading, hidden]);
 }

@@ -108,6 +108,26 @@ export function looksLikeHtml(input: string): boolean {
   return /<[a-z][\s\S]*>/i.test(input || "");
 }
 
+/** Plain text for SSR / first paint — must match on server and client (#418). */
+export function richTextPlainFallback(input: string): string {
+  const text = (input || "").trim();
+  if (!text) return "";
+  if (!looksLikeHtml(text)) return text;
+  return text
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/p>/gi, "\n\n")
+    .replace(/<\/li>/gi, "\n")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 /** Same output on server and client — avoids React #418 on dangerouslySetInnerHTML. */
 export function sanitizeRichTextHtml(input: string): string {
   if (!input) return "";

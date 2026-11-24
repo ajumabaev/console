@@ -221,7 +221,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
                   action={
                     <LocalizedLink
                       href="/"
-                      className="inline-flex h-12 w-full items-center justify-center rounded-control bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
+                      className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
                     >
                       {copy.continueShopping}
                     </LocalizedLink>

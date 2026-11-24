@@ -57,7 +57,7 @@ export function QuantityStepper({
   return (
     <div
       className={cn(
-        "inline-flex h-9 items-center overflow-hidden rounded-control border border-ink/10 bg-surface",
+        "inline-flex h-9 items-center overflow-hidden rounded-full border border-ink/10 bg-surface",
         disabled && "pointer-events-none opacity-40",
         className,
       )}
@@ -114,7 +114,7 @@ function MdQuantityStepper({
   return (
     <div
       className={cn(
-        "grid h-12 w-full grid-cols-3 items-center overflow-hidden rounded-control border border-ink/10 bg-surface",
+        "grid h-12 w-full grid-cols-3 items-center overflow-hidden rounded-full border border-ink/10 bg-surface",
         disabled && "pointer-events-none",
         className,
       )}

@@ -94,12 +94,14 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <script
           id="storebox-theme-boot"
           {...CF_BOOT_SCRIPT_PROPS}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: themeBootScript }}
         />
         {/* Dashboard scroll lock — root head only (nested layouts cannot emit scripts). */}
         <script
           id="storebox-dashboard-scroll-lock"
           {...CF_BOOT_SCRIPT_PROPS}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: dashboardScrollLockBootScript }}
         />
         {/* Market Mini App — same early boot as NikoVella (no-op outside Telegram). */}
@@ -109,18 +111,22 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         />
         <script
           {...CF_BOOT_SCRIPT_PROPS}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: MARKET_POINTER_BOOT }}
         />
         <script
           {...CF_BOOT_SCRIPT_PROPS}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: MARKET_LOCALE_BOOT }}
         />
         <script
           {...CF_BOOT_SCRIPT_PROPS}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: MARKET_SHOP_LIGHT_BOOT }}
         />
         <script
           {...CF_BOOT_SCRIPT_PROPS}
+          suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: MARKET_TG_SHELL }}
         />
         <BootHeadScripts />

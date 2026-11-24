@@ -84,7 +84,8 @@ export function ProductDetailView({
     trackProductView(product.slug, typeof window !== "undefined" ? window.location.pathname : "");
   }, [product.slug]);
 
-  const description = (product.description || product.subtitle || "").trim();
+  const shortDescription = (product.subtitle || "").trim();
+  const fullDescription = (product.description || "").trim();
   const careHtml = productCareHtml(product);
   const ingredientsHtml = productIngredientsHtml(product);
   const requiredSlugs = axes.filter((axis) => optionValues(variants, axis.slug, selectedOpts).length > 0);
@@ -133,7 +134,7 @@ export function ProductDetailView({
     const el = descriptionRef.current;
     if (!el || expanded) return;
     setNeedsMore(el.scrollHeight > el.clientHeight + 1);
-  }, [description, expanded]);
+  }, [fullDescription, expanded]);
 
   const onOptionChange = (slug: string, next: string) => {
     setSelectedOpts((current) => {
@@ -366,33 +367,43 @@ export function ProductDetailView({
                 <p className="mt-6 font-sans text-[12px] font-normal tracking-wide text-muted">{hint}</p>
               ) : null}
 
-              {description ? (
-                <div className="mt-10">
-                  <div className="relative">
-                    <div
-                      ref={descriptionRef}
-                      className={cn(!expanded && "line-clamp-3")}
-                    >
-                      <RichText
-                        html={description}
-                        className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted"
-                      />
+              {shortDescription || fullDescription ? (
+                <div className="mt-10 flex flex-col gap-4">
+                  {shortDescription ? (
+                    <RichText
+                      html={shortDescription}
+                      className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted"
+                    />
+                  ) : null}
+                  {fullDescription ? (
+                    <div>
+                      <div className="relative">
+                        <div
+                          ref={descriptionRef}
+                          className={cn(!expanded && "line-clamp-3")}
+                        >
+                          <RichText
+                            html={fullDescription}
+                            className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted"
+                          />
+                        </div>
+                        {!expanded && needsMore ? (
+                          <span
+                            aria-hidden
+                            className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-cream to-transparent"
+                          />
+                        ) : null}
+                      </div>
+                      {needsMore || expanded ? (
+                        <button
+                          type="button"
+                          className="link-line mt-3 pb-0.5 font-sans text-[11px] font-normal uppercase tracking-[0.18em] text-ink"
+                          onClick={() => setExpanded((current) => !current)}
+                        >
+                          {expanded ? t.readLess : t.readMore}
+                        </button>
+                      ) : null}
                     </div>
-                    {!expanded && needsMore ? (
-                      <span
-                        aria-hidden
-                        className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-cream to-transparent"
-                      />
-                    ) : null}
-                  </div>
-                  {needsMore || expanded ? (
-                    <button
-                      type="button"
-                      className="link-line mt-3 pb-0.5 font-sans text-[11px] font-normal uppercase tracking-[0.18em] text-ink"
-                      onClick={() => setExpanded((current) => !current)}
-                    >
-                      {expanded ? t.readLess : t.readMore}
-                    </button>
                   ) : null}
                 </div>
               ) : null}

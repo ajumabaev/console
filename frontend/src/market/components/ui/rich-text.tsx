@@ -1,7 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { cn } from "@/market/lib/cn";
-import { looksLikeHtml, sanitizeRichTextHtml } from "@/market/lib/rich-text";
+import {
+  looksLikeHtml,
+  richTextPlainFallback,
+  sanitizeRichTextHtml,
+} from "@/market/lib/rich-text";
 
 export function RichText({
   html,
@@ -13,15 +19,28 @@ export function RichText({
   as?: "div" | "section";
 }) {
   const text = (html || "").trim();
+  const isHtml = looksLikeHtml(text);
+  const [htmlReady, setHtmlReady] = useState(false);
+
+  useEffect(() => {
+    if (!isHtml) return;
+    setHtmlReady(true);
+  }, [isHtml]);
+
   if (!text) return null;
 
-  if (!looksLikeHtml(text)) {
-    return <Comp className={cn(className, "whitespace-pre-line")}>{text}</Comp>;
+  if (!isHtml || !htmlReady) {
+    return (
+      <Comp className={cn(className, "whitespace-pre-line")}>
+        {richTextPlainFallback(text)}
+      </Comp>
+    );
   }
 
   return (
     <Comp
       className={cn("rich-text-content", className)}
+      suppressHydrationWarning
       dangerouslySetInnerHTML={{ __html: sanitizeRichTextHtml(text) }}
     />
   );

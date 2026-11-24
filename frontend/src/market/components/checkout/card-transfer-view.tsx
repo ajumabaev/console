@@ -10,7 +10,6 @@ import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { CheckoutPageSkeleton } from "@/market/components/ui/skeleton";
 import { showToast } from "@/market/components/toast/toast-provider";
 import {
-  confirmCardCheckout,
   fetchCardCheckout,
   maskCardNumberForDisplay,
   type CardCheckoutSession,
@@ -20,15 +19,11 @@ import { formatMoney } from "@/market/lib/format";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
 import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries } from "@/market/lib/i18n";
-import { invalidateOrdersCaches } from "@/market/lib/account-local-state";
-import { useCart } from "@/market/components/cart/cart-provider";
-import { invalidateAfterCheckout } from "@/market/lib/cache-invalidation";
 import { setCheckoutFlowLock } from "@/market/lib/checkout-flow";
+import { stashPendingCardConfirm } from "@/market/lib/card-confirm-pending";
 import {
-  clearCheckoutStackSession,
   readCheckoutPaymentId,
 } from "@/market/lib/checkout-stack-session";
-import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
@@ -128,8 +123,6 @@ export function CardTransferView() {
   const paymentId =
     (searchParams?.get("payment") || "").trim() || readCheckoutPaymentId() || "";
   const { currency } = useDisplayCurrency();
-  const { refreshAfterCheckout } = useCart();
-
   const [session, setSession] = useState<CardCheckoutSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -192,35 +185,22 @@ export function CardTransferView() {
     setReceiptPreview(URL.createObjectURL(file));
   };
 
-  const onConfirm = useCallback(async () => {
+  const onConfirm = useCallback(() => {
     if (!paymentId || confirming) return;
     if (!receiptFile) {
       showToast(t.cardTransferReceiptRequired, "error");
       return;
     }
     setConfirming(true);
-    try {
-      const order = await confirmCardCheckout(paymentId, receiptFile);
-      writeQueryCache(`order:detail:${order.id}`, order);
-      invalidateAfterCheckout();
-      invalidateOrdersCaches();
-      setConfirmOpen(false);
-      clearCheckoutStackSession();
-      setCheckoutFlowLock(false);
-      router.push(`/orders/${order.id}/success`);
-      void refreshAfterCheckout();
-    } catch {
-      showToast(t.cardTransferConfirmFailed, "error");
-    } finally {
-      setConfirming(false);
-    }
+    stashPendingCardConfirm(paymentId, receiptFile);
+    setConfirmOpen(false);
+    setCheckoutFlowLock(true);
+    router.push("/orders/placing/success");
   }, [
     confirming,
     paymentId,
     receiptFile,
     router,
-    refreshAfterCheckout,
-    t.cardTransferConfirmFailed,
     t.cardTransferReceiptRequired,
   ]);
 

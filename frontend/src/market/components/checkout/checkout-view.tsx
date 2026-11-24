@@ -640,8 +640,7 @@ export function CheckoutView() {
         }
         if (!paymentId) throw new Error("Missing payment id");
         persistCheckoutPaymentId(paymentId);
-        setBusy(false);
-        router.push(`/checkout/card?payment=${encodeURIComponent(paymentId)}`);
+        router.replace(`/checkout/card?payment=${encodeURIComponent(paymentId)}`);
         return;
       }
 
@@ -815,7 +814,7 @@ export function CheckoutView() {
               </h2>
               <div
                 role="tablist"
-                className="mt-4 grid grid-cols-2 gap-1.5 rounded-control bg-stone p-1"
+                className="mt-4 grid grid-cols-2 gap-1.5 rounded-full bg-stone p-1"
               >
                 <FulfillmentTab
                   label={t.fulfillmentCourier}
@@ -843,7 +842,7 @@ export function CheckoutView() {
                     footer={
                       <button
                         type="button"
-                        className="mt-4 flex h-12 w-full items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--stone)_62%,var(--ink)_16%)] font-sans text-[13px] font-semibold tracking-cta text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--stone)_55%,var(--ink)_22%)]"
+                        className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--stone)_62%,var(--ink)_16%)] font-sans text-[13px] font-semibold tracking-cta text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--stone)_55%,var(--ink)_22%)]"
                         onClick={openDelivery}
                       >
                         {deliveryAddress?.line1
@@ -879,7 +878,7 @@ export function CheckoutView() {
                     footer={
                       <button
                         type="button"
-                        className="mt-4 flex h-12 w-full items-center justify-center rounded-control bg-[color-mix(in_srgb,var(--stone)_62%,var(--ink)_16%)] font-sans text-[13px] font-semibold tracking-cta text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--stone)_55%,var(--ink)_22%)]"
+                        className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--stone)_62%,var(--ink)_16%)] font-sans text-[13px] font-semibold tracking-cta text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--stone)_55%,var(--ink)_22%)]"
                         onClick={openPickup}
                       >
                         {pickup?.branch_code ? t.chooseAnotherPickup : t.choosePickup}
@@ -1158,7 +1157,7 @@ function FulfillmentTab({
       aria-selected={active}
       disabled={disabled}
       className={cn(
-        "flex flex-col items-center justify-center rounded-control px-2 py-2 text-center transition-colors",
+        "flex flex-col items-center justify-center rounded-full px-2 py-2 text-center transition-colors",
         active ? "bg-cream text-ink" : "bg-transparent text-muted",
         disabled && "cursor-not-allowed opacity-40",
       )}
