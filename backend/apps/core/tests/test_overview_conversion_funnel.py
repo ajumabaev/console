@@ -37,10 +37,8 @@ def test_overview_conversion_funnel_five_steps_today():
         store=store,
         customer=customer,
         kind=CustomerActivity.Kind.PRODUCT_VIEWED,
-        payload={},
-    )
-    CustomerActivity.objects.filter(store=store, customer=customer).update(
-        created_at=today_since
+        detail="Test product",
+        created_at=today_since,
     )
 
     order = Order.objects.create(
