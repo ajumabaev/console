@@ -119,6 +119,11 @@ function formatUserDisplayName(
 
 const ME_SHELL_STALE_MS = 45_000;
 
+function readCachedMeShell(): MeShellResponse | undefined {
+  if (typeof window === "undefined") return undefined;
+  return peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
+}
+
 function applyMeShellToState(
   me: MeShellResponse,
   setters: {
@@ -287,7 +292,7 @@ function DashboardShellInner({
     formatUserDisplayName(userFirstName, userLastName),
   );
   const [permissions, setPermissions] = useState<readonly string[] | null>(
-    permissionsProp,
+    () => permissionsProp ?? readCachedMeShell()?.permissions ?? null,
   );
   const [storeItems, setStoreItems] = useState<readonly MeStoreSummary[]>([
     ...storesProp,
@@ -300,7 +305,11 @@ function DashboardShellInner({
     if (typeof window === "undefined") return false;
     return peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell) !== undefined;
   });
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(isPlatformAdminProp);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(() =>
+    isPlatformAdminProp
+      ? true
+      : Boolean(readCachedMeShell()?.is_platform_admin),
+  );
 
   const meSetters = useMemo(
     () => ({
@@ -446,10 +455,15 @@ function DashboardShellInner({
   }, [router]);
 
   const pathLocale = getLocaleFromPathname(pathname) ?? locale;
+  const effectivePlatformAdmin = identityReady && isPlatformAdmin;
+
   const navKeys = useMemo(
     () =>
-      filterDashboardNav(DASHBOARD_NAV_ORDER, permissions, { isPlatformAdmin }),
-    [permissions, isPlatformAdmin],
+      filterDashboardNav(DASHBOARD_NAV_ORDER, permissions, {
+        isPlatformAdmin,
+        identityReady,
+      }),
+    [identityReady, permissions, isPlatformAdmin],
   );
   const navKey = useMemo(
     () => resolveNavKey(pathname, pathLocale),
@@ -463,12 +477,12 @@ function DashboardShellInner({
     [titleOverride, pathname, pathLocale, navKey, copy],
   );
   const planLocked =
-    !isPlatformAdmin && (isPlanLocked(plan) || forcePlanModal);
+    !effectivePlatformAdmin && (isPlanLocked(plan) || forcePlanModal);
   const planModalOpen =
-    !isPlatformAdmin &&
+    !effectivePlatformAdmin &&
     (planLocked || manageOpen || holdPlanSuccess);
   const marketSetupRequired =
-    !isPlatformAdmin &&
+    !effectivePlatformAdmin &&
     !planLocked &&
     !holdPlanSuccess &&
     marketSetup.required;
@@ -478,14 +492,14 @@ function DashboardShellInner({
   const marketLocked = marketSetupRequired;
   const blockingModal = planLocked && !holdPlanSuccess;
   const platformQueriesEnabled =
-    identityReady && computePlatformQueriesEnabled(isPlatformAdmin);
+    identityReady && computePlatformQueriesEnabled(effectivePlatformAdmin);
   const storeQueriesEnabled =
     identityReady &&
     computeStoreQueriesEnabled(
       plan,
       forcePlanModal,
       marketSetup,
-      isPlatformAdmin,
+      effectivePlatformAdmin,
     );
 
   useLayoutEffect(() => {
@@ -751,7 +765,7 @@ function DashboardShellInner({
 
   return (
     <UserTimezoneProvider profileTimezone={userTimezone}>
-    <DashboardIdentityProvider isPlatformAdmin={isPlatformAdmin}>
+    <DashboardIdentityProvider isPlatformAdmin={effectivePlatformAdmin}>
       <PlatformQueriesEnabledProvider value={platformQueriesEnabled}>
         <StoreQueriesEnabledProvider value={storeQueriesEnabled}>
       <div className="flex h-dvh min-w-[380px] overflow-hidden bg-canvas text-ink">
@@ -776,11 +790,11 @@ function DashboardShellInner({
           planLocked={planLocked || marketLocked}
           userTimezone={userTimezone}
           onManagePlan={
-            isPlatformAdmin || marketLocked
+            effectivePlatformAdmin || marketLocked
               ? undefined
               : () => setManageOpen(true)
           }
-          isPlatformAdmin={isPlatformAdmin}
+          isPlatformAdmin={effectivePlatformAdmin}
           onWidthChange={setSidebarWidth}
           onClose={() => setSidebarOpenSafe(false)}
         />
@@ -802,7 +816,7 @@ function DashboardShellInner({
               onSidebarToggle={() => setSidebarOpenSafe((prev) => !prev)}
               stores={storeItems}
               currentStoreId={activeStoreId}
-              isPlatformAdmin={isPlatformAdmin}
+              isPlatformAdmin={effectivePlatformAdmin}
               userDisplayName={userDisplayName}
             />
             <main className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5">
@@ -819,7 +833,7 @@ function DashboardShellInner({
           </div>
         </div>
 
-        {!isPlatformAdmin ? (
+        {!effectivePlatformAdmin ? (
         <PlanGateModal
           plan={plan}
           open={planModalOpen}
@@ -839,7 +853,7 @@ function DashboardShellInner({
         />
         ) : null}
 
-        {!isPlatformAdmin ? (
+        {!effectivePlatformAdmin ? (
         <MarketGateModal
           open={marketModalOpen}
           blocking={marketSetup.required}

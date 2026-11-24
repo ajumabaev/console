@@ -16,62 +16,104 @@ const ALLOWED_TAGS = new Set([
   "A",
 ]);
 
+const ALLOWED_LOWER = new Set([...ALLOWED_TAGS].map((tag) => tag.toLowerCase()));
+const VOID_TAGS = new Set(["br"]);
+const DROP_TAGS = new Set(["script", "style", "iframe", "object", "embed", "noscript", "template"]);
+
 function isSafeHref(value: string): boolean {
   const href = (value || "").trim().toLowerCase();
   if (!href) return false;
   return !href.startsWith("javascript:") && !href.startsWith("data:") && !href.startsWith("vbscript:");
 }
 
+function escapeAttr(value: string): string {
+  return value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+}
+
+function parseAttrs(raw: string): Map<string, string> {
+  const attrs = new Map<string, string>();
+  const re = /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=>`]+)))?/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(raw))) {
+    const name = (match[1] || "").toLowerCase();
+    if (!name) continue;
+    const value = match[2] ?? match[3] ?? match[4] ?? "";
+    attrs.set(name, value);
+  }
+  return attrs;
+}
+
+function stripDropTags(html: string): string {
+  let out = html;
+  for (const tag of DROP_TAGS) {
+    out = out.replace(new RegExp(`<${tag}\\b[^>]*>[\\s\\S]*?</${tag}>`, "gi"), "");
+    out = out.replace(new RegExp(`<${tag}\\b[^>]*/>`, "gi"), "");
+    out = out.replace(new RegExp(`<${tag}\\b[^>]*>`, "gi"), "");
+  }
+  return out;
+}
+
+function unwrapDisallowedTags(html: string): string {
+  let out = html;
+  let prev = "";
+  while (out !== prev) {
+    prev = out;
+    out = out.replace(/<\/?([a-z][a-z0-9]*)\b[^>]*>/gi, (match, tagName: string) => {
+      const lower = tagName.toLowerCase();
+      if (DROP_TAGS.has(lower)) return "";
+      if (ALLOWED_LOWER.has(lower)) return match;
+      return "";
+    });
+  }
+  return out;
+}
+
+function sanitizeOpeningTags(html: string): string {
+  return html.replace(/<([a-z][a-z0-9]*)\b([^>]*)>/gi, (match, tagName: string, rawAttrs: string) => {
+    const lower = tagName.toLowerCase();
+    if (!ALLOWED_LOWER.has(lower)) return match;
+
+    if (VOID_TAGS.has(lower)) return `<${lower}>`;
+
+    const attrs = parseAttrs(rawAttrs);
+    if (lower === "a") {
+      const parts: string[] = [];
+      const href = attrs.get("href");
+      if (href && isSafeHref(href)) {
+        parts.push(`href="${escapeAttr(href)}"`);
+      }
+      const target = attrs.get("target");
+      if (target) parts.push(`target="${escapeAttr(target)}"`);
+      const rel = attrs.get("rel");
+      if (rel) parts.push(`rel="${escapeAttr(rel)}"`);
+      return parts.length ? `<a ${parts.join(" ")}>` : "<a>";
+    }
+
+    for (const [name] of attrs) {
+      if (name.startsWith("on")) return `<${lower}>`;
+    }
+    return `<${lower}>`;
+  });
+}
+
+function normalizeClosingTags(html: string): string {
+  return html.replace(/<\/([a-z][a-z0-9]*)\b[^>]*>/gi, (_match, tagName: string) => {
+    const lower = tagName.toLowerCase();
+    if (ALLOWED_LOWER.has(lower) && !VOID_TAGS.has(lower)) return `</${lower}>`;
+    return "";
+  });
+}
+
 export function looksLikeHtml(input: string): boolean {
   return /<[a-z][\s\S]*>/i.test(input || "");
 }
 
+/** Same output on server and client — avoids React #418 on dangerouslySetInnerHTML. */
 export function sanitizeRichTextHtml(input: string): string {
   if (!input) return "";
-  if (typeof window === "undefined") {
-    return input.replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "");
-  }
-
-  const parser = new DOMParser();
-  const doc = parser.parseFromString(input, "text/html");
-  const DROP = new Set(["SCRIPT", "STYLE", "IFRAME", "OBJECT", "EMBED", "NOSCRIPT", "TEMPLATE"]);
-
-  const walk = (node: Node) => {
-    if (node.nodeType === Node.ELEMENT_NODE) {
-      const el = node as HTMLElement;
-      if (DROP.has(el.tagName)) {
-        el.parentNode?.removeChild(el);
-        return;
-      }
-      if (!ALLOWED_TAGS.has(el.tagName)) {
-        const parent = el.parentNode;
-        if (parent) {
-          const kids = Array.from(el.childNodes);
-          while (el.firstChild) parent.insertBefore(el.firstChild, el);
-          parent.removeChild(el);
-          kids.forEach(walk);
-        }
-        return;
-      }
-
-      [...el.attributes].forEach((attr) => {
-        const name = attr.name.toLowerCase();
-        if (name.startsWith("on")) {
-          el.removeAttribute(attr.name);
-          return;
-        }
-        if (el.tagName === "A" && name === "href") {
-          if (!isSafeHref(attr.value)) el.removeAttribute(attr.name);
-          return;
-        }
-        if (el.tagName === "A" && (name === "target" || name === "rel")) return;
-        if (el.tagName !== "A") el.removeAttribute(attr.name);
-      });
-    }
-
-    Array.from(node.childNodes).forEach(walk);
-  };
-
-  Array.from(doc.body.childNodes).forEach(walk);
-  return doc.body.innerHTML;
+  let html = stripDropTags(input);
+  html = unwrapDisallowedTags(html);
+  html = sanitizeOpeningTags(html);
+  html = normalizeClosingTags(html);
+  return html.trim();
 }

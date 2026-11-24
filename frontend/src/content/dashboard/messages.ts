@@ -69,7 +69,7 @@ export type DashboardCopy = {
     orders: { label: string; value: string; delta: string };
     revenue: { label: string; amount: string; suffix: string; delta: string };
     customers: { label: string; value: string; delta: string };
-    products: { label: string; value: string };
+    visitors: { label: string; value: string; delta: string };
   };
   sales: {
     title: string;
@@ -264,7 +264,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         delta: "+16%",
       },
       customers: { label: "New customers", value: "186", delta: "+8%" },
-      products: { label: "Products", value: "32" },
+      visitors: { label: "Visitors today", value: "48", delta: "+5%" },
     },
     sales: {
       title: "Sales",
@@ -463,7 +463,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         delta: "+16%",
       },
       customers: { label: "Новые клиенты", value: "186", delta: "+8%" },
-      products: { label: "Товары", value: "32" },
+      visitors: { label: "Посетители", value: "48", delta: "+5%" },
     },
     sales: {
       title: "Продажи",
@@ -662,7 +662,7 @@ export const dashboardCopy: Record<Locale, DashboardCopy> = {
         delta: "+16%",
       },
       customers: { label: "Yangi mijozlar", value: "186", delta: "+8%" },
-      products: { label: "Mahsulotlar", value: "32" },
+      visitors: { label: "Tashrif buyuruvchilar", value: "48", delta: "+5%" },
     },
     sales: {
       title: "Savdo",
@@ -782,6 +782,7 @@ export function getDashboardCopy(locale: Locale): DashboardCopy {
   return dashboardCopy[locale];
 }
 
+/** Merchant shell — no platform-only items (see PLATFORM_DASHBOARD_NAV_ORDER). */
 export const DASHBOARD_NAV_ORDER: DashboardNavKey[] = [
   "home",
   "orders",
@@ -790,8 +791,6 @@ export const DASHBOARD_NAV_ORDER: DashboardNavKey[] = [
   "customers",
   "analytics",
   "bot",
-  "stores",
-  "bots",
   "settings",
 ];
 

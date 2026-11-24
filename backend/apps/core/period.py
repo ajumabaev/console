@@ -113,6 +113,25 @@ def iso_dt(value: datetime | None) -> str | None:
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
 
+def period_share_pct(
+    part: Decimal | int | float | str,
+    whole: Decimal | int | float | str,
+) -> str:
+    """Share of `part` within `whole` (overview KPI chip vs period total, not DoD)."""
+    cur = Decimal(str(part))
+    total = Decimal(str(whole))
+    if total <= 0:
+        if cur <= 0:
+            return "0%"
+        return "100%"
+    pct = (cur / total) * Decimal("100")
+    quantized = pct.quantize(Decimal("0.1"))
+    if quantized == 0:
+        return "0%"
+    text = format(quantized, "f").rstrip("0").rstrip(".")
+    return f"{text}%"
+
+
 def pct_delta(current: Decimal | int | float | str, previous: Decimal | int | float | str) -> str:
     cur = Decimal(str(current))
     prev = Decimal(str(previous))

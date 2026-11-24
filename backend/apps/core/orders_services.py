@@ -953,6 +953,31 @@ def _sum_revenue(store_id: int, *, since=None, until=None, status: str | None = 
     return qs.aggregate(s=Coalesce(Sum("total"), Decimal("0")))["s"] or ZERO
 
 
+def _count_store_visitors(
+    store_id: int,
+    *,
+    since=None,
+    until=None,
+) -> int:
+    """Distinct customers who opened a session or had any activity in the window."""
+    if since is None and until is None:
+        return 0
+    session_q = Q()
+    activity_q = Q()
+    if since is not None:
+        session_q &= Q(sessions__started_at__gte=since)
+        activity_q &= Q(activities__created_at__gte=since)
+    if until is not None:
+        session_q &= Q(sessions__started_at__lt=until)
+        activity_q &= Q(activities__created_at__lt=until)
+    return (
+        StoreCustomer.objects.filter(store_id=store_id)
+        .filter(session_q | activity_q)
+        .distinct()
+        .count()
+    )
+
+
 def _count_orders(
     store_id: int,
     *,
@@ -1093,29 +1118,38 @@ def get_overview(
         reporting_tz
     )
 
-    # Header KPIs = calendar today; % = vs yesterday (same TZ).
+    # Header KPIs = increments today; % chips = day-over-day change in running totals.
     orders_today = _count_orders(
         store.id,
         since=today_since,
         until=today_until,
         status=Order.Status.COMPLETED,
     )
-    orders_yesterday = _count_orders(
-        store.id,
-        since=y_since,
-        until=y_until,
-        status=Order.Status.COMPLETED,
+    orders_total_today = _count_orders(
+        store.id, until=today_until, status=Order.Status.COMPLETED
+    )
+    orders_total_yesterday = _count_orders(
+        store.id, until=y_until, status=Order.Status.COMPLETED
     )
     revenue_today = _sum_revenue(store.id, since=today_since, until=today_until)
-    revenue_yesterday = _sum_revenue(store.id, since=y_since, until=y_until)
+    revenue_total_today = _sum_revenue(store.id, until=today_until)
+    revenue_total_yesterday = _sum_revenue(store.id, until=y_until)
     customers_today = StoreCustomer.objects.filter(
         store_id=store.id, created_at__gte=today_since, created_at__lt=today_until
     ).count()
-    customers_yesterday = StoreCustomer.objects.filter(
-        store_id=store.id, created_at__gte=y_since, created_at__lt=y_until
+    customers_total_today = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__lt=today_until
+    ).count()
+    customers_total_yesterday = StoreCustomer.objects.filter(
+        store_id=store.id, created_at__lt=y_until
     ).count()
 
-    products_count = Product.objects.filter(store_id=store.id).exclude(status=Product.Status.ARCHIVED).count()
+    visitors_today = _count_store_visitors(
+        store.id, since=today_since, until=today_until
+    )
+    visitors_yesterday = _count_store_visitors(
+        store.id, since=y_since, until=y_until
+    )
 
     recent = list(_orders_base_qs(store.id).order_by("-created_at", "-id")[:5])
     bot = StoreBot.objects.filter(store_id=store.id).first()
@@ -1134,12 +1168,15 @@ def get_overview(
     return {
         "metrics": {
             "orders_count": orders_today,
-            "orders_delta_pct": pct_delta(orders_today, orders_yesterday),
+            "orders_delta_pct": pct_delta(orders_total_today, orders_total_yesterday),
             "revenue": money_str(revenue_today),
-            "revenue_delta_pct": pct_delta(revenue_today, revenue_yesterday),
+            "revenue_delta_pct": pct_delta(revenue_total_today, revenue_total_yesterday),
             "customers_count": customers_today,
-            "customers_delta_pct": pct_delta(customers_today, customers_yesterday),
-            "products_count": products_count,
+            "customers_delta_pct": pct_delta(
+                customers_total_today, customers_total_yesterday
+            ),
+            "visitors_count": visitors_today,
+            "visitors_delta_pct": pct_delta(visitors_today, visitors_yesterday),
         },
         "sales_chart": _sales_chart(
             store.id,

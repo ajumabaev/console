@@ -4,8 +4,7 @@ import { PLATFORM_DASHBOARD_NAV_ORDER } from "@/content/dashboard/messages";
 /**
  * Permission strings from GET /api/me that unlock a nav item.
  * Empty array = always visible when permissions are known.
- * When `permissions` is null/undefined, all items are shown (owner-like fallback).
- * `isPlatformAdmin` → full shell nav (no django_admin; all roles use Next dashboard).
+ * `isPlatformAdmin` → full platform shell nav (stores/bots).
  */
 const NAV_PERMISSIONS: Record<DashboardNavKey, readonly string[]> = {
   home: [],
@@ -20,17 +19,24 @@ const NAV_PERMISSIONS: Record<DashboardNavKey, readonly string[]> = {
   settings: ["manage_store_settings"],
 };
 
+const MERCHANT_SAFE_NAV: DashboardNavKey[] = ["home"];
+
 export function filterDashboardNav(
   keys: readonly DashboardNavKey[],
   permissions: readonly string[] | null | undefined,
-  options?: { isPlatformAdmin?: boolean },
+  options?: { isPlatformAdmin?: boolean; identityReady?: boolean },
 ): DashboardNavKey[] {
-  if (options?.isPlatformAdmin) return [...PLATFORM_DASHBOARD_NAV_ORDER];
-  if (!permissions) return [...keys];
+  const platformAdmin = Boolean(
+    options?.identityReady && options?.isPlatformAdmin,
+  );
+  if (platformAdmin) return [...PLATFORM_DASHBOARD_NAV_ORDER];
+
+  if (!options?.identityReady) return [...MERCHANT_SAFE_NAV];
+
+  if (permissions == null) return [...MERCHANT_SAFE_NAV];
 
   const set = new Set(permissions);
   return keys.filter((key) => {
-    if (key === "stores" || key === "bots") return false;
     const required = NAV_PERMISSIONS[key];
     if (required.length === 0) return true;
     return required.some((perm) => set.has(perm));

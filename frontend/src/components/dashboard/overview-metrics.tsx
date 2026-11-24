@@ -31,10 +31,10 @@ export function OverviewMetrics({ copy, metrics }: OverviewMetricsProps) {
       delta: metrics?.customers_delta_pct ?? "0%",
     },
     {
-      key: "products",
-      label: labels.products.label,
-      value: String(metrics?.products_count ?? 0),
-      delta: undefined as string | undefined,
+      key: "visitors",
+      label: labels.visitors.label,
+      value: String(metrics?.visitors_count ?? 0),
+      delta: metrics?.visitors_delta_pct ?? "0%",
     },
   ];
 
@@ -50,7 +50,7 @@ export function OverviewMetrics({ copy, metrics }: OverviewMetricsProps) {
             {item.value}
           </p>
           {item.delta != null ? (
-            <MetricDelta value={item.delta} hideNegative />
+            <MetricDelta value={item.delta} />
           ) : null}
         </div>
       ))}

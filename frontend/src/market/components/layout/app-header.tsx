@@ -6,8 +6,6 @@ import { useHeaderTitleState } from "@/market/lib/hooks/use-page-header-title";
 import { resolveAppHeaderTitle } from "@/market/lib/route-titles";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { cn } from "@/market/lib/cn";
-import { Skeleton } from "@/market/components/ui/skeleton";
-
 /** Title-only top bar (StarPay-style page title; no search/cart/profile chrome). */
 export function AppHeader() {
   const pathname = useStorefrontDisplayPath();
@@ -41,7 +39,7 @@ export function AppHeader() {
           aria-busy={titleLoading}
         >
           {titleLoading ? (
-            <Skeleton className="mx-auto h-4 w-36" aria-hidden />
+            <span className="niko-skeleton mx-auto block h-4 w-36" aria-hidden />
           ) : (
             title
           )}

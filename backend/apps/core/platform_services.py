@@ -18,6 +18,9 @@ from .models import (
     StoreBot,
 )
 from .orders_services import (
+    _count_orders,
+    _count_store_visitors,
+    _sum_revenue,
     get_overview,
     normalize_legacy_order_numbers,
     serialize_order_list,
@@ -25,7 +28,12 @@ from .orders_services import (
 from .pagination import list_envelope, paginate_queryset
 from zoneinfo import ZoneInfo
 
-from .period import analytics_period_bounds, period_filter_bounds
+from .period import (
+    analytics_period_bounds,
+    pct_delta,
+    period_filter_bounds,
+    reporting_day_comparison_bounds,
+)
 from .services import list_stores_for_user
 
 
@@ -386,7 +394,8 @@ def platform_overview(
                 "revenue_delta_pct": "0",
                 "customers_count": 0,
                 "customers_delta_pct": "0",
-                "products_count": 0,
+                "visitors_count": 0,
+                "visitors_delta_pct": "0%",
             },
             "sales_chart": {"labels": [], "values": []},
             "recent_orders": [],
@@ -402,26 +411,57 @@ def platform_overview(
             "reporting_timezone": str(reporting_tz.key),
         }
 
-    orders_n = Order.objects.filter(
-        store_id__in=store_ids, created_at__gte=since, created_at__lt=until
-    ).count()
-
-    revenue = (
-        Order.objects.filter(store_id__in=store_ids, status=Order.Status.COMPLETED)
-        .aggregate(total=Sum("total"))["total"]
-        or Decimal("0")
-    )
     from .money import money_str
-
-    products_count = Product.objects.filter(store_id__in=store_ids).exclude(
-        status=Product.Status.ARCHIVED
-    ).count()
 
     from .models import StoreCustomer
 
-    customers_n = StoreCustomer.objects.filter(
-        store_id__in=store_ids, created_at__gte=since, created_at__lt=until
+    today_since, today_until, y_since, y_until = reporting_day_comparison_bounds(
+        reporting_tz
+    )
+
+    orders_today = sum(
+        _count_orders(
+            sid,
+            since=today_since,
+            until=today_until,
+            status=Order.Status.COMPLETED,
+        )
+        for sid in store_ids
+    )
+    orders_total_today = sum(
+        _count_orders(sid, until=today_until, status=Order.Status.COMPLETED)
+        for sid in store_ids
+    )
+    orders_total_yesterday = sum(
+        _count_orders(sid, until=y_until, status=Order.Status.COMPLETED)
+        for sid in store_ids
+    )
+
+    revenue_today = sum(
+        _sum_revenue(sid, since=today_since, until=today_until) for sid in store_ids
+    )
+    revenue_total_today = sum(_sum_revenue(sid, until=today_until) for sid in store_ids)
+    revenue_total_yesterday = sum(_sum_revenue(sid, until=y_until) for sid in store_ids)
+
+    customers_today = StoreCustomer.objects.filter(
+        store_id__in=store_ids,
+        created_at__gte=today_since,
+        created_at__lt=today_until,
     ).count()
+    customers_total_today = StoreCustomer.objects.filter(
+        store_id__in=store_ids, created_at__lt=today_until
+    ).count()
+    customers_total_yesterday = StoreCustomer.objects.filter(
+        store_id__in=store_ids, created_at__lt=y_until
+    ).count()
+
+    visitors_today = sum(
+        _count_store_visitors(sid, since=today_since, until=today_until)
+        for sid in store_ids
+    )
+    visitors_yesterday = sum(
+        _count_store_visitors(sid, since=y_since, until=y_until) for sid in store_ids
+    )
 
     recent_qs = _orders_platform_qs().filter(store_id__in=store_ids).order_by(
         "-created_at", "-id"
@@ -438,13 +478,16 @@ def platform_overview(
 
     return {
         "metrics": {
-            "orders_count": orders_n,
-            "orders_delta_pct": "0%",
-            "revenue": money_str(revenue),
-            "revenue_delta_pct": "0%",
-            "customers_count": customers_n,
-            "customers_delta_pct": "0%",
-            "products_count": products_count,
+            "orders_count": orders_today,
+            "orders_delta_pct": pct_delta(orders_total_today, orders_total_yesterday),
+            "revenue": money_str(revenue_today),
+            "revenue_delta_pct": pct_delta(revenue_total_today, revenue_total_yesterday),
+            "customers_count": customers_today,
+            "customers_delta_pct": pct_delta(
+                customers_total_today, customers_total_yesterday
+            ),
+            "visitors_count": visitors_today,
+            "visitors_delta_pct": pct_delta(visitors_today, visitors_yesterday),
         },
         "sales_chart": {"labels": labels, "values": values},
         "recent_orders": recent_orders,

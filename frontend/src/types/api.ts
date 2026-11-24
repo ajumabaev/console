@@ -842,7 +842,8 @@ export type OverviewMetrics = {
   revenue_delta_pct: string;
   customers_count: number;
   customers_delta_pct: string;
-  products_count: number;
+  visitors_count: number;
+  visitors_delta_pct: string;
 };
 
 export type OverviewSalesChart = {
