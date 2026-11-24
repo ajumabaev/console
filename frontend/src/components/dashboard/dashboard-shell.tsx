@@ -269,18 +269,10 @@ function DashboardShellInner({
   const pathname = usePathname();
   const router = useLocalizedRouter();
   const bootMeShell = readCachedMeShell();
-  const shellFromSession = Boolean(bootMeShell);
   // Desktop open/width: boot script + storage before paint; mobile drawer stays closed.
-  const [sidebarOpen, setSidebarOpen] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return isDashboardDesktopViewport() ? readStoredSidebarOpen() : false;
-  });
-  const [sidebarWidth, setSidebarWidth] = useState(() =>
-    typeof window === "undefined" ? SIDEBAR_DEFAULT_WIDTH : getClientSidebarWidth(),
-  );
-  const [sidebarReady, setSidebarReady] = useState(
-    () => typeof window !== "undefined",
-  );
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
+  const [sidebarReady, setSidebarReady] = useState(false);
   const [plan, setPlan] = useState<MePlan | null>(planProp);
   const [navBadges, setNavBadges] = useState<NavBadges>(navBadgesProp);
   const [marketSetup, setMarketSetup] = useState<MarketSetup>(
@@ -462,7 +454,8 @@ function DashboardShellInner({
   }, [router]);
 
   const pathLocale = getLocaleFromPathname(pathname) ?? locale;
-  const shellHydrated = meShellLoaded || shellFromSession || identityReady;
+  // Do not read session cache during render — hydrates via useLayoutEffect (identityReady).
+  const shellHydrated = meShellLoaded || identityReady;
   const effectivePlan = plan ?? bootMeShell?.plan ?? null;
   const effectiveMarketSetup = marketSetup ?? bootMeShell?.market_setup ?? EMPTY_MARKET_SETUP;
   const effectivePermissions =
@@ -783,6 +776,17 @@ function DashboardShellInner({
   const showChildren =
     navKey === "home" || (!planLocked && !marketLocked);
 
+  const mainChild =
+    !shellHydrated ? (
+      <DashboardPageSkeleton label="Loading dashboard" />
+    ) : !showChildren ? (
+      <DashboardRouteSkeleton pathname={pathname || "/"} />
+    ) : children != null && children !== false ? (
+      children
+    ) : (
+      <DashboardRouteSkeleton pathname={pathname || "/"} />
+    );
+
   return (
     <UserTimezoneProvider profileTimezone={userTimezone}>
     <DashboardIdentityProvider isPlatformAdmin={effectivePlatformAdmin}>
@@ -843,15 +847,7 @@ function DashboardShellInner({
               className="mx-auto min-w-0 w-full max-w-[1152px] px-4 py-4 sm:px-5 sm:py-5"
               suppressHydrationWarning
             >
-              {!shellHydrated ? (
-                <DashboardPageSkeleton label="Loading dashboard" />
-              ) : !showChildren ? (
-                <DashboardRouteSkeleton pathname={pathname || "/"} />
-              ) : children ? (
-                children
-              ) : (
-                <DashboardRouteSkeleton pathname={pathname || "/"} />
-              )}
+              {mainChild}
             </main>
           </div>
         </div>

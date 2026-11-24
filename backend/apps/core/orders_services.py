@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any
@@ -18,6 +19,8 @@ from .customer_telegram import (
     split_display_name,
 )
 from .exceptions import ClientError
+
+logger = logging.getLogger(__name__)
 from .media_services import product_cover_url
 from .models import (
     CustomerActivity,
@@ -234,10 +237,39 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
     }
 
 
-def get_order_payment_receipt(store: Store, order_id: int):
-    from django.http import FileResponse
-
+def _read_private_receipt_bytes(receipt_path: str) -> bytes:
     from .storage_access import get_private_storage
+
+    path = (receipt_path or "").strip()
+    if not path:
+        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
+    storage = get_private_storage()
+    try:
+        if not storage.exists(path):
+            raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
+        with storage.open(path, "rb") as handle:
+            body = handle.read()
+    except ClientError:
+        raise
+    except FileNotFoundError:
+        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404) from None
+    except Exception as exc:
+        logger.warning(
+            "receipt_read_failed path=%s err=%s",
+            path,
+            str(exc)[:200],
+            exc_info=exc,
+        )
+        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404) from exc
+    if len(body) < 64:
+        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
+    return body
+
+
+def get_order_payment_receipt(store: Store, order_id: int):
+    from django.http import HttpResponse
+
+    from .storage_backends import guess_content_type
 
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     if order is None:
@@ -251,17 +283,13 @@ def get_order_payment_receipt(store: Store, order_id: int):
         raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
     meta = payment.metadata if isinstance(payment.metadata, dict) else {}
     receipt_path = str(meta.get("receipt_path") or "").strip()
-    storage = get_private_storage()
-    if not receipt_path or not storage.exists(receipt_path):
-        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
-    from .storage_backends import guess_content_type
-
-    handle = storage.open(receipt_path, "rb")
+    body = _read_private_receipt_bytes(receipt_path)
     content_type = guess_content_type(receipt_path)
     if not content_type.startswith("image/"):
         content_type = "image/jpeg"
-    response = FileResponse(handle, content_type=content_type)
+    response = HttpResponse(body, content_type=content_type)
     response["Cache-Control"] = "private, max-age=3600"
+    response["Content-Disposition"] = 'inline; filename="receipt"'
     return response
 
 

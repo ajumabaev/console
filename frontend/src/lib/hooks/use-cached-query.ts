@@ -169,8 +169,15 @@ export function useCachedQuery<T>(
 
   const resolved =
     data ?? (key ? peekQueryCache<T>(key) : undefined);
+  const awaitingGate =
+    !options.bypassStoreGate &&
+    (options.platformScope
+      ? !platformQueriesEnabled
+      : !storeQueriesEnabled);
   const coldLoad =
-    resolved === undefined && (loading || (enabled && !!key));
+    !!key &&
+    resolved === undefined &&
+    (loading || enabled || awaitingGate);
 
   return {
     data: resolved,

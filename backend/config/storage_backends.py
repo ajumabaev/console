@@ -209,26 +209,45 @@ class GradualPrivateStorage(Storage):
     def _local(self) -> FileSystemStorage:
         return _local_media_storage()
 
+    def _remote_exists(self, name: str) -> bool:
+        if not getattr(settings, "USE_R2_MEDIA", False):
+            return False
+        try:
+            return self._remote().exists(name)
+        except Exception:  # noqa: BLE001
+            return False
+
     def open(self, name: str, mode: str = "rb") -> IO:
-        if self._remote().exists(name):
-            return self._remote().open(name, mode)
+        if self._remote_exists(name):
+            try:
+                return self._remote().open(name, mode)
+            except Exception:  # noqa: BLE001
+                if self._local().exists(name):
+                    return self._local().open(name, mode)
+                raise
         return self._local().open(name, mode)
 
     def save(self, name: str, content: File, max_length: int | None = None) -> str:
         return self._remote().save(name, content, max_length=max_length)
 
     def delete(self, name: str) -> None:
-        if self._remote().exists(name):
-            self._remote().delete(name)
+        if self._remote_exists(name):
+            try:
+                self._remote().delete(name)
+            except Exception:  # noqa: BLE001
+                pass
         if self._local().exists(name):
             self._local().delete(name)
 
     def exists(self, name: str) -> bool:
-        return self._remote().exists(name) or self._local().exists(name)
+        return self._remote_exists(name) or self._local().exists(name)
 
     def size(self, name: str) -> int:
-        if self._remote().exists(name):
-            return self._remote().size(name)
+        if self._remote_exists(name):
+            try:
+                return self._remote().size(name)
+            except Exception:  # noqa: BLE001
+                pass
         return self._local().size(name)
 
     def get_available_name(self, name: str, max_length: int | None = None) -> str:

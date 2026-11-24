@@ -104,11 +104,13 @@ export function NotificationsPageView({ locale }: NotificationsPageViewProps) {
     return <DashboardPageSkeleton label="Loading notifications" />;
   }
 
-  if (phone === false) return null;
+  if (phone === false) {
+    return <DashboardPageSkeleton label="Loading notifications" />;
+  }
 
   if (!notificationsEnabled) {
     router.replace(dashboardHref);
-    return null;
+    return <DashboardPageSkeleton label="Loading notifications" />;
   }
 
   if (!notifications) {

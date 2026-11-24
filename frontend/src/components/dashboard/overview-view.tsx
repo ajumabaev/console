@@ -67,7 +67,7 @@ export function OverviewView({ copy, locale }: OverviewViewProps) {
   const overviewKey = isPlatformAdmin
     ? `platform:overview:${apiPeriod}:${platformStoreId ?? "all"}:${reportingTz}`
     : QUERY_KEYS.overview(apiPeriod, reportingTz);
-  const { data, loading, error, reload } = useCachedQuery(
+  const { data, error, reload } = useCachedQuery(
     overviewKey,
     () =>
       isPlatformAdmin
