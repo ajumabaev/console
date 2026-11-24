@@ -15,6 +15,7 @@ import { mediaUrl } from "@/market/lib/catalog";
 import { cn } from "@/market/lib/cn";
 import { formatMoney } from "@/market/lib/format";
 import { useInfinitePagedQuery } from "@/market/lib/hooks/use-infinite-paged-query";
+import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { isQueryCacheFresh, peekQueryCache } from "@/market/lib/query-cache";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
 import { fetchOrder, fetchOrders, formatOrderDate, isOrderPickupReady, orderStatusKey, type Order } from "@/market/lib/orders";
@@ -91,6 +92,8 @@ export function OrdersView() {
 
   // Guest / no Telegram identity: empty state (not infinite skeleton).
   const showSkeleton = (!bootReady || (authReady && loading)) && items.length === 0;
+
+  usePageHeaderTitle(t.myOrders, { loading: showSkeleton && authReady });
   const skeletonExtra = loadingMore ? 2 : 0;
   const listTotal = items.length + skeletonExtra;
 
@@ -312,7 +315,7 @@ function EmptyOrders({
         failed && onRetry ? (
           <button
             type="button"
-            className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] hover:bg-cta-hover"
+            className="inline-flex h-12 w-full items-center justify-center rounded-control bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] hover:bg-cta-hover"
             onClick={onRetry}
           >
             {t.sessionExpiredReload}

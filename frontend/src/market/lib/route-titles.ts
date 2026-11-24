@@ -14,8 +14,10 @@ export function resolveAppHeaderTitle(
   if (path === "/checkout/delivery/details") {
     return t.deliveryDetailsTitle || t.deliverySelectTitle || null;
   }
-  if (path === "/checkout/card") return t.cardTransferTitle || t.checkout || null;
-  if (path === "/checkout") return t.checkout || null;
+  if (path === "/checkout/card") return t.cardTransferTitle || t.checkoutPageTitle || t.checkout || null;
+  if (path === "/checkout") return t.checkoutPageTitle || t.checkout || null;
+
+  if (path === "/cart") return t.cart || null;
 
   if (path === "/orders" || path.startsWith("/orders/")) {
     if (/^\/orders\/[^/]+\/success$/.test(path)) {

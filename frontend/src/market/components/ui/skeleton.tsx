@@ -134,16 +134,10 @@ export function CartItemRowSkeleton({ showDivider = true }: { showDivider?: bool
   );
 }
 
-/** Catalog / home: sticky chips + 2-col product grid (no AppHeader). */
+/** Catalog / home: product grid only — chrome (header, nav) stays real. */
 export function CatalogPageSkeleton({ flushTop: _flushTop = true }: { flushTop?: boolean }) {
   return (
-    <SkeletonBlock
-      className="pt-[calc(env(safe-area-inset-top,0px)+var(--tg-safe-top,0px))] pb-[calc(var(--bottom-nav-h)+2rem)]"
-      label="Loading catalog"
-    >
-      <div className="bg-cream">
-        <CatalogChipsSkeleton />
-      </div>
+    <SkeletonBlock className="pb-[calc(var(--bottom-nav-h)+2rem)]" label="Loading catalog">
       <div className={cn("site-wrap relative pt-6 pb-10", PRODUCT_GRID)}>
         {Array.from({ length: 6 }).map((_, i) => (
           <ProductCardSkeleton key={i} />

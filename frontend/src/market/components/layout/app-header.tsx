@@ -1,7 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-
+import { useStorefrontDisplayPath } from "@/market/components/layout/storefront-tab-provider";
 import { dictionaries } from "@/market/lib/i18n";
 import { useHeaderTitleState } from "@/market/lib/hooks/use-page-header-title";
 import { resolveAppHeaderTitle } from "@/market/lib/route-titles";
@@ -11,7 +10,7 @@ import { Skeleton } from "@/market/components/ui/skeleton";
 
 /** Title-only top bar (StarPay-style page title; no search/cart/profile chrome). */
 export function AppHeader() {
-  const pathname = usePathname() || "/";
+  const pathname = useStorefrontDisplayPath();
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const routeTitle = resolveAppHeaderTitle(pathname, t);

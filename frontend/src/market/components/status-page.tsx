@@ -116,7 +116,7 @@ export function StatusPage({
   if (kind === "offline" || kind === "fatal" || kind === "maintenance" || kind === "frozen") {
     actions = (
       <div className="mt-2 flex w-full max-w-[16rem] flex-col gap-2">
-        <Button className="w-full rounded-full" onClick={retry}>
+        <Button className="w-full" onClick={retry}>
           {cta}
         </Button>
         {kind === "fatal" && supportUrl ? (
@@ -136,7 +136,7 @@ export function StatusPage({
     actions = (
       <LocalizedLink
         href="/"
-        className="mt-2 inline-flex h-12 w-full max-w-[16rem] items-center justify-center gap-2 rounded-full bg-cta px-6 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
+        className="mt-2 inline-flex h-12 w-full max-w-[16rem] items-center justify-center gap-2 rounded-control bg-cta px-6 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
       >
         <House weight="bold" size={16} aria-hidden />
         {cta}
@@ -144,14 +144,14 @@ export function StatusPage({
     );
   } else if (kind === "denied" && handle) {
     actions = (
-      <Button className="mt-2 w-full max-w-[16rem] rounded-full" onClick={() => openBotInTelegram(handle)}>
+      <Button className="mt-2 w-full max-w-[16rem]" onClick={() => openBotInTelegram(handle)}>
         {cta}
       </Button>
     );
   } else if (kind === "session_expired") {
     actions = (
       <div className="mt-2 flex w-full max-w-[16rem] flex-col gap-2">
-        <Button className="w-full rounded-full" onClick={() => reopenTelegramMiniApp(botUsername)}>
+        <Button className="w-full" onClick={() => reopenTelegramMiniApp(botUsername)}>
           {cta}
         </Button>
         <Button className="w-full" variant="ghost" onClick={retry}>
@@ -162,7 +162,7 @@ export function StatusPage({
   } else if (kind === "blocked" && supportUrl) {
     actions = (
       <Button
-        className="mt-2 w-full max-w-[16rem] rounded-full"
+        className="mt-2 w-full max-w-[16rem]"
         onClick={() => {
           window.open(supportUrl, "_blank", "noopener,noreferrer");
         }}

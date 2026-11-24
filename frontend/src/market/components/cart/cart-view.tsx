@@ -16,6 +16,7 @@ import {
 import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
+import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { cartItemsLabel, dictionaries, t } from "@/market/lib/i18n";
 import { AUTH_BUSY_MIN_MS, withMinDelay } from "@/market/lib/min-delay";
 import { useClientLocale } from "@/market/lib/use-client-locale";
@@ -29,7 +30,10 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
   const { formatPrice, currency } = useDisplayCurrency();
   const router = useLocalizedRouter();
   const { canShop } = useAuth();
-  const { cart, count, loading, setQuantity } = useCart();
+  const { cart, count, loading, ready, setQuantity } = useCart();
+  const showCartLoading = !ready || (loading && cart.items.length === 0);
+
+  usePageHeaderTitle(copy.cart, { loading: showCartLoading });
   const commerceLocked = !canShop;
   const [selected, setSelected] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
@@ -73,7 +77,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
     selectedItems.length === 0 ? 0 : Number(cart.shipping ?? cart.shipping_usd ?? 0);
   const shippingFree = shipping <= 0;
   const total = subtotal + shipping;
-  const canCheckout = !loading && count > 0 && selectedItems.length > 0;
+  const canCheckout = ready && !loading && count > 0 && selectedItems.length > 0;
 
   const onQuantity = (itemId: number, quantity: number) => {
     const line = cart.items.find((item) => item.id === itemId);
@@ -138,12 +142,12 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
       <section
         className={cn(
           "rounded-b-card bg-cream",
-          (loading || count === 0) && "flex flex-1 flex-col",
+          (showCartLoading || count === 0) && "flex flex-1 flex-col",
         )}
       >
-        <div className={cn("flex flex-1 flex-col px-4 py-6", count === 0 && !loading && "min-h-0")}>
+        <div className={cn("flex flex-1 flex-col px-4 py-6", count === 0 && !showCartLoading && "min-h-0")}>
           <div className="mx-auto flex w-full max-w-[48rem] flex-1 flex-col">
-            {!loading ? (
+            {!showCartLoading ? (
               <div className={cn(commerceLocked && COMMERCE_LOCKED_CLASS)}>
                 <div className="flex items-center justify-between gap-4">
                   <button
@@ -173,8 +177,13 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
               </div>
             ) : null}
 
-            <div className={cn(!loading ? "mt-5" : null, count === 0 && !loading ? "flex flex-1 flex-col" : "space-y-0")}>
-              {loading ? (
+            <div
+              className={cn(
+                !showCartLoading ? "mt-5" : null,
+                count === 0 && !showCartLoading ? "flex flex-1 flex-col" : "space-y-0",
+              )}
+            >
+              {showCartLoading ? (
                 <SkeletonBlock className="space-y-0" label="Loading cart">
                   <div className="mb-3 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
@@ -194,7 +203,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
                   action={
                     <LocalizedLink
                       href="/"
-                      className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
+                      className="inline-flex h-12 w-full items-center justify-center rounded-control bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
                     >
                       {copy.continueShopping}
                     </LocalizedLink>
@@ -226,7 +235,7 @@ export function CartView({ panelActive = true }: { panelActive?: boolean }) {
         </div>
       </section>
 
-      {!loading && count > 0 ? (
+      {!showCartLoading && count > 0 ? (
         <>
           <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
           <section className="rounded-card bg-cream">

@@ -60,8 +60,6 @@ function shippingAddressFields(address: OrderAddress, t: (typeof dictionaries)["
   const rawLine1 = (address.branch_address || address.line1)?.trim();
   const line1 = stripDistrictFromAddress(rawLine1 || "", district || "");
   const line2 = address.line2?.trim();
-  const city = address.city?.trim();
-  const postalCode = address.postal_code?.trim();
   const country = address.country?.trim();
   const phone = address.phone?.trim();
   const email = address.email?.trim();
@@ -82,9 +80,6 @@ function shippingAddressFields(address: OrderAddress, t: (typeof dictionaries)["
   if (comment) fields.push({ label: t.deliveryCourierComment, value: comment });
   if (line2) fields.push({ label: t.addressExtra, value: line2 });
   if (district) fields.push({ label: t.districtLabel, value: district });
-
-  const cityLine = [postalCode, city].filter(Boolean).join(" ");
-  if (cityLine) fields.push({ label: t.cityLabel, value: cityLine });
 
   if (country && country.toUpperCase() !== "UZ") fields.push({ label: t.countryLabel, value: country });
   if (phone) fields.push({ label: t.phoneLabel, value: formatUzPhone(phone) || phone });

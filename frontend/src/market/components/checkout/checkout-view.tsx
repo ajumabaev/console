@@ -26,6 +26,7 @@ import {
 import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
 import { useBottomCta } from "@/market/lib/hooks/use-bottom-cta";
+import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { dictionaries, t as translate } from "@/market/lib/i18n";
 import { stripLocale } from "@/market/lib/i18n/locale";
 import { isSyntheticEmail } from "@/market/lib/mask-email";
@@ -164,7 +165,7 @@ export function CheckoutView() {
     () => checkoutPaymentMethods.filter((m) => m.available),
     [checkoutPaymentMethods],
   );
-  const { cart, loading: cartLoading, refresh: refreshCart, flushPending } = useCart();
+  const { cart, loading: cartLoading, ready: cartReady, refresh: refreshCart, flushPending } = useCart();
   const { currency, formatPrice } = useDisplayCurrency();
   const router = useLocalizedRouter();
   const idempotency = useRef(
@@ -248,6 +249,10 @@ export function CheckoutView() {
     Boolean(holdSnapshot) ||
     Boolean(pendingPaymentId) ||
     goingToSuccessRef.current;
+
+  const checkoutHeaderLoading =
+    (authLoading || cartLoading || !cartReady) && !holdCheckoutChrome;
+  usePageHeaderTitle(t.checkoutPageTitle || t.checkout, { loading: checkoutHeaderLoading });
 
   useEffect(() => {
     if (
@@ -729,7 +734,7 @@ export function CheckoutView() {
     stack: true,
   });
 
-  if ((authLoading || cartLoading) && !holdCheckoutChrome) {
+  if ((authLoading || cartLoading || !cartReady) && !holdCheckoutChrome) {
     return <CheckoutPageSkeleton />;
   }
 
@@ -741,6 +746,9 @@ export function CheckoutView() {
     !holdSnapshot &&
     !busy
   ) {
+    if (cartLoading || !cartReady) {
+      return <CheckoutPageSkeleton />;
+    }
     return null;
   }
 

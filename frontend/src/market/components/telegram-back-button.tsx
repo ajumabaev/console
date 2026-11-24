@@ -1,8 +1,8 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef } from "react";
 
+import { useStorefrontDisplayPath } from "@/market/components/layout/storefront-tab-provider";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import {
   findBackRoute,
@@ -19,8 +19,7 @@ const SDK_MAX_ATTEMPTS = 40;
 const HISTORY_FALLBACK_MS = 400;
 
 export function TelegramBackButton() {
-  const pathname = usePathname();
-  const barePath = stripLocale(pathname);
+  const barePath = useStorefrontDisplayPath();
   const router = useLocalizedRouter();
 
   const routeRef = useRef<BackRouteEntry | undefined>(undefined);
