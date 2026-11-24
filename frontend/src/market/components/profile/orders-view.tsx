@@ -36,7 +36,7 @@ function trenchRadius(index: number, total: number): string {
 export function OrdersView() {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
-  const { user, boot } = useAuth();
+  const { user, boot, sessionResolved } = useAuth();
   const accountId = accountScopeId(user);
   const bootReady = boot === "ready";
   const authReady = bootReady && Boolean(accountId);
@@ -72,10 +72,17 @@ export function OrdersView() {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [authReady, reload]);
 
-  // Guest / no Telegram identity: empty state (not infinite skeleton).
-  const showSkeleton = (!bootReady || (authReady && loading)) && items.length === 0;
+  const showSkeleton =
+    items.length === 0 &&
+    (!bootReady || !sessionResolved || (authReady && loading));
 
-  usePageHeaderTitle(t.myOrders, { loading: showSkeleton && authReady });
+  const showEmpty =
+    items.length === 0 &&
+    bootReady &&
+    sessionResolved &&
+    !(authReady && loading);
+
+  usePageHeaderTitle(t.myOrders, { loading: showSkeleton && sessionResolved });
   const skeletonExtra = loadingMore ? 2 : 0;
   const listTotal = items.length + skeletonExtra;
 
@@ -100,7 +107,7 @@ export function OrdersView() {
       >
         {showSkeleton ? (
           <OrdersListSkeleton count={3} />
-        ) : items.length === 0 ? (
+        ) : showEmpty ? (
           <EmptyOrders tab={tab} failed={Boolean(error)} onRetry={() => void reload()} />
         ) : (
           <ul className="flex flex-1 flex-col">

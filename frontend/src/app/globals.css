@@ -249,11 +249,11 @@ html[data-has-avatar="1"] [data-avatar-fallback],
   display: none !important;
 }
 
-/* Dashboard skeletons — NikoVella-style splash shimmer (no heavy blur). */
+/* Dashboard skeletons — solid inset bone; no block fade (0.42 opacity flashed black on canvas). */
 .storebox-skeleton {
   position: relative;
   overflow: hidden;
-  background-color: color-mix(in srgb, var(--surface) 78%, var(--ink) 10%);
+  background-color: var(--inset);
 }
 
 @keyframes storebox-skeleton-shimmer {
@@ -265,17 +265,8 @@ html[data-has-avatar="1"] [data-avatar-fallback],
   }
 }
 
-@keyframes storebox-skeleton-fade {
-  from {
-    opacity: 0.42;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
 .storebox-skeleton-block {
-  animation: storebox-skeleton-fade 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
 }
 
 .storebox-skeleton::after {
@@ -286,12 +277,11 @@ html[data-has-avatar="1"] [data-avatar-fallback],
   background: linear-gradient(
     90deg,
     transparent 0%,
-    transparent 34%,
-    color-mix(in srgb, var(--canvas) 40%, transparent) 44%,
-    color-mix(in srgb, var(--canvas) 72%, var(--ink) 6%) 50%,
-    color-mix(in srgb, var(--ink) 10%, transparent) 52%,
-    color-mix(in srgb, var(--canvas) 40%, transparent) 58%,
-    transparent 68%,
+    transparent 36%,
+    color-mix(in srgb, var(--canvas) 55%, transparent) 46%,
+    color-mix(in srgb, var(--canvas) 85%, transparent) 50%,
+    color-mix(in srgb, var(--canvas) 55%, transparent) 54%,
+    transparent 64%,
     transparent 100%
   );
   transform: translate3d(-100%, 0, 0);
@@ -302,10 +292,6 @@ html[data-has-avatar="1"] [data-avatar-fallback],
 @media (prefers-reduced-motion: reduce) {
   .storebox-skeleton::after {
     animation-duration: 2.4s;
-  }
-
-  .storebox-skeleton-block {
-    animation-duration: 0.2s;
   }
 }
 

@@ -2,15 +2,9 @@ import { Check, Clock3, X, type LucideIcon } from "lucide-react";
 
 import type { OrderStatusKey } from "@/content/dashboard/messages";
 import { cn } from "@/lib/cn";
+import { ORDER_STATUS_BADGE_TONE } from "@/lib/order-status-tones";
 
-export const orderStatusTone: Record<OrderStatusKey, string> = {
-  new: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  confirmed: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  assembling: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  delivering: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
-};
+export const orderStatusTone: Record<OrderStatusKey, string> = ORDER_STATUS_BADGE_TONE;
 
 export const orderStatusIcon: Record<OrderStatusKey, LucideIcon> = {
   new: Clock3,

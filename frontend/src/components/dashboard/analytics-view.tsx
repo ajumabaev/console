@@ -81,6 +81,7 @@ import {
 } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { normalizeOrderStatus } from "@/lib/order-status";
+import { ORDER_STATUS_BADGE_TONE } from "@/lib/order-status-tones";
 import { fetchQueryCache, peekQueryCache, QUERY_KEYS } from "@/lib/query-cache";
 import {
   PERIOD_ORDER,
@@ -103,8 +104,8 @@ const TAB_ORDER = ["overview", "sales", "products", "customers"] as const satisf
 const SALES_STATUS_TONE: Record<AnalyticsSalesStatusKey, string> = {
   new: "#3b82f6",
   confirmed: "#6366f1",
-  assembling: "#eab308",
-  delivering: "#f97316",
+  assembling: "#f97316",
+  delivering: "#0ea5e9",
   completed: "#22c55e",
   cancelled: "#ef4444",
 };
@@ -257,14 +258,7 @@ function TableRowLink({
   );
 }
 
-const statusBadgeTone: Record<OrderStatus, string> = {
-  new: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  confirmed: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  assembling: "bg-[color-mix(in_srgb,#eab308_18%,transparent)] text-[#ca8a04] dark:text-[#eab308]",
-  delivering: "bg-[color-mix(in_srgb,#f97316_18%,transparent)] text-[#ea580c] dark:text-[#fb923c]",
-  completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
-};
+const statusBadgeTone: Record<OrderStatus, string> = ORDER_STATUS_BADGE_TONE;
 
 const StatusBadgeIcon = {
   new: Clock3,

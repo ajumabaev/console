@@ -300,11 +300,7 @@ function DashboardShellInner({
   const [activeStoreId, setActiveStoreId] = useState<number | null>(
     currentStoreIdProp,
   );
-  const [identityReady, setIdentityReady] = useState(() => {
-    if (meShellLoaded) return true;
-    if (typeof window === "undefined") return false;
-    return peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell) !== undefined;
-  });
+  const [identityReady, setIdentityReady] = useState(() => meShellLoaded);
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(() =>
     isPlatformAdminProp
       ? true
@@ -331,7 +327,10 @@ function DashboardShellInner({
   }, [isPlatformAdminProp]);
 
   useLayoutEffect(() => {
-    if (meShellLoaded) return;
+    if (meShellLoaded) {
+      setIdentityReady(true);
+      return;
+    }
     const cached = peekQueryCache<MeShellResponse>(QUERY_KEYS.meShell);
     if (cached) applyMeShellToState(cached, meSetters);
   }, [meShellLoaded, meSetters]);

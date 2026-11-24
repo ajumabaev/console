@@ -249,10 +249,11 @@ export function useInfinitePagedQuery<T>({
   }, [enabled, initialData, key]);
 
   useEffect(() => {
-    if (!key || !enabled) {
+    if (!enabled) {
       setLoading(false);
       return;
     }
+    if (!key) return;
     const hit = readCache<T>(key);
     if (hit) {
       applyCache(hit);

@@ -1,6 +1,8 @@
 import type { OrderStatusKey } from "@/content/dashboard/messages";
 import type { OrderTimelineStepKey } from "@/content/dashboard/order-detail";
 
+import { ORDER_STATUS_BADGE_TONE } from "@/lib/order-status-tones";
+
 export const ORDER_TIMELINE_STEPS: OrderTimelineStepKey[] = [
   "new",
   "confirmed",
@@ -9,14 +11,7 @@ export const ORDER_TIMELINE_STEPS: OrderTimelineStepKey[] = [
   "completed",
 ];
 
-export const ORDER_STATUS_TONE: Record<OrderStatusKey, string> = {
-  new: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  confirmed: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  assembling: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  delivering: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
-};
+export const ORDER_STATUS_TONE: Record<OrderStatusKey, string> = ORDER_STATUS_BADGE_TONE;
 
 /** Map API status onto the 5-step pipeline index (cancelled is a branch). */
 /** Visual highlight on the 5-step pipeline (new orders sit on «awaiting confirmation»). */

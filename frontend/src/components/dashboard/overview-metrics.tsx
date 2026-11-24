@@ -50,7 +50,7 @@ export function OverviewMetrics({ copy, metrics }: OverviewMetricsProps) {
             {item.value}
           </p>
           {item.delta != null ? (
-            <MetricDelta value={item.delta} />
+            <MetricDelta value={item.delta} hideNegative />
           ) : null}
         </div>
       ))}

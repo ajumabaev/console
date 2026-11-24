@@ -1,6 +1,17 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 
 import { useCart } from "@/market/components/cart/cart-provider";
@@ -134,6 +145,8 @@ type AuthContextValue = {
   user: AuthUser | null;
   loading: boolean;
   boot: BootState;
+  /** True after first `/me` probe finishes for the current boot (avoids empty flash before orders load). */
+  sessionResolved: boolean;
   /** False when CRM froze the store customer (browse-only). */
   canShop: boolean;
   requireAuth: () => boolean;
@@ -191,9 +204,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (contact.telegram || "").replace(/^https?:\/\/t\.me\//i, "").replace(/^@/, "");
   const [user, setUser] = useState<AuthUser | null>(null);
   const [displayUser, setDisplayUser] = useState<AuthUser | null>(null);
-  const [boot, setBoot] = useState<BootState>(() =>
-    isMarketBootSessionWarm() ? "ready" : "splash",
-  );
+  // Must match SSR (`splash`). Reading sessionStorage in useState breaks hydration on reload.
+  const [boot, setBoot] = useState<BootState>("splash");
+  const [sessionResolved, setSessionResolved] = useState(false);
   const userRef = useRef(user);
   const logoutHoldRef = useRef(false);
   const logoutReleaseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -205,6 +218,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user]);
 
   const loading = boot === "splash";
+
+  const finishBootReady = useCallback(() => {
+    setSessionResolved(true);
+    setBoot("ready");
+  }, []);
+
+  useLayoutEffect(() => {
+    if (isMarketBootSessionWarm()) {
+      setBoot("ready");
+    }
+  }, []);
 
   useEffect(() => {
     if (boot === "ready") markMarketBootSessionReady();
@@ -247,7 +271,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       clearCustomerBlocked();
       setUser(next);
       setDisplayUser(next);
-      setBoot("ready");
+      finishBootReady();
       adoptProfileLocale(next);
       kickWarmAppData(locale);
       try {
@@ -285,7 +309,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               clearSessionExpired();
               setUser(me);
               setDisplayUser(me);
-              setBoot("ready");
+              finishBootReady();
               adoptProfileLocale(me);
               kickWarmAppData(me.locale || locale, me.id);
               return;
@@ -295,7 +319,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           if (!active) return;
           clearSessionExpired();
-          setBoot("ready");
+          finishBootReady();
           kickWarmAppData(locale);
           return;
         }
@@ -320,7 +344,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               clearSessionExpired();
               setUser(me);
               setDisplayUser(me);
-              setBoot("ready");
+              finishBootReady();
               adoptProfileLocale(me);
               kickWarmAppData(me.locale || locale, me.id);
               return;
@@ -330,7 +354,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           if (!active) return;
           clearSessionExpired();
-          setBoot("ready");
+          finishBootReady();
           kickWarmAppData(locale);
           return;
         }
@@ -359,7 +383,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               clearSessionExpired();
               setUser(me);
               setDisplayUser(me);
-              setBoot("ready");
+              finishBootReady();
               adoptProfileLocale(me);
               kickWarmAppData(me.locale || locale, me.id);
               return;
@@ -377,7 +401,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
           if (!active) return;
           clearSessionExpired();
-          setBoot("ready");
+          finishBootReady();
           kickWarmAppData(locale);
           return;
         }
@@ -399,7 +423,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             clearSessionExpired();
             setUser(me);
             setDisplayUser(me);
-            setBoot("ready");
+            finishBootReady();
             kickWarmAppData(me.locale || locale, me.id);
             return;
           }
@@ -429,7 +453,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           clearSessionExpired();
           setUser(login.user);
           setDisplayUser(login.user);
-          setBoot("ready");
+          finishBootReady();
           adoptProfileLocale(login.user);
           kickWarmAppData(login.user.locale || locale, login.user.id);
         } catch (error) {
@@ -450,7 +474,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               clearSessionExpired();
               setUser(me);
               setDisplayUser(me);
-              setBoot("ready");
+              finishBootReady();
               adoptProfileLocale(me);
               kickWarmAppData(me.locale || locale, me.id);
               return;
@@ -801,6 +825,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user: displayUser,
       loading,
       boot,
+      sessionResolved,
       canShop,
       requireAuth,
       login,
@@ -830,6 +855,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayUser,
       loading,
       boot,
+      sessionResolved,
       canShop,
       requireAuth,
       login,

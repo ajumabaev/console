@@ -54,6 +54,7 @@ import {
 } from "@/lib/dashboard-page-title";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { normalizeOrderStatus } from "@/lib/order-status";
+import { ORDER_STATUS_BADGE_TONE } from "@/lib/order-status-tones";
 import { formatShowingLabel, paginateItems } from "@/lib/pagination";
 import { invalidateQueryCache, QUERY_KEYS } from "@/lib/query-cache";
 import {
@@ -89,14 +90,7 @@ const ORDER_STATUS_ORDER: OrderStatusKey[] = [
   "cancelled",
 ];
 
-const orderStatusTone: Record<OrderStatusKey, string> = {
-  new: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  confirmed: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  assembling: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  delivering: "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-  completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
-  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
-};
+const orderStatusTone: Record<OrderStatusKey, string> = ORDER_STATUS_BADGE_TONE;
 
 const OrderStatusIcon = {
   new: Clock3,
