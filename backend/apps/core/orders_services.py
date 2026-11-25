@@ -278,7 +278,11 @@ def get_order_payment_receipt(store: Store, order_id: int):
 
     from config.storage_backends import guess_content_type
 
-    from .payment_receipt_upload import receipt_is_previewable, sniff_receipt_mime
+    from .payment_receipt_upload import (
+        receipt_download_filename,
+        receipt_is_previewable,
+        sniff_receipt_mime,
+    )
 
     order = _orders_base_qs(store.id).filter(pk=order_id).first()
     if order is None:
@@ -302,14 +306,7 @@ def get_order_payment_receipt(store: Store, order_id: int):
     if not content_type:
         content_type = "application/octet-stream"
     previewable = receipt_is_previewable(content_type, receipt_path)
-    if content_type == "application/pdf":
-        filename = "receipt.pdf"
-    elif content_type == "image/png":
-        filename = "receipt.png"
-    elif content_type == "image/webp":
-        filename = "receipt.webp"
-    else:
-        filename = "receipt.jpg"
+    filename = receipt_download_filename(content_type, receipt_path)
     disposition = (
         f'inline; filename="{filename}"'
         if previewable

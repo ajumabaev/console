@@ -1,6 +1,12 @@
 "use client";
 
-import { ApiError, apiFetch, apiFetchBlob } from "@/lib/api-client";
+import {
+  ApiError,
+  apiFetch,
+  apiFetchAttachment,
+  apiFetchBlob,
+  extensionFromMime,
+} from "@/lib/api-client";
 import { reportingTimezoneQuery } from "@/lib/reporting-timezone";
 import type {
   AnalyticsCustomersResponse,
@@ -283,19 +289,14 @@ export async function fetchOrderPaymentReceiptObjectUrl(
 
 export async function downloadOrderPaymentReceipt(orderId: number): Promise<void> {
   const path = orderPaymentReceiptApiPath(orderId);
-  const blob = await apiFetchBlob(path);
+  const { blob, filename, contentType } = await apiFetchAttachment(path);
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  const ext =
-    blob.type === "application/pdf"
-      ? "pdf"
-      : blob.type === "image/png"
-        ? "png"
-        : blob.type === "image/webp"
-          ? "webp"
-          : "jpg";
-  anchor.download = `receipt-${orderId}.${ext}`;
+  const ext = extensionFromMime(contentType);
+  anchor.download =
+    filename ||
+    (ext ? `receipt-${orderId}.${ext}` : `receipt-${orderId}`);
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();

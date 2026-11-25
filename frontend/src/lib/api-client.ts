@@ -297,6 +297,101 @@ export async function apiFetchBlob(
   return new Blob([buffer], { type });
 }
 
+function parseFilenameFromDisposition(header: string): string | null {
+  const value = (header || "").trim();
+  if (!value) return null;
+  const star = /filename\*=UTF-8''([^;]+)/i.exec(value);
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1].trim());
+    } catch {
+      return star[1].trim();
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(value);
+  return plain?.[1]?.trim() || null;
+}
+
+export function extensionFromMime(mime: string): string {
+  const m = (mime || "").split(";")[0]?.trim().toLowerCase() ?? "";
+  switch (m) {
+    case "application/pdf":
+      return "pdf";
+    case "image/jpeg":
+    case "image/jpg":
+      return "jpg";
+    case "image/png":
+      return "png";
+    case "image/webp":
+      return "webp";
+    case "image/svg+xml":
+      return "svg";
+    case "image/gif":
+      return "gif";
+    default:
+      return "";
+  }
+}
+
+/**
+ * Authenticated GET for downloads (PDF, SVG, any MIME). Uses response Content-Type
+ * and Content-Disposition — does not coerce non-images to JPEG.
+ */
+export async function apiFetchAttachment(
+  path: string,
+  init: ApiFetchOptions = {},
+): Promise<{ blob: Blob; filename: string | null; contentType: string }> {
+  const { skipAuthRefresh, headers: initHeaders, body: _body, ...rest } = init;
+  const headers = new Headers(initHeaders);
+  if (!headers.has("Accept")) {
+    headers.set("Accept", "*/*");
+  }
+  applyBrowserApiHeaders(headers);
+
+  const doFetch = () =>
+    fetch(apiUrl(path), {
+      ...rest,
+      method: rest.method ?? "GET",
+      headers,
+      credentials: "include",
+      cache: "no-store",
+    });
+
+  let res: Response;
+  try {
+    res = await doFetch();
+  } catch {
+    throw new ApiError("", "NETWORK_ERROR", 0);
+  }
+
+  if (res.status === 401 && shouldAttemptRefresh(path, skipAuthRefresh)) {
+    const refreshed = await tryRefreshSession();
+    if (refreshed) {
+      try {
+        res = await doFetch();
+      } catch {
+        throw new ApiError("", "NETWORK_ERROR", 0);
+      }
+    }
+  }
+
+  if (!res.ok) {
+    const data: unknown = await res.json().catch(() => null);
+    const err = parseErrorBody(data);
+    throw new ApiError(err.detail || "Request failed", err.code, res.status);
+  }
+
+  const buffer = await res.arrayBuffer();
+  const contentType =
+    (res.headers.get("Content-Type") || "").split(";")[0]?.trim() ||
+    "application/octet-stream";
+  const filename =
+    parseFilenameFromDisposition(res.headers.get("Content-Disposition") || "") ||
+    null;
+  const blob = new Blob([buffer], { type: contentType });
+  return { blob, filename, contentType };
+}
+
 function sniffImageMime(buffer: ArrayBuffer): string | null {
   const b = new Uint8Array(buffer.byteLength >= 16 ? buffer.slice(0, 16) : buffer);
   if (b.length >= 2 && b[0] === 0xff && b[1] === 0xd8) return "image/jpeg";

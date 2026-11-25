@@ -124,13 +124,37 @@ def read_and_validate_receipt_upload(upload) -> tuple[bytes, str, str]:
     return raw, content_type, ext
 
 
+PREVIEWABLE_RECEIPT_MIMES = frozenset(
+    {
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+    }
+)
+
+
+def receipt_download_filename(content_type: str, receipt_path: str = "") -> str:
+    import mimetypes
+    from pathlib import Path
+
+    path = (receipt_path or "").strip()
+    suffix = Path(path).suffix.lower() if path else ""
+    if suffix and len(suffix) <= 8:
+        return f"receipt{suffix}"
+    ct = (content_type or "").strip() or "application/octet-stream"
+    ext = mimetypes.guess_extension(ct, strict=False) or ".bin"
+    if ext == ".jpe":
+        ext = ".jpg"
+    return f"receipt{ext}"
+
+
 def receipt_is_previewable(content_type: str | None, path: str = "") -> bool:
     from config.storage_backends import guess_content_type
 
     p = (path or "").strip().lower()
-    if p.endswith(".pdf"):
+    if p.endswith(".pdf") or p.endswith(".svg"):
         return False
     ct = (content_type or "").strip() or guess_content_type(path)
-    if ct == "application/pdf":
+    if ct in ("application/pdf", "image/svg+xml"):
         return False
-    return ct.startswith("image/")
+    return ct in PREVIEWABLE_RECEIPT_MIMES
