@@ -192,36 +192,34 @@ def receipt_may_be_served(
     if sniffed not in ALLOWED_RECEIPT_MIMES:
         return False
 
-    stored = (content_type or "").split(";")[0].strip().lower()
-    if stored and stored not in ALLOWED_RECEIPT_MIMES:
-        if not (stored == "image/jpg" and sniffed == "image/jpeg"):
-            return False
-
-    expected = MIME_TO_EXT.get(sniffed)
-    if suffix and expected:
-        if sniffed == "image/jpeg" and suffix not in (".jpg", ".jpeg"):
-            return False
-        if sniffed != "image/jpeg" and suffix != expected:
-            return False
-
     return True
 
 
-def receipt_is_previewable(content_type: str | None, path: str = "") -> bool:
+def receipt_is_previewable(
+    content_type: str | None,
+    path: str = "",
+    *,
+    sniffed: str | None = None,
+) -> bool:
     from config.storage_backends import guess_content_type
+
+    if sniffed == "application/pdf":
+        return False
+    if sniffed in PREVIEWABLE_RECEIPT_MIMES:
+        return True
 
     p = (path or "").strip()
     suffix = _filename_ext(p)
     if suffix in BLOCKED_EXTENSIONS:
+        return False
+    if suffix == ".pdf":
         return False
     if suffix and suffix not in ALLOWED_RECEIPT_EXTENSIONS:
         return False
     ct = (content_type or "").strip() or guess_content_type(path)
     if ct in ("application/pdf", "image/svg+xml"):
         return False
-    if ct not in PREVIEWABLE_RECEIPT_MIMES:
-        return False
-    return True
+    return ct in PREVIEWABLE_RECEIPT_MIMES
 
 
 def read_receipt_access_probe(receipt_path: str) -> tuple[bytes, int] | None:

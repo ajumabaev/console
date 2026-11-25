@@ -153,14 +153,20 @@ def _receipt_on_storage(receipt_path: str) -> bool:
 def _receipt_accessible_for_store(
     receipt_path: str,
     content_type: str | None,
-) -> bool:
-    from .payment_receipt_upload import read_receipt_access_probe, receipt_may_be_served
+) -> tuple[bool, str | None]:
+    from .payment_receipt_upload import (
+        read_receipt_access_probe,
+        receipt_may_be_served,
+        sniff_receipt_mime,
+    )
 
     probed = read_receipt_access_probe(receipt_path)
     if probed is None:
-        return False
+        return False, None
     head, size = probed
-    return receipt_may_be_served(receipt_path, content_type, head, file_size=size)
+    if not receipt_may_be_served(receipt_path, content_type, head, file_size=size):
+        return False, None
+    return True, sniff_receipt_mime(head)
 
 
 def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
@@ -176,7 +182,10 @@ def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
 
     receipt_path = str(meta.get("receipt_path") or "").strip()
     receipt_content_type = str(meta.get("receipt_content_type") or "").strip() or None
-    has_receipt = _receipt_accessible_for_store(receipt_path, receipt_content_type)
+    has_receipt, sniffed = _receipt_accessible_for_store(
+        receipt_path,
+        receipt_content_type,
+    )
     provider_ref = (payment.provider_ref or "").strip() or None
     return {
         "status": payment.status,
@@ -186,7 +195,11 @@ def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
         "paid_at": iso_dt(payment.updated_at),
         "reference": provider_ref or str(payment.pk),
         "has_receipt": has_receipt,
-        "receipt_previewable": receipt_is_previewable(receipt_content_type, receipt_path)
+        "receipt_previewable": receipt_is_previewable(
+            receipt_content_type,
+            receipt_path,
+            sniffed=sniffed,
+        )
         if has_receipt
         else False,
     }

@@ -320,7 +320,9 @@ export function OrderDetailView({
       .catch(() => {
         if (!cancelled) {
           setReceiptImageSrc(null);
-          setReceiptForceDownload(true);
+          if (receiptPreviewableFromApi !== true) {
+            setReceiptForceDownload(true);
+          }
         }
       })
       .finally(() => {
@@ -716,10 +718,10 @@ export function OrderDetailView({
         copy.payment.empty
     : copy.payment.empty;
   const canOpenReceipt = Boolean(payment?.has_receipt);
-  const receiptUseDownload =
+  const receiptIsPreviewable =
     canOpenReceipt &&
-    (payment?.receipt_previewable === false || receiptForceDownload);
-  const receiptIsPreviewable = canOpenReceipt && !receiptUseDownload;
+    payment?.receipt_previewable !== false &&
+    (payment?.receipt_previewable === true || !receiptForceDownload);
 
   const renderPaymentSection = (className?: string) => (
     <>
