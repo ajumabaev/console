@@ -179,20 +179,20 @@ def receipt_may_be_served(
     if suffix and suffix not in ALLOWED_RECEIPT_EXTENSIONS:
         return False
 
+    sniffed = sniff_receipt_mime(raw)
+    if sniffed in ALLOWED_RECEIPT_MIMES:
+        return True
+
     head = raw[:512]
     lower_head = head.lstrip().lower()
-    if lower_head.startswith(b"<?xml") or b"<svg" in lower_head[:320]:
+    if lower_head.startswith(b"<?xml") or lower_head.startswith(b"<svg"):
         return False
     if lower_head.startswith(b"<!doctype html") or lower_head.startswith(b"<html"):
         return False
     if head[:2] == b"MZ" or head[:4] == b"PK\x03\x04":
         return False
 
-    sniffed = sniff_receipt_mime(raw)
-    if sniffed not in ALLOWED_RECEIPT_MIMES:
-        return False
-
-    return True
+    return False
 
 
 def receipt_is_previewable(
@@ -224,6 +224,8 @@ def receipt_is_previewable(
 
 def read_receipt_access_probe(receipt_path: str) -> tuple[bytes, int] | None:
     """Read receipt head + size for access checks; None if missing/unreadable."""
+    import os
+
     from .storage_access import get_private_storage
 
     path = (receipt_path or "").strip()
@@ -233,9 +235,18 @@ def read_receipt_access_probe(receipt_path: str) -> tuple[bytes, int] | None:
     try:
         if not storage.exists(path):
             return None
-        size = storage.size(path)
         with storage.open(path, "rb") as handle:
-            head = handle.read(min(size, 8192))
-        return head, int(size)
+            head = handle.read(8192)
+            if not head:
+                return None
+            try:
+                handle.seek(0, os.SEEK_END)
+                size = int(handle.tell())
+            except (OSError, TypeError, ValueError):
+                try:
+                    size = int(storage.size(path))
+                except Exception:
+                    size = len(head)
+        return head, size
     except Exception:
         return None

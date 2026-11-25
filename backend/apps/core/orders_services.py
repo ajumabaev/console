@@ -340,7 +340,12 @@ def get_order_payment_receipt(store: Store, order_id: int):
             content_type = sniffed
     if not content_type:
         content_type = "application/octet-stream"
-    previewable = receipt_is_previewable(content_type, receipt_path)
+    body_sniffed = sniff_receipt_mime(body)
+    previewable = receipt_is_previewable(
+        content_type,
+        receipt_path,
+        sniffed=body_sniffed,
+    )
     filename = receipt_download_filename(content_type, receipt_path)
     disposition = (
         f'inline; filename="{filename}"'
