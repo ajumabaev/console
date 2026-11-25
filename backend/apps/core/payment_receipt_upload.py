@@ -127,5 +127,10 @@ def read_and_validate_receipt_upload(upload) -> tuple[bytes, str, str]:
 def receipt_is_previewable(content_type: str | None, path: str = "") -> bool:
     from config.storage_backends import guess_content_type
 
+    p = (path or "").strip().lower()
+    if p.endswith(".pdf"):
+        return False
     ct = (content_type or "").strip() or guess_content_type(path)
+    if ct == "application/pdf":
+        return False
     return ct.startswith("image/")

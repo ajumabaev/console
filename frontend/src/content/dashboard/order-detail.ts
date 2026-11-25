@@ -84,6 +84,7 @@ export type OrderDetailCopy = {
     empty: string;
     openTxn: string;
     downloadTxn: string;
+    receiptLoadFailed: string;
     statuses: Record<string, string>;
     methods: Record<string, string>;
   };
@@ -271,6 +272,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       empty: "—",
       openTxn: "Open",
       downloadTxn: "Download",
+      receiptLoadFailed: "Could not load receipt",
       statuses: paymentStatusesEn,
       methods: { ...deliveryMethodsEn, card: "Card" },
     },
@@ -397,6 +399,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       empty: "—",
       openTxn: "Открыть",
       downloadTxn: "Скачать",
+      receiptLoadFailed: "Не удалось загрузить чек",
       statuses: paymentStatusesRu,
       methods: { ...deliveryMethodsRu, card: "Карта" },
     },
@@ -523,6 +526,7 @@ export const orderDetailCopy: Record<Locale, OrderDetailCopy> = {
       empty: "—",
       openTxn: "Ochish",
       downloadTxn: "Yuklab olish",
+      receiptLoadFailed: "Chekni yuklab bo‘lmadi",
       statuses: paymentStatusesUz,
       methods: { ...deliveryMethodsUz, card: "Karta" },
     },

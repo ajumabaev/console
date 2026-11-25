@@ -259,6 +259,7 @@ export function OrderDetailView({
   const [receiptLoading, setReceiptLoading] = useState(false);
   const [receiptImageError, setReceiptImageError] = useState(false);
   const [receiptDownloading, setReceiptDownloading] = useState(false);
+  const [receiptForceDownload, setReceiptForceDownload] = useState(false);
   const [deliveryEditor, setDeliveryEditor] = useState<"edit" | "complete" | null>(
     null,
   );
@@ -284,14 +285,15 @@ export function OrderDetailView({
     setReceiptImageError(false);
     setReceiptLoading(false);
     setReceiptDownloading(false);
+    setReceiptForceDownload(false);
   }, [orderId]);
 
-  const receiptPreviewable =
-    data?.payment?.has_receipt &&
-    data.payment.receipt_previewable !== false;
+  const receiptPreviewableFromApi = data?.payment?.receipt_previewable;
+  const shouldPrefetchReceipt =
+    Boolean(data?.payment?.has_receipt) && receiptPreviewableFromApi !== false;
 
   useEffect(() => {
-    if (!receiptPreviewable) {
+    if (!shouldPrefetchReceipt) {
       setReceiptImageSrc(null);
       setReceiptImageError(false);
       setReceiptPreviewOpen(false);
@@ -316,7 +318,10 @@ export function OrderDetailView({
         setReceiptImageSrc(url);
       })
       .catch(() => {
-        if (!cancelled) setReceiptImageSrc(null);
+        if (!cancelled) {
+          setReceiptImageSrc(null);
+          setReceiptForceDownload(true);
+        }
       })
       .finally(() => {
         if (!cancelled) setReceiptLoading(false);
@@ -325,7 +330,12 @@ export function OrderDetailView({
     return () => {
       cancelled = true;
     };
-  }, [data?.payment?.has_receipt, orderId, receiptPreviewable]);
+  }, [
+    data?.payment?.has_receipt,
+    orderId,
+    receiptPreviewableFromApi,
+    shouldPrefetchReceipt,
+  ]);
 
   const downloadPaymentReceipt = useCallback(async () => {
     if (!data?.payment?.has_receipt || receiptDownloading) return;
@@ -333,11 +343,11 @@ export function OrderDetailView({
     try {
       await downloadOrderPaymentReceipt(orderId);
     } catch {
-      showToast(copy.loadFailed, "error");
+      showToast(copy.payment.receiptLoadFailed, "error");
     } finally {
       setReceiptDownloading(false);
     }
-  }, [copy.loadFailed, data?.payment?.has_receipt, orderId, receiptDownloading]);
+  }, [copy.payment.receiptLoadFailed, data?.payment?.has_receipt, orderId, receiptDownloading]);
 
   const openPaymentReceipt = useCallback(async () => {
     if (!data?.payment?.has_receipt) return;
@@ -350,12 +360,13 @@ export function OrderDetailView({
       setReceiptImageSrc(url);
     } catch {
       setReceiptPreviewOpen(false);
-      showToast(copy.loadFailed, "error");
+      setReceiptForceDownload(true);
+      showToast(copy.payment.receiptLoadFailed, "error");
     } finally {
       setReceiptLoading(false);
     }
   }, [
-    copy.loadFailed,
+    copy.payment.receiptLoadFailed,
     data?.payment?.has_receipt,
     orderId,
     receiptImageSrc,
@@ -705,8 +716,10 @@ export function OrderDetailView({
         copy.payment.empty
     : copy.payment.empty;
   const canOpenReceipt = Boolean(payment?.has_receipt);
-  const receiptIsPreviewable =
-    canOpenReceipt && payment?.receipt_previewable !== false;
+  const receiptUseDownload =
+    canOpenReceipt &&
+    (payment?.receipt_previewable === false || receiptForceDownload);
+  const receiptIsPreviewable = canOpenReceipt && !receiptUseDownload;
 
   const renderPaymentSection = (className?: string) => (
     <>

@@ -11,6 +11,7 @@ import { DevSkeletonGate } from "@/market/components/dev/dev-skeleton-gate";
 import { AppHeader } from "@/market/components/layout/app-header";
 import { MobileBottomNav } from "@/market/components/layout/mobile-bottom-nav";
 import { useBottomCtaState } from "@/market/lib/hooks/use-bottom-cta";
+import { useHeaderTitleState } from "@/market/lib/hooks/use-page-header-title";
 
 export function ShopChrome({
   children,
@@ -22,6 +23,8 @@ export function ShopChrome({
   const path = useStorefrontDisplayPath();
   const storefrontTab = useStorefrontTabOptional();
   const pageCta = useBottomCtaState();
+  const headerTitleState = useHeaderTitleState();
+  const chromeHidden = headerTitleState.mode === "hidden";
   const isMedia = /^\/product\/[^/]+\/media$/.test(path);
   const isSearch =
     path === "/search" ||
@@ -43,7 +46,8 @@ export function ShopChrome({
 
   // Home + catalog share chip chrome (Telegram BackButton on category); no AppHeader.
   // Success keeps header title and mounts bottom CTA via page CTA.
-  const showHeader = !isSearch && !isProduct && !isHome && !isCatalog;
+  const showHeader =
+    !chromeHidden && !isSearch && !isProduct && !isHome && !isCatalog;
   // Order detail hides default tabs, but still mounts nav when a page CTA (e.g. Pick up) is set.
   // Delivery / pickup map pages own their floating search bar — hide default nav.
   const hideNavForSearch =
@@ -52,6 +56,7 @@ export function ShopChrome({
     (path === "/search" && !storefrontTab?.isShowingPrimaryTabs);
 
   const showBottomNav =
+    !chromeHidden &&
     !hideNavForSearch &&
     !isPickup &&
     !isDeliveryMap &&
