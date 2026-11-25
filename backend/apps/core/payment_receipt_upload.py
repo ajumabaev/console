@@ -48,6 +48,16 @@ MIME_TO_EXT = {
     "application/pdf": ".pdf",
 }
 
+ALLOWED_RECEIPT_EXTENSIONS = frozenset(
+    {
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".webp",
+        ".pdf",
+    }
+)
+
 MAX_RECEIPT_BYTES = 6 * 1024 * 1024
 MIN_RECEIPT_BYTES = 64
 
@@ -151,10 +161,15 @@ def receipt_download_filename(content_type: str, receipt_path: str = "") -> str:
 def receipt_is_previewable(content_type: str | None, path: str = "") -> bool:
     from config.storage_backends import guess_content_type
 
-    p = (path or "").strip().lower()
-    if p.endswith(".pdf") or p.endswith(".svg"):
+    p = (path or "").strip()
+    suffix = _filename_ext(p)
+    if suffix in BLOCKED_EXTENSIONS:
+        return False
+    if suffix and suffix not in ALLOWED_RECEIPT_EXTENSIONS:
         return False
     ct = (content_type or "").strip() or guess_content_type(path)
     if ct in ("application/pdf", "image/svg+xml"):
         return False
-    return ct in PREVIEWABLE_RECEIPT_MIMES
+    if ct not in PREVIEWABLE_RECEIPT_MIMES:
+        return False
+    return True
