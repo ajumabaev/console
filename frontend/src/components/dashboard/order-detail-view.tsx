@@ -748,24 +748,28 @@ export function OrderDetailView({
           <MetaRow
             label={copy.payment.txn}
             value={
-              <button
-                type="button"
-                disabled={
-                  !canOpenReceipt ||
-                  (receiptIsPreviewable ? receiptLoading : receiptDownloading)
-                }
-                className={cn(
-                  "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
-                  !canOpenReceipt && "cursor-not-allowed opacity-40",
-                )}
-                onClick={() =>
-                  void (receiptIsPreviewable
-                    ? openPaymentReceipt()
-                    : downloadPaymentReceipt())
-                }
-              >
-                {receiptIsPreviewable ? copy.payment.openTxn : copy.payment.downloadTxn}
-              </button>
+              canOpenReceipt ? (
+                <button
+                  type="button"
+                  disabled={
+                    receiptIsPreviewable ? receiptLoading : receiptDownloading
+                  }
+                  className={cn(
+                    "inline-flex items-center justify-center rounded-full bg-inset px-3 py-1.5 text-sm font-medium text-ink transition-opacity hover:opacity-90",
+                  )}
+                  onClick={() =>
+                    void (receiptIsPreviewable
+                      ? openPaymentReceipt()
+                      : downloadPaymentReceipt())
+                  }
+                >
+                  {receiptIsPreviewable
+                    ? copy.payment.openTxn
+                    : copy.payment.downloadTxn}
+                </button>
+              ) : (
+                copy.payment.empty
+              )
             }
           />
           <MetaRow label={copy.payment.date} value={paymentDateValue} />
