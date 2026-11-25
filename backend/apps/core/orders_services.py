@@ -150,6 +150,19 @@ def _receipt_on_storage(receipt_path: str) -> bool:
         return False
 
 
+def _receipt_accessible_for_store(
+    receipt_path: str,
+    content_type: str | None,
+) -> bool:
+    from .payment_receipt_upload import read_receipt_access_probe, receipt_may_be_served
+
+    probed = read_receipt_access_probe(receipt_path)
+    if probed is None:
+        return False
+    head, size = probed
+    return receipt_may_be_served(receipt_path, content_type, head, file_size=size)
+
+
 def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
     payment = (
         StorefrontPayment.objects.filter(order_id=order.id)
@@ -163,7 +176,7 @@ def _serialize_order_payment(order: Order) -> dict[str, Any] | None:
 
     receipt_path = str(meta.get("receipt_path") or "").strip()
     receipt_content_type = str(meta.get("receipt_content_type") or "").strip() or None
-    has_receipt = _receipt_on_storage(receipt_path)
+    has_receipt = _receipt_accessible_for_store(receipt_path, receipt_content_type)
     provider_ref = (payment.provider_ref or "").strip() or None
     return {
         "status": payment.status,
@@ -281,6 +294,7 @@ def get_order_payment_receipt(store: Store, order_id: int):
     from .payment_receipt_upload import (
         receipt_download_filename,
         receipt_is_previewable,
+        receipt_may_be_served,
         sniff_receipt_mime,
     )
 
@@ -297,7 +311,15 @@ def get_order_payment_receipt(store: Store, order_id: int):
     meta = payment.metadata if isinstance(payment.metadata, dict) else {}
     receipt_path = str(meta.get("receipt_path") or "").strip()
     body = _read_private_receipt_bytes(receipt_path)
-    stored_ct = str(meta.get("receipt_content_type") or "").strip()
+    stored_ct = str(meta.get("receipt_content_type") or "").strip() or None
+    if not receipt_may_be_served(
+        receipt_path,
+        stored_ct,
+        body,
+        file_size=len(body),
+    ):
+        raise ClientError("RECEIPT_NOT_FOUND", "Payment receipt not found", 404)
+    stored_ct = stored_ct or ""
     content_type = stored_ct or guess_content_type(receipt_path)
     if content_type in ("", "application/octet-stream"):
         sniffed = sniff_receipt_mime(body)

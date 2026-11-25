@@ -158,6 +158,55 @@ def receipt_download_filename(content_type: str, receipt_path: str = "") -> str:
     return f"receipt{ext}"
 
 
+def receipt_may_be_served(
+    path: str,
+    content_type: str | None,
+    raw: bytes,
+    *,
+    file_size: int | None = None,
+) -> bool:
+    """Strict gate for downloads and has_receipt (blocks legacy disallowed uploads)."""
+    p = (path or "").strip()
+    if not p or len(raw) < MIN_RECEIPT_BYTES:
+        return False
+    size = file_size if file_size is not None else len(raw)
+    if size > MAX_RECEIPT_BYTES or size < MIN_RECEIPT_BYTES:
+        return False
+
+    suffix = _filename_ext(p)
+    if suffix in BLOCKED_EXTENSIONS:
+        return False
+    if suffix and suffix not in ALLOWED_RECEIPT_EXTENSIONS:
+        return False
+
+    head = raw[:512]
+    lower_head = head.lstrip().lower()
+    if lower_head.startswith(b"<?xml") or b"<svg" in lower_head[:320]:
+        return False
+    if lower_head.startswith(b"<!doctype html") or lower_head.startswith(b"<html"):
+        return False
+    if head[:2] == b"MZ" or head[:4] == b"PK\x03\x04":
+        return False
+
+    sniffed = sniff_receipt_mime(raw)
+    if sniffed not in ALLOWED_RECEIPT_MIMES:
+        return False
+
+    stored = (content_type or "").split(";")[0].strip().lower()
+    if stored and stored not in ALLOWED_RECEIPT_MIMES:
+        if not (stored == "image/jpg" and sniffed == "image/jpeg"):
+            return False
+
+    expected = MIME_TO_EXT.get(sniffed)
+    if suffix and expected:
+        if sniffed == "image/jpeg" and suffix not in (".jpg", ".jpeg"):
+            return False
+        if sniffed != "image/jpeg" and suffix != expected:
+            return False
+
+    return True
+
+
 def receipt_is_previewable(content_type: str | None, path: str = "") -> bool:
     from config.storage_backends import guess_content_type
 
@@ -173,3 +222,22 @@ def receipt_is_previewable(content_type: str | None, path: str = "") -> bool:
     if ct not in PREVIEWABLE_RECEIPT_MIMES:
         return False
     return True
+
+
+def read_receipt_access_probe(receipt_path: str) -> tuple[bytes, int] | None:
+    """Read receipt head + size for access checks; None if missing/unreadable."""
+    from .storage_access import get_private_storage
+
+    path = (receipt_path or "").strip()
+    if not path:
+        return None
+    storage = get_private_storage()
+    try:
+        if not storage.exists(path):
+            return None
+        size = storage.size(path)
+        with storage.open(path, "rb") as handle:
+            head = handle.read(min(size, 8192))
+        return head, int(size)
+    except Exception:
+        return None
