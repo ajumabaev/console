@@ -51,7 +51,12 @@ export function ShopChrome({
     path === "/checkout/pickup/search" ||
     path === "/checkout/delivery/search";
 
+  // Classic tabs (home / search / cart / orders) belong only to these root pages (catalog = home
+  // with a category chip). Everywhere else the bar exists only when the page owns a CTA.
+  const isClassicNavPage = isHome || isCatalog || path === "/cart" || path === "/orders";
+
   const showBottomNav =
+    (isClassicNavPage || Boolean(pageCta)) &&
     !chromeHidden &&
     !hideNavForSearch &&
     !isPickup &&

@@ -42,7 +42,7 @@ export function PaymentMethodRow({
           "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
           checked && !disabled
             ? "border-gold bg-gold"
-            : "border-ink/20 bg-[var(--card-bg)]",
+            : "border-ink/[0.07] bg-[var(--card-bg)]",
         )}
         aria-hidden
       >

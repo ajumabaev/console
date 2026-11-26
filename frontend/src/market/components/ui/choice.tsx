@@ -56,7 +56,7 @@ export function RadioRow({
       <span
         className={cn(
           "inline-flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full border transition-colors",
-          checked ? "border-gold bg-gold" : "border-ink/20 bg-surface",
+          checked ? "border-gold bg-gold" : "border-ink/[0.07] bg-surface",
         )}
         aria-hidden
       >

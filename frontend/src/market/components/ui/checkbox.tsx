@@ -25,7 +25,7 @@ export function CheckboxMark({
         box,
         checked
           ? "border-gold bg-gold text-[var(--on-gold)]"
-          : "border-ink/20 bg-surface text-transparent",
+          : "border-ink/[0.07] bg-surface text-transparent",
         className,
       )}
       aria-hidden

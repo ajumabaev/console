@@ -108,12 +108,12 @@ export function SettingsPreferenceDrawer({
                   <span className="font-sans text-[13px] font-normal tracking-body">{option.label}</span>
                   <span
                     className={cn(
-                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
-                      active ? "border-ink" : "border-ink/25",
+                      "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                      active ? "border-gold bg-gold" : "border-ink/[0.07] bg-surface",
                     )}
                     aria-hidden
                   >
-                    {active ? <span className="h-2.5 w-2.5 rounded-full bg-ink" /> : null}
+                    {active ? <span className="h-2 w-2 rounded-full bg-[var(--on-gold)]" /> : null}
                   </span>
                 </button>
               );
