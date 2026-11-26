@@ -24,7 +24,6 @@ import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/locali
 import { CheckoutPageSkeleton } from "@/market/components/ui/skeleton";
 import { enqueueAnalytics } from "@/market/lib/analytics";
 import { ClientApiError } from "@/market/lib/api";
-import { mediaUrl } from "@/market/lib/catalog";
 import {
   fetchPayment,
   startCardCheckout,

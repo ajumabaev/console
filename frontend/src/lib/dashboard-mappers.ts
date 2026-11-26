@@ -80,6 +80,7 @@ export type OrderRow = {
     qty: number;
     tone: string;
     image_url: string | null;
+    image_variants: Record<string, string> | null;
   }>;
 };
 
@@ -105,6 +106,7 @@ export function mapOrderRow(item: OrderListItem): OrderRow {
       qty: p.qty,
       tone: p.tone || DEFAULT_PRODUCT_TONE,
       image_url: p.image_url?.trim() || null,
+      image_variants: p.image_variants ?? null,
     })),
   };
 }

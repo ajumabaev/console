@@ -257,7 +257,8 @@ export function useInfinitePagedQuery<T>({
     const hit = readCache<T>(key);
     if (hit) {
       applyCache(hit);
-      if (!refetchOnMountRef.current) return;
+      // Invalidated / session-restored entries always revalidate, even with SSR seed.
+      if (!refetchOnMountRef.current && !isQueryCacheInvalidated(key)) return;
       const must =
         revalidateRef.current === "on-invalidate"
           ? isQueryCacheInvalidated(key)

@@ -1,20 +1,21 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useMemo, useState } from "react";
 
 import {
-  mediaDisplayUrl,
+  mediaDisplayCandidates,
   type MediaSizePreset,
   type MediaVariants,
 } from "@/lib/store-media-url";
 import { cn } from "@/market/lib/cn";
 import { isStoreMediaPath, toOptimizerSrc } from "@/market/lib/media-optimizer";
-import { isMediaReady, markMediaReady } from "@/market/lib/media-ready";
+import { markMediaReady, useMediaReady } from "@/market/lib/media-ready";
 
 /**
  * Product / catalog bitmap (StarPay media-ready parity).
  * Stone only while nothing is visible — avoid blank holes and remount flash.
+ * Store media: pre-sized CDN variant → (optional CF resize) → master, walked on error.
  */
 export function Cover({
   src,
@@ -40,112 +41,100 @@ export function Cover({
 }) {
   const canonical = (src || "").trim();
   const storeMedia = isStoreMediaPath(canonical);
-  const displaySrc =
-    storeMedia && canonical
-      ? mediaDisplayUrl({ url: canonical, variants }, preset, quality)
-      : canonical;
-  const optimized = canonical && !storeMedia ? toOptimizerSrc(canonical) : null;
-  const paintSrc = storeMedia ? displaySrc || canonical : optimized || canonical || "";
-  const sessionReady = Boolean(
-    paintSrc && (isMediaReady(paintSrc) || isMediaReady(canonical)),
+  const candidates = useMemo(
+    () =>
+      storeMedia
+        ? mediaDisplayCandidates({ url: canonical, variants }, preset, quality)
+        : [],
+    [canonical, preset, quality, storeMedia, variants],
   );
-  const [cached, setCached] = useState(sessionReady);
-  const [painted, setPainted] = useState(sessionReady);
-  const [optimizerFailed, setOptimizerFailed] = useState(false);
+  const optimized = canonical && !storeMedia ? toOptimizerSrc(canonical) : null;
 
-  useEffect(() => {
-    const ready = isMediaReady(paintSrc) || isMediaReady(canonical);
-    if (ready) {
-      setCached(true);
-      setPainted(true);
-      return;
-    }
-    setPainted(false);
-    setOptimizerFailed(false);
-    setCached(false);
-  }, [paintSrc, canonical]);
+  // Failure state is tied to the source it belongs to — new src resets it without an effect.
+  const [failure, setFailure] = useState<{ src: string; index: number; optimizer: boolean }>({
+    src: canonical,
+    index: 0,
+    optimizer: false,
+  });
+  const current = failure.src === canonical ? failure : { src: canonical, index: 0, optimizer: false };
+
+  const cached = useMediaReady(canonical);
+  const [loadedSrc, setLoadedSrc] = useState("");
 
   if (!canonical) {
     return <div className={cn("h-full w-full bg-surface", className)} aria-hidden />;
   }
 
-  const reveal = () => {
-    markMediaReady(paintSrc);
-    markMediaReady(canonical);
-    setPainted(true);
-    setCached(true);
-  };
-
-  const visible = painted || cached;
+  const useOptimizer = Boolean(optimized) && !current.optimizer;
+  const paintSrc = storeMedia
+    ? candidates[Math.min(current.index, Math.max(0, candidates.length - 1))] || canonical
+    : useOptimizer
+      ? (optimized as string)
+      : canonical;
+  const visible = cached || loadedSrc === paintSrc;
   const photoClass = filtered ? "editorial-photo" : undefined;
 
-  /** Already decoded this session — skip Next optimizer (avoids new width URL on back-nav). */
-  if (sessionReady || (visible && cached && isMediaReady(canonical))) {
-    const direct = storeMedia ? paintSrc : optimized || canonical;
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        key={direct}
-        src={direct}
-        alt={alt}
-        decoding="async"
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        className={cn(
-          "absolute inset-0 h-full w-full object-cover",
-          photoClass,
-          className,
-        )}
-      />
-    );
-  }
+  const reveal = () => {
+    markMediaReady(canonical);
+    setLoadedSrc(paintSrc);
+  };
 
-  if (optimized && !optimizerFailed) {
-    return (
-      <>
-        {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
+  const onError = () => {
+    if (useOptimizer) {
+      setFailure({ src: canonical, index: current.index, optimizer: true });
+      return;
+    }
+    if (storeMedia && current.index < candidates.length - 1) {
+      setFailure({ src: canonical, index: current.index + 1, optimizer: current.optimizer });
+    }
+  };
+
+  // SSR <img> may finish before hydration attaches onLoad/onError.
+  const settleIfComplete = (img: HTMLImageElement | null) => {
+    if (!img || !img.complete || loadedSrc === paintSrc) return;
+    if (img.naturalWidth > 0) reveal();
+    else onError();
+  };
+
+  const imageClass = cn(
+    "object-cover",
+    photoClass,
+    !cached && "transition-opacity duration-150",
+    visible ? "opacity-100" : "opacity-0",
+    className,
+  );
+
+  return (
+    <>
+      {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
+      {useOptimizer ? (
         <Image
-          key={optimized}
-          src={optimized}
+          key={paintSrc}
+          src={paintSrc}
           alt={alt}
           fill
           priority={priority}
           sizes={sizes}
           quality={quality}
           onLoad={reveal}
-          onError={() => setOptimizerFailed(true)}
-          className={cn(
-            "object-cover",
-            photoClass,
-            !cached && "transition-opacity duration-150",
-            visible ? "opacity-100" : "opacity-0",
-            className,
-          )}
+          onError={onError}
+          className={imageClass}
         />
-      </>
-    );
-  }
-
-  return (
-    <>
-      {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        key={paintSrc}
-        src={paintSrc || canonical}
-        alt={alt}
-        decoding="async"
-        loading={priority ? "eager" : "lazy"}
-        fetchPriority={priority ? "high" : "auto"}
-        onLoad={reveal}
-        className={cn(
-          "absolute inset-0 h-full w-full object-cover",
-          photoClass,
-          !cached && "transition-opacity duration-150",
-          visible ? "opacity-100" : "opacity-0",
-          className,
-        )}
-      />
+      ) : (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={paintSrc}
+          ref={settleIfComplete}
+          src={paintSrc}
+          alt={alt}
+          decoding="async"
+          loading={priority ? "eager" : "lazy"}
+          fetchPriority={priority ? "high" : "auto"}
+          onLoad={reveal}
+          onError={onError}
+          className={cn("absolute inset-0 h-full w-full", imageClass)}
+        />
+      )}
     </>
   );
 }

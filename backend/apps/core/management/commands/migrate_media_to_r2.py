@@ -13,6 +13,7 @@ from config.storage_backends import (
     PrivateR2Storage,
     PublicR2Storage,
     _local_media_storage,
+    remember_public_object,
 )
 
 
@@ -76,6 +77,7 @@ class Command(BaseCommand):
                     continue
                 with local.open(name, "rb") as handle:
                     public.save(name, ContentFile(handle.read()))
+                remember_public_object(name, True)
                 uploaded += 1
                 if delete_local:
                     local.delete(name)

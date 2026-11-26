@@ -1075,6 +1075,7 @@ export function OrderDetailView({
                           <ProductCoverThumb
                             name={item.name}
                             coverUrl={item.image_url}
+                            coverVariants={item.image_variants}
                             tone={item.tone}
                           />
                           <div className="min-w-0">

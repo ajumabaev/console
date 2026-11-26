@@ -12,7 +12,7 @@ import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
 import { isStoreMediaPath, toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { markMediaReady } from "@/market/lib/media-ready";
 import { touchBoundedSet } from "@/market/lib/bounded-set";
-import { isTelegramMobileWebView, shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
+import { isTelegramMobileWebView, shouldPrefetchAllRoutes } from "@/market/lib/mobile-webview";
 import {
   fetchQueryCache,
   invalidateQueryCache,
@@ -294,7 +294,7 @@ export function isGallerySlideNear(i: number, index: number, count: number, radi
 function uniqueImageMedia(product: ProductDetail): WarmMediaInput[] {
   return uniqueMedia([
     product.cover,
-    ...(product.images || []).map((image) => image ?? null),
+    ...(product.images || []).map((image) => (image?.url ? { ...image, url: image.url } : null)),
   ]);
 }
 
@@ -319,7 +319,7 @@ export function prefetchProductIntent(
 
   if (!warmedRoutes.has(routeKey)) {
     touchBoundedSet(warmedRoutes, routeKey, MAX_WARM_KEYS);
-    if (shouldPrefetchStorefrontRoutes()) {
+    if (shouldPrefetchAllRoutes()) {
       try {
         opts?.prefetchRoute?.(`/product/${key}`);
       } catch {

@@ -16,6 +16,7 @@ import {
   FormSelect,
   type FormSelectOption,
 } from "@/components/dashboard/form-select";
+import { MediaImg } from "@/components/dashboard/media-img";
 import { ProductPreviewGallery } from "@/components/dashboard/product-preview-gallery";
 import { QueryError } from "@/components/dashboard/query-error";
 import { showToast } from "@/components/toast/toast-provider";
@@ -37,7 +38,7 @@ import {
   uploadProductMedia,
 } from "@/lib/api-queries";
 import { prepareProductCoverFile } from "@/lib/image-square";
-import { mediaDisplayUrl } from "@/lib/store-media-url";
+import type { MediaVariants } from "@/lib/store-media-url";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -55,6 +56,7 @@ type ProductImage = {
   url: string;
   file?: File;
   mediaId?: string;
+  variants?: MediaVariants | null;
 };
 
 const fieldClass =
@@ -197,7 +199,14 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
     const nextStatus = data.status || "active";
     const coverUrl = (data.cover_url || "").trim();
     const nextImages: ProductImage[] = coverUrl
-      ? [{ id: `cover-${data.id}`, url: coverUrl, mediaId: "existing" }]
+      ? [
+          {
+            id: `cover-${data.id}`,
+            url: coverUrl,
+            mediaId: "existing",
+            variants: data.cover_variants ?? null,
+          },
+        ]
       : [];
     setName(nextName);
     setSku(nextSku);
@@ -470,14 +479,13 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
                 key={image.id}
                 className="relative aspect-square w-full overflow-hidden rounded-2xl bg-inset"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={
-                    image.url.startsWith("blob:")
-                      ? image.url
-                      : mediaDisplayUrl(image.url, "card", 80)
-                  }
-                  alt=""
+                <MediaImg
+                  url={image.url}
+                  variants={image.variants}
+                  preset="card"
+                  quality={80}
+                  width={384}
+                  height={384}
                   className="h-full w-full object-cover"
                 />
                 {index === 0 ? (

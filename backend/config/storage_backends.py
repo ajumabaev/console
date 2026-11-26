@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import mimetypes
 from functools import lru_cache
 from typing import IO
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.files.base import File
 from django.core.files.storage import FileSystemStorage, Storage
 from django.utils.deconstruct import deconstructible
@@ -122,16 +124,53 @@ def _private_r2_storage() -> PrivateR2Storage:
     return PrivateR2Storage()
 
 
+# Library keys are immutable (uuid names) — a positive HEAD result can live long;
+# misses stay short so a fresh upload / migration shows up quickly.
+_R2_EXISTS_CACHE_PREFIX = "r2:pub:exists:"
+_R2_EXISTS_TTL_HIT = 7 * 24 * 3600
+_R2_EXISTS_TTL_MISS = 5 * 60
+
+
+def _r2_exists_cache_key(name: str) -> str:
+    digest = hashlib.sha1(name.encode("utf-8")).hexdigest()
+    return f"{_R2_EXISTS_CACHE_PREFIX}{digest}"
+
+
+def remember_public_object(name: str, exists: bool) -> None:
+    """Record a known R2 state (after save/delete) so readers skip the HEAD."""
+    name = (name or "").lstrip("/")
+    if not name:
+        return
+    try:
+        cache.set(
+            _r2_exists_cache_key(name),
+            1 if exists else 0,
+            _R2_EXISTS_TTL_HIT if exists else _R2_EXISTS_TTL_MISS,
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def public_object_in_r2(name: str) -> bool:
     if not getattr(settings, "USE_R2_MEDIA", False):
         return False
     name = (name or "").lstrip("/")
     if not name:
         return False
+    cache_key = _r2_exists_cache_key(name)
     try:
-        return _public_r2_storage().exists(name)
+        cached = cache.get(cache_key)
     except Exception:  # noqa: BLE001
+        cached = None
+    if cached is not None:
+        return bool(cached)
+    try:
+        found = bool(_public_r2_storage().exists(name))
+    except Exception:  # noqa: BLE001
+        # Transient R2 errors are not cached.
         return False
+    remember_public_object(name, found)
+    return found
 
 
 def public_cdn_url(path: str) -> str:
@@ -155,22 +194,28 @@ class GradualPublicStorage(Storage):
     def _local(self) -> FileSystemStorage:
         return _local_media_storage()
 
+    def _remote_exists(self, name: str) -> bool:
+        return public_object_in_r2(name)
+
     def open(self, name: str, mode: str = "rb") -> IO:
-        if self._remote().exists(name):
+        if self._remote_exists(name):
             return self._remote().open(name, mode)
         return self._local().open(name, mode)
 
     def save(self, name: str, content: File, max_length: int | None = None) -> str:
-        return self._remote().save(name, content, max_length=max_length)
+        saved = self._remote().save(name, content, max_length=max_length)
+        remember_public_object(saved or name, True)
+        return saved
 
     def delete(self, name: str) -> None:
-        if self._remote().exists(name):
+        if self._remote_exists(name):
             self._remote().delete(name)
+        remember_public_object(name, False)
         if self._local().exists(name):
             self._local().delete(name)
 
     def exists(self, name: str) -> bool:
-        return self._remote().exists(name) or self._local().exists(name)
+        return self._remote_exists(name) or self._local().exists(name)
 
     def listdir(self, path: str):
         # Migration tooling only — prefer remote listing.
@@ -180,7 +225,7 @@ class GradualPublicStorage(Storage):
             return self._local().listdir(path)
 
     def size(self, name: str) -> int:
-        if self._remote().exists(name):
+        if self._remote_exists(name):
             return self._remote().size(name)
         return self._local().size(name)
 
@@ -188,7 +233,7 @@ class GradualPublicStorage(Storage):
         key = (name or "").lstrip("/")
         if not key:
             return self._local().url(name)
-        if self._remote().exists(key):
+        if self._remote_exists(key):
             cdn = public_cdn_url(key)
             if cdn:
                 return cdn

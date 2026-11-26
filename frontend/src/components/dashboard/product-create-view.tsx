@@ -15,6 +15,7 @@ import {
   FormSelect,
   type FormSelectOption,
 } from "@/components/dashboard/form-select";
+import { MediaImg } from "@/components/dashboard/media-img";
 import { ProductPreviewGallery } from "@/components/dashboard/product-preview-gallery";
 import { showToast } from "@/components/toast/toast-provider";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,6 @@ import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { useOverflowWheelScroll } from "@/lib/hooks/use-overflow-wheel-scroll";
 import { prepareProductCoverFile } from "@/lib/image-square";
-import { mediaDisplayUrl } from "@/lib/store-media-url";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
 import type { ProductStatus } from "@/types/api";
 
@@ -306,14 +306,12 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
                 key={image.id}
                 className="relative aspect-square w-full overflow-hidden rounded-2xl bg-inset"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={
-                    image.url.startsWith("blob:")
-                      ? image.url
-                      : mediaDisplayUrl(image.url, "card", 80)
-                  }
-                  alt=""
+                <MediaImg
+                  url={image.url}
+                  preset="card"
+                  quality={80}
+                  width={384}
+                  height={384}
                   className="h-full w-full object-cover"
                 />
                 {index === 0 ? (

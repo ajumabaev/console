@@ -168,6 +168,7 @@ services:
       args:
         NEXT_PUBLIC_SITE_URL: ${PUBLIC_ORIGIN}
         NEXT_PUBLIC_MEDIA_CDN_HOST: ${AWS_S3_PUBLIC_CUSTOM_DOMAIN:-}
+        NEXT_PUBLIC_MEDIA_CF_RESIZE: ${MEDIA_CF_RESIZE:-0}
     # No env_file — secrets from host .env must not enter the Next container.
     environment:
       ENVIRONMENT: ${ENVIRONMENT}

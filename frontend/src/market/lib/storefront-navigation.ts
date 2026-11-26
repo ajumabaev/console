@@ -1,6 +1,5 @@
 /**
- * NikoVella used pure Next soft-nav (`/{locale}/…`). Storebox keeps the same model
- * on `/s/{slug}/{locale}/…` after proxy + RSC slug headers (see store-slug-server.ts).
+ * Pure Next.js soft-nav on `/s/{slug}/{locale}/…` (NikoVella parity: one route segment per screen).
  */
 
 export function preferHardStorefrontNavigation(): boolean {

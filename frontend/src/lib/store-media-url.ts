@@ -26,12 +26,22 @@ function isLibraryPathname(pathname: string): boolean {
   return p.startsWith("/library/") || p.startsWith("/media/library/");
 }
 
-/** Stable object id for caches — strips optimizer / resize segments. */
+/** `/library/a/b/uuid_w384.webp` and `/library/a/b/uuid.jpg` → `/library/a/b/uuid`. */
+function objectStem(path: string): string {
+  const variant = path.match(/^(.+)_w\d+\.webp$/i);
+  if (variant) return variant[1];
+  return path.replace(/\.[a-z0-9]{2,5}$/i, "");
+}
+
+/**
+ * Stable object id for caches — strips optimizer / resize segments and the size suffix,
+ * so master, `_wN.webp` variants and `cdn-cgi` URLs share one readiness key.
+ */
 export function storeMediaObjectKey(src: string | null | undefined): string | null {
   const raw = (src || "").trim();
   if (!raw) return null;
   if (raw.startsWith("/media") || raw.startsWith("/library/")) {
-    return raw.split("?")[0] || raw;
+    return objectStem(raw.split("?")[0] || raw);
   }
   try {
     const url = new URL(raw);
@@ -40,15 +50,9 @@ export function storeMediaObjectKey(src: string | null | undefined): string | nu
       const idx = path.indexOf("/library/");
       path = idx >= 0 ? path.slice(idx) : path.replace(/^\/cdn-cgi\/image\/[^/]+/, "");
     }
-    const variantStem = path.match(/^(.+)_w\d+\.webp$/i);
-    if (variantStem) {
-      path = variantStem[1];
-    }
-    if (isLibraryPathname(path) || path.startsWith("/media")) {
-      return `${url.origin}${path.split("?")[0]}`;
-    }
-    if (MEDIA_CDN_HOST && url.hostname.toLowerCase() === MEDIA_CDN_HOST) {
-      return `${url.origin}${path.split("?")[0]}`;
+    const storeHost = Boolean(MEDIA_CDN_HOST) && url.hostname.toLowerCase() === MEDIA_CDN_HOST;
+    if (storeHost || isLibraryPathname(path) || path.startsWith("/media")) {
+      return `${url.origin}${objectStem(path)}`;
     }
     return `${url.origin}${path}`;
   } catch {
@@ -67,6 +71,9 @@ function closestVariantUrl(variants: MediaVariants, width: number): string | nul
   const up = entries.find((e) => e.w >= width);
   return (up || entries[entries.length - 1]).url;
 }
+
+/** Only when Image Resizing is enabled on the media zone — otherwise `/cdn-cgi/image` 404s. */
+const CF_RESIZE_ENABLED = (process.env.NEXT_PUBLIC_MEDIA_CF_RESIZE || "").trim() === "1";
 
 /** Cloudflare Image Resizing when derivatives are missing (legacy masters). */
 export function cloudflareResizeUrl(
@@ -87,18 +94,38 @@ export function cloudflareResizeUrl(
   }
 }
 
+/**
+ * Ordered sources to try for one bitmap: pre-sized variant → CF resize (opt-in) → master.
+ * `<img onError>` walks this list so a missing derivative never shows a broken image.
+ */
+export function storeMediaCandidates(
+  canonicalUrl: string,
+  variants: MediaVariants | null | undefined,
+  width: number,
+  quality = 75,
+): string[] {
+  const base = (canonicalUrl || "").trim();
+  if (!base) return [];
+  const out: string[] = [];
+  const push = (url: string | null | undefined) => {
+    const next = (url || "").trim();
+    if (next && !out.includes(next)) out.push(next);
+  };
+  if (variants) push(closestVariantUrl(variants, width));
+  if (CF_RESIZE_ENABLED && isStoreMediaPath(base)) {
+    push(cloudflareResizeUrl(base, { width, quality }));
+  }
+  push(base);
+  return out;
+}
+
 export function pickStoreMediaUrl(
   canonicalUrl: string,
-  variants: MediaVariants | undefined,
+  variants: MediaVariants | null | undefined,
   width: number,
   quality = 75,
 ): string {
-  const base = (canonicalUrl || "").trim();
-  if (!base) return "";
-  const variant = variants ? closestVariantUrl(variants, width) : null;
-  if (variant) return variant;
-  if (isStoreMediaPath(base)) return cloudflareResizeUrl(base, { width, quality });
-  return base;
+  return storeMediaCandidates(canonicalUrl, variants, width, quality)[0] || "";
 }
 
 export type MediaLike =
@@ -110,18 +137,21 @@ export type MediaLike =
       variants?: MediaVariants | null;
     };
 
+export function mediaDisplayCandidates(
+  media: MediaLike,
+  preset: MediaSizePreset,
+  quality?: number,
+): string[] {
+  if (!media) return [];
+  const width = MEDIA_WIDTH[preset];
+  if (typeof media === "string") return storeMediaCandidates(media, undefined, width, quality);
+  return storeMediaCandidates(media.url || "", media.variants, width, quality);
+}
+
 export function mediaDisplayUrl(
   media: MediaLike,
   preset: MediaSizePreset,
   quality?: number,
 ): string {
-  if (!media) return "";
-  const width = MEDIA_WIDTH[preset];
-  if (typeof media === "string") {
-    return pickStoreMediaUrl(media, undefined, width, quality);
-  }
-  const url = (media.url || "").trim();
-  if (!url) return "";
-  const variants = media.variants ?? undefined;
-  return pickStoreMediaUrl(url, variants, width, quality);
+  return mediaDisplayCandidates(media, preset, quality)[0] || "";
 }

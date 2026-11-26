@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import struct
 from typing import Any
 from uuid import UUID
@@ -13,6 +14,8 @@ from django.db import IntegrityError, transaction
 
 from .exceptions import ClientError
 from .models import MediaAsset, Product, Store, User
+
+logger = logging.getLogger(__name__)
 
 # Product covers stored as 1:1 center crop (market grids + PDP are aspect-square).
 _MAX_COVER_EDGE = 1200
@@ -176,24 +179,19 @@ def media_asset_url(asset: MediaAsset | None, *, absolute: bool = False) -> str:
 
     from config.storage_backends import public_cdn_url, public_object_in_r2
 
-    use_r2 = getattr(settings, "USE_R2_MEDIA", False)
-    if use_r2 and public_object_in_r2(key):
-        return public_cdn_url(key)
+    # One cached existence check — the CDN URL is built from the DB key, never from storage.url().
+    if getattr(settings, "USE_R2_MEDIA", False) and public_object_in_r2(key):
+        cdn = public_cdn_url(key)
+        if cdn:
+            return cdn
+        try:
+            url = (asset.file.url or "").strip()
+        except ValueError:
+            url = ""
+        if url.startswith(("http://", "https://")):
+            return url
 
-    try:
-        url = (asset.file.url or "").strip()
-    except ValueError:
-        url = ""
-
-    if url.startswith(("http://", "https://")):
-        # django-storages may differ from canonical key — prefer CDN from DB key when in R2.
-        if use_r2 and public_object_in_r2(key):
-            return public_cdn_url(key)
-        return url
-
-    rel = url or f"{(settings.MEDIA_URL or '/media/').rstrip('/')}/{key}"
-    if use_r2 and public_object_in_r2(key):
-        return public_cdn_url(key)
+    rel = f"{(settings.MEDIA_URL or '/media/').rstrip('/')}/{key}"
     if absolute:
         origin = (getattr(settings, "PUBLIC_ORIGIN", "") or "").rstrip("/")
         return f"{origin}{rel}" if origin else rel
@@ -348,16 +346,41 @@ def create_media_from_upload(
     return asset
 
 
-def _maybe_build_derivatives(asset: MediaAsset) -> None:
+def _build_derivatives_inline(asset_id: str) -> None:
     from .media_derivatives import ensure_media_derivatives
+
+    asset = MediaAsset.objects.filter(pk=asset_id).first()
+    if asset is None:
+        return
+    try:
+        ensure_media_derivatives(asset)
+    except Exception:  # noqa: BLE001
+        logger.warning("build_media_derivatives_inline_failed asset_id=%s", asset_id, exc_info=True)
+
+
+def _enqueue_derivatives(asset_id: str) -> None:
+    try:
+        from .tasks import build_media_derivatives_task
+
+        build_media_derivatives_task.delay(asset_id)
+    except Exception:  # noqa: BLE001
+        # Broker down — build inline so covers still get variants (master is served meanwhile).
+        logger.warning("enqueue_media_derivatives_failed asset_id=%s", asset_id, exc_info=True)
+        _build_derivatives_inline(asset_id)
+
+
+def _maybe_build_derivatives(asset: MediaAsset) -> None:
+    """Schedule WebP variants after the upload transaction commits (never blocks the request)."""
+    from .media_derivatives import COVER_VARIANT_WIDTHS
     from .models import MediaKind
 
     if asset.kind != MediaKind.IMAGE or not asset.file:
         return
-    try:
-        ensure_media_derivatives(asset)
-    except Exception:
-        pass
+    keys = asset.derivative_keys if isinstance(asset.derivative_keys, dict) else {}
+    if all(keys.get(str(width)) for width in COVER_VARIANT_WIDTHS):
+        return
+    asset_id = str(asset.pk)
+    transaction.on_commit(lambda: _enqueue_derivatives(asset_id))
 
 
 @transaction.atomic

@@ -44,7 +44,3 @@ export function isCheckoutStackPath(pathname: string): boolean {
   if (/^\/orders\/[^/]+\/success/.test(bare)) return true;
   return false;
 }
-
-export function shouldKeepStorefrontStackLayer(pathname: string): boolean {
-  return isCheckoutFlowLock() || isCheckoutStackPath(pathname);
-}

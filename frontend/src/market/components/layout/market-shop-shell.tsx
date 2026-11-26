@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import { AuthProvider } from "@/market/components/auth/auth-provider";
 import { CartProvider } from "@/market/components/cart/cart-provider";
@@ -10,8 +10,6 @@ import { LocaleProvider } from "@/market/components/locale-provider";
 import { ChunkReloadOverlay } from "@/market/components/layout/chunk-reload-overlay";
 import { MarketChunkRecovery } from "@/market/components/layout/market-chunk-recovery";
 import { SiteShell } from "@/market/components/layout/site-shell";
-import { StorefrontTabProvider } from "@/market/components/layout/storefront-tab-provider";
-import { StorefrontViewport } from "@/market/components/layout/storefront-viewport";
 import { SiteConfigLoader } from "@/market/components/site-config-loader";
 import type { AuthFlags } from "@/market/components/site-config-provider";
 import { SiteConfigProvider } from "@/market/components/site-config-provider";
@@ -20,6 +18,7 @@ import { ToastProvider } from "@/market/components/toast/toast-provider";
 import type { ContactChannels } from "@/market/lib/contact";
 import type { FxRates } from "@/market/lib/format";
 import type { PaymentMethodAvailability } from "@/market/lib/payment-methods";
+import { hydratePersistedQueryCache } from "@/market/lib/query-cache";
 
 export type MarketShopShellProps = {
   storeSlug: string;
@@ -48,6 +47,11 @@ export function MarketShopShell({
   media,
   ...config
 }: MarketShopShellProps) {
+  // After hydration only — restoring during render would diverge from the server tree.
+  useEffect(() => {
+    hydratePersistedQueryCache();
+  }, []);
+
   return (
     <div className="market-root">
       <StoreSlugProvider slug={storeSlug}>
@@ -61,11 +65,7 @@ export function MarketShopShell({
                 <CurrencyCartSync />
                 <DrawerProvider>
                   <ToastProvider>
-                    <StorefrontTabProvider>
-                      <SiteShell media={media}>
-                        <StorefrontViewport>{children}</StorefrontViewport>
-                      </SiteShell>
-                    </StorefrontTabProvider>
+                    <SiteShell media={media}>{children}</SiteShell>
                   </ToastProvider>
                 </DrawerProvider>
               </AuthProvider>

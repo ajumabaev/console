@@ -656,6 +656,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
       qty: row.qty,
       revenue: row.revenue,
       coverUrl: row.cover_url?.trim() || null,
+      coverVariants: row.cover_variants ?? null,
       tone: row.tone || toneFromName(row.name),
       key: `top-product-${index}-${row.id ?? "x"}-${row.name}`,
     }));
@@ -688,6 +689,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
       name: item.name,
       sold: item.sold,
       coverUrl: item.cover_url?.trim() || null,
+      coverVariants: item.cover_variants ?? null,
       tone: item.tone || toneFromName(item.name),
     }));
   }, [apiProducts]);
@@ -703,6 +705,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
       revenue: row.revenue ?? "0",
       stock: row.stock ?? 0,
       coverUrl: row.cover_url?.trim() || null,
+      coverVariants: row.cover_variants ?? null,
       tone: row.tone || toneFromName(row.name),
       key: `product-${index}-${row.id ?? "x"}-${row.name}`,
     }));
@@ -982,6 +985,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                                 <ProductCoverThumb
                                   name={row.name}
                                   coverUrl={row.coverUrl}
+                                  coverVariants={row.coverVariants}
                                   tone={row.tone}
                                   className="h-8 w-8 rounded-lg"
                                 />
@@ -1034,6 +1038,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                                   <ProductCoverThumb
                                     name={row.name}
                                     coverUrl={row.coverUrl}
+                                    coverVariants={row.coverVariants}
                                     tone={row.tone}
                                     className="h-8 w-8 rounded-lg"
                                   />
@@ -1275,6 +1280,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                                 <ProductCoverThumb
                                   name={row.name}
                                   coverUrl={row.coverUrl}
+                                  coverVariants={row.coverVariants}
                                   tone={row.tone}
                                   className="h-8 w-8 rounded-lg"
                                 />
@@ -1337,6 +1343,7 @@ export function AnalyticsView({ copy, locale, initialTab }: AnalyticsViewProps) 
                                   <ProductCoverThumb
                                     name={row.name}
                                     coverUrl={row.coverUrl}
+                                    coverVariants={row.coverVariants}
                                     tone={row.tone}
                                     className="h-8 w-8 rounded-lg"
                                   />

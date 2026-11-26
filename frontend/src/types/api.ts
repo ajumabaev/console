@@ -633,6 +633,8 @@ export type OrderProductPreview = {
   qty: number;
   tone: string | null;
   image_url: string | null;
+  /** Derived WebP sizes (may 404 for legacy masters — client falls back to `image_url`). */
+  image_variants?: Record<string, string> | null;
 };
 
 export type OrderListItem = {
@@ -693,6 +695,7 @@ export type OrderDetailItem = {
   sku: string | null;
   category_id: number | null;
   image_url: string | null;
+  image_variants?: Record<string, string> | null;
   /** Blank → null from API. */
   variant_label: string | null;
   discount_amount: string;
@@ -1017,6 +1020,7 @@ export type AnalyticsTopProduct = {
   revenue: string;
   tone: string | null;
   cover_url?: string | null;
+  cover_variants?: Record<string, string> | null;
 };
 
 export type AnalyticsOverviewResponse = {
@@ -1051,6 +1055,7 @@ export type AnalyticsProductTableRow = {
   stock?: number;
   tone?: string | null;
   cover_url?: string | null;
+  cover_variants?: Record<string, string> | null;
 };
 
 export type AnalyticsProductsResponse = {
@@ -1064,6 +1069,7 @@ export type AnalyticsProductsResponse = {
     sold: number;
     tone: string | null;
     cover_url?: string | null;
+    cover_variants?: Record<string, string> | null;
   }>;
   table_rows: AnalyticsProductTableRow[];
 };

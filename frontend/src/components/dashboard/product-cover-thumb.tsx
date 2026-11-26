@@ -1,7 +1,10 @@
 "use client";
 
+import { useState } from "react";
+
 import { cn } from "@/lib/cn";
-import { mediaDisplayUrl, type MediaVariants } from "@/lib/store-media-url";
+import type { MediaVariants } from "@/lib/store-media-url";
+import { MediaImg } from "@/components/dashboard/media-img";
 
 type ProductCoverThumbProps = {
   name: string;
@@ -20,26 +23,22 @@ export function ProductCoverThumb({
   tone = FALLBACK_TONE,
   className,
 }: ProductCoverThumbProps) {
-  const src = mediaDisplayUrl(
-    { url: (coverUrl || "").trim(), variants: coverVariants ?? undefined },
-    "thumb",
-    72,
-  );
+  const url = (coverUrl || "").trim();
+  const [brokenUrl, setBrokenUrl] = useState("");
   const initial = (name.trim().slice(0, 1) || "?").toUpperCase();
   const fallbackTone = (tone || "").trim() || FALLBACK_TONE;
 
-  if (src) {
+  if (url && brokenUrl !== url) {
     return (
-      // eslint-disable-next-line @next/next/no-img-element -- dashboard CDN / same-origin media
-      <img
-        src={src}
-        alt=""
-        className={cn(
-          "h-10 w-10 shrink-0 rounded-lg object-cover bg-inset",
-          className,
-        )}
-        loading="lazy"
-        decoding="async"
+      <MediaImg
+        url={url}
+        variants={coverVariants}
+        preset="thumb"
+        quality={72}
+        width={40}
+        height={40}
+        onExhausted={() => setBrokenUrl(url)}
+        className={cn("h-10 w-10 shrink-0 rounded-lg object-cover bg-inset", className)}
       />
     );
   }

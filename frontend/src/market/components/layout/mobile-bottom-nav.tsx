@@ -6,12 +6,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { useAuth } from "@/market/components/auth/auth-provider";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { QuantityStepper } from "@/market/components/cart/quantity-stepper";
-import {
-  useStorefrontDisplayPath,
-  useStorefrontTabOptional,
-} from "@/market/components/layout/storefront-tab-provider";
 import { LocalizedLink } from "@/market/components/ui/localized-link";
-import { STOREFRONT_TAB_PATHS, type StorefrontTabId } from "@/market/lib/storefront-tabs";
+import { useStorefrontPath } from "@/market/lib/use-storefront-path";
 import { Spinner } from "@/market/components/ui/spinner";
 import { cn } from "@/market/lib/cn";
 import { useBottomCtaState } from "@/market/lib/hooks/use-bottom-cta";
@@ -112,39 +108,6 @@ function NavItem({
   );
 }
 
-function TabShellNavItem({
-  label,
-  tab,
-  active,
-  onSelect,
-  onWarm,
-  children,
-}: {
-  label: string;
-  tab: StorefrontTabId;
-  active?: boolean;
-  onSelect: (tab: StorefrontTabId) => void;
-  onWarm?: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-current={active ? "page" : undefined}
-      className={navItemClass(active)}
-      onPointerEnter={onWarm}
-      onFocus={onWarm}
-      onClick={() => onSelect(tab)}
-    >
-      <span className={cn(active ? "text-ink" : "text-current")}>{children}</span>
-      <span className="max-w-full truncate font-sans text-[0.625rem] font-medium leading-none tracking-wide">
-        {label}
-      </span>
-    </button>
-  );
-}
-
 function NavCtaFrame({
   label,
   navRef,
@@ -177,8 +140,6 @@ function DefaultTabs({
   labels,
   locale,
   userId,
-  tabShell,
-  onTabSelect,
 }: {
   path: string;
   count: number;
@@ -186,99 +147,41 @@ function DefaultTabs({
   labels: { home: string; search: string; cart: string; orders: string };
   locale: string;
   userId?: number | null;
-  tabShell?: boolean;
-  onTabSelect?: (tab: StorefrontTabId) => void;
 }) {
   const isHome = path === "/";
   const isSearch = path === "/search";
   const isCart = path === "/cart" || path.startsWith("/checkout");
   const isOrders = path === "/orders";
   const warm = (href: string) => () => warmRouteData(href, { locale, userId });
-  const useTabButtons = Boolean(tabShell && onTabSelect);
 
   return (
     <ul className="grid h-[var(--bottom-nav-height)] w-full grid-cols-4 gap-1 p-0.5" aria-label={brand}>
       <li className="min-w-0">
-        {useTabButtons ? (
-          <TabShellNavItem
-            label={labels.home}
-            tab="home"
-            active={isHome}
-            onSelect={onTabSelect!}
-            onWarm={warm(STOREFRONT_TAB_PATHS.home)}
-          >
-            <House weight={isHome ? "fill" : "regular"} size={22} />
-          </TabShellNavItem>
-        ) : (
-          <NavItem label={labels.home} href="/" active={isHome} onWarm={warm("/")}>
-            <House weight={isHome ? "fill" : "regular"} size={22} />
-          </NavItem>
-        )}
+        <NavItem label={labels.home} href="/" active={isHome} onWarm={warm("/")}>
+          <House weight={isHome ? "fill" : "regular"} size={22} />
+        </NavItem>
       </li>
       <li className="min-w-0">
-        {useTabButtons ? (
-          <TabShellNavItem
-            label={labels.search}
-            tab="search"
-            active={isSearch}
-            onSelect={onTabSelect!}
-            onWarm={warm(STOREFRONT_TAB_PATHS.search)}
-          >
-            <MagnifyingGlass weight={isSearch ? "fill" : "regular"} size={22} />
-          </TabShellNavItem>
-        ) : (
-          <NavItem label={labels.search} href="/search" active={isSearch} onWarm={warm("/search")}>
-            <MagnifyingGlass weight={isSearch ? "fill" : "regular"} size={22} />
-          </NavItem>
-        )}
+        <NavItem label={labels.search} href="/search" active={isSearch} onWarm={warm("/search")}>
+          <MagnifyingGlass weight={isSearch ? "fill" : "regular"} size={22} />
+        </NavItem>
       </li>
       <li className="min-w-0">
-        {useTabButtons ? (
-          <TabShellNavItem
-            label={labels.cart}
-            tab="cart"
-            active={isCart}
-            onSelect={onTabSelect!}
-            onWarm={warm(STOREFRONT_TAB_PATHS.cart)}
-          >
-            <span className="relative inline-flex">
-              <BagSimple weight={isCart ? "fill" : "regular"} size={22} />
-              {count > 0 ? (
-                <span className="absolute -right-2 -top-1 min-w-[0.9rem] rounded-full bg-cta px-1 text-center font-sans text-[8px] leading-[0.9rem] text-[var(--on-cta)]">
-                  {count > 99 ? "99+" : count}
-                </span>
-              ) : null}
-            </span>
-          </TabShellNavItem>
-        ) : (
-          <NavItem label={labels.cart} href="/cart" active={isCart} onWarm={warm("/cart")}>
-            <span className="relative inline-flex">
-              <BagSimple weight={isCart ? "fill" : "regular"} size={22} />
-              {count > 0 ? (
-                <span className="absolute -right-2 -top-1 min-w-[0.9rem] rounded-full bg-cta px-1 text-center font-sans text-[8px] leading-[0.9rem] text-[var(--on-cta)]">
-                  {count > 99 ? "99+" : count}
-                </span>
-              ) : null}
-            </span>
-          </NavItem>
-        )}
+        <NavItem label={labels.cart} href="/cart" active={isCart} onWarm={warm("/cart")}>
+          <span className="relative inline-flex">
+            <BagSimple weight={isCart ? "fill" : "regular"} size={22} />
+            {count > 0 ? (
+              <span className="absolute -right-2 -top-1 min-w-[0.9rem] rounded-full bg-cta px-1 text-center font-sans text-[8px] leading-[0.9rem] text-[var(--on-cta)]">
+                {count > 99 ? "99+" : count}
+              </span>
+            ) : null}
+          </span>
+        </NavItem>
       </li>
       <li className="min-w-0">
-        {useTabButtons ? (
-          <TabShellNavItem
-            label={labels.orders}
-            tab="orders"
-            active={isOrders}
-            onSelect={onTabSelect!}
-            onWarm={warm(STOREFRONT_TAB_PATHS.orders)}
-          >
-            <Package weight={isOrders ? "fill" : "regular"} size={22} />
-          </TabShellNavItem>
-        ) : (
-          <NavItem label={labels.orders} href="/orders" active={isOrders} onWarm={warm("/orders")}>
-            <Package weight={isOrders ? "fill" : "regular"} size={22} />
-          </NavItem>
-        )}
+        <NavItem label={labels.orders} href="/orders" active={isOrders} onWarm={warm("/orders")}>
+          <Package weight={isOrders ? "fill" : "regular"} size={22} />
+        </NavItem>
       </li>
     </ul>
   );
@@ -305,8 +208,7 @@ export function MobileBottomNav() {
   const { locale } = useClientLocale();
   const { user } = useAuth();
   const t = dictionaries[locale];
-  const path = useStorefrontDisplayPath();
-  const storefrontTab = useStorefrontTabOptional();
+  const path = useStorefrontPath();
   const { count } = useCart();
   const pageCta = useBottomCtaState();
   const keyboardOpen = useVirtualKeyboardOpen();
@@ -383,8 +285,6 @@ export function MobileBottomNav() {
           labels={tabLabels}
           locale={locale}
           userId={userId}
-          tabShell={storefrontTab?.isTabShell}
-          onTabSelect={storefrontTab?.setTab}
         />
       </nav>
     );
@@ -516,8 +416,6 @@ export function MobileBottomNav() {
         labels={tabLabels}
         locale={locale}
         userId={userId}
-        tabShell={storefrontTab?.isTabShell}
-        onTabSelect={storefrontTab?.setTab}
       />
     </nav>
   );

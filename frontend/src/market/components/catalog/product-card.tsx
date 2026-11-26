@@ -6,7 +6,7 @@ import { ProductImage } from "@/market/components/media/product-image";
 import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { ProductCardSkeleton } from "@/market/components/ui/skeleton";
 import { mediaUrl, type ProductCard as ProductCardData } from "@/market/lib/catalog";
-import { shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
+import { shouldPrefetchAllRoutes } from "@/market/lib/mobile-webview";
 import { observeProductPrefetch, prefetchProductIntent, warmProductHeroImages } from "@/market/lib/prefetch-product";
 import { productListPrice } from "@/market/lib/money";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
@@ -22,7 +22,7 @@ export function ProductCard({
   const { formatPrice } = useDisplayCurrency();
   const { amount, currency: priceCurrency } = productListPrice(product);
   const router = useLocalizedRouter();
-  const routePrefetch = shouldPrefetchStorefrontRoutes();
+  const routePrefetch = shouldPrefetchAllRoutes();
   const rootRef = useRef<HTMLElement>(null);
   const cover = product.cover;
   const warmedRef = useRef(false);

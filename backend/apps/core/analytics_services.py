@@ -11,7 +11,7 @@ from django.db.models.functions import Coalesce, TruncDate, TruncMonth, TruncWee
 from zoneinfo import ZoneInfo
 
 from .exceptions import ClientError
-from .media_services import product_cover_url
+from .media_services import product_cover_url, serialize_media_asset
 from .models import Order, OrderItem, Product, Store, StoreCustomer
 from .money import ZERO, money_str
 from .orders_services import (
@@ -35,12 +35,27 @@ def _period_window(
     return analytics_period_bounds(period, tz=reporting_tz)
 
 
-def _cover_url_by_product_ids(product_ids: list[int]) -> dict[int, str | None]:
+_NO_COVER: dict[str, Any] = {"cover_url": None, "cover_variants": None}
+
+
+def _cover_fields(product: Product) -> dict[str, Any]:
+    """`cover_url` + pre-sized `cover_variants` (dashboard thumbs never load the master)."""
+    cover = getattr(product, "cover", None)
+    if cover is not None and getattr(cover, "store_id", None) == product.store_id:
+        media = serialize_media_asset(cover)
+        url = (media.get("url") or "").strip()
+        if url:
+            return {"cover_url": url, "cover_variants": media.get("variants") or None}
+    url = product_cover_url(product)
+    return {"cover_url": url or None, "cover_variants": None}
+
+
+def _cover_url_by_product_ids(product_ids: list[int]) -> dict[int, dict[str, Any]]:
     ids = [int(pk) for pk in product_ids if pk]
     if not ids:
         return {}
     return {
-        p.id: product_cover_url(p) or None
+        p.id: _cover_fields(p)
         for p in Product.objects.filter(id__in=ids).select_related("cover")
     }
 
@@ -210,7 +225,7 @@ def analytics_overview(
             "qty": int(r["qty"] or 0),
             "revenue": money_str(r["revenue"] or ZERO),
             "tone": r["tone"] or None,
-            "cover_url": overview_cover_map.get(int(r["product_id"])),
+            **overview_cover_map.get(int(r["product_id"]), _NO_COVER),
         }
         for r in top_rows
     ]
@@ -514,7 +529,7 @@ def analytics_products(
             "name": r["name"] or "—",
             "sold": int(r["sold"] or 0),
             "tone": r["tone"] or None,
-            "cover_url": top_cover_map.get(int(r["product_id"])),
+            **top_cover_map.get(int(r["product_id"]), _NO_COVER),
         }
         for r in top_rows
     ]
@@ -556,7 +571,7 @@ def analytics_products(
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
                     "tone": p.tone or None,
-                    "cover_url": product_cover_url(p) or None,
+                    **_cover_fields(p),
                 }
             )
             if len(table_rows) >= 20:
@@ -582,7 +597,7 @@ def analytics_products(
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
                     "tone": p.tone or None,
-                    "cover_url": product_cover_url(p) or None,
+                    **_cover_fields(p),
                 }
             )
     else:  # profitable
@@ -608,7 +623,7 @@ def analytics_products(
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
                     "tone": p.tone or None,
-                    "cover_url": product_cover_url(p) or None,
+                    **_cover_fields(p),
                 }
             )
 
@@ -929,7 +944,7 @@ def analytics_overview_multi(
             "qty": int(r["qty"] or 0),
             "revenue": money_str(r["revenue"] or ZERO),
             "tone": r["tone"] or None,
-            "cover_url": overview_cover_map.get(int(r["product_id"])),
+            **overview_cover_map.get(int(r["product_id"]), _NO_COVER),
         }
         for r in top_rows
     ]
@@ -1274,7 +1289,7 @@ def analytics_products_multi(
             "name": r["name"] or "—",
             "sold": int(r["sold"] or 0),
             "tone": r["tone"] or None,
-            "cover_url": top_cover_map.get(int(r["product_id"])),
+            **top_cover_map.get(int(r["product_id"]), _NO_COVER),
         }
         for r in top_rows
     ]
@@ -1316,7 +1331,7 @@ def analytics_products_multi(
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
                     "tone": p.tone or None,
-                    "cover_url": product_cover_url(p) or None,
+                    **_cover_fields(p),
                 }
             )
             if len(table_rows) >= 20:
@@ -1341,7 +1356,7 @@ def analytics_products_multi(
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
                     "tone": p.tone or None,
-                    "cover_url": product_cover_url(p) or None,
+                    **_cover_fields(p),
                 }
             )
     else:
@@ -1366,7 +1381,7 @@ def analytics_products_multi(
                     "revenue": money_str(meta.get("revenue") or ZERO),
                     "stock": p.stock,
                     "tone": p.tone or None,
-                    "cover_url": product_cover_url(p) or None,
+                    **_cover_fields(p),
                 }
             )
 

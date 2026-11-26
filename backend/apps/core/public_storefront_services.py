@@ -1895,16 +1895,36 @@ def clear_public_cart(
     return _emit_public_cart(store, state, key, customer_id)
 
 
+def _order_line_cover_variants(item: OrderItem, image_url: str) -> dict[str, str]:
+    """Verified variants when the snapshot still points at the live cover, else derived keys."""
+    from .media_derivatives import media_asset_variant_urls, variant_urls_for_stored_url
+
+    product = getattr(item, "product", None)
+    cover = getattr(product, "cover", None) if product is not None else None
+    if cover is not None and cover.store_id == product.store_id and cover.file:
+        key = (cover.file.name or "").strip().lstrip("/")
+        if key and image_url.split("?", 1)[0].endswith(key):
+            verified = media_asset_variant_urls(cover, absolute=True)
+            if verified:
+                return verified
+    return variant_urls_for_stored_url(image_url)
+
+
 def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, Any]:
     """NikoVella-compatible order payload (+ StoreBox extras for existing FE)."""
     store = order.store if getattr(order, "store_id", None) else None
     if store is None and getattr(order, "store_id", None):
         store = Store.objects.filter(pk=order.store_id).first()
-    items = list(order.items.select_related("product").all())
+    items = list(order.items.select_related("product", "product__cover").all())
     lines = []
     for item in items:
         image_url = (item.image_url or "").strip()
-        cover = {"url": image_url, "alt": item.name or ""} if image_url else None
+        cover = None
+        if image_url:
+            cover = {"url": image_url, "alt": item.name or ""}
+            variants = _order_line_cover_variants(item, image_url)
+            if variants:
+                cover["variants"] = variants
         product_slug = _market_order_item_product_slug(item, store) if store else ""
         lines.append(
             {

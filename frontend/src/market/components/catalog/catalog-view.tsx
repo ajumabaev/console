@@ -20,7 +20,7 @@ import { CATALOG_PAGE_SIZE } from "@/market/lib/catalog-constants";
 import { prefetchProductIntent } from "@/market/lib/prefetch-product";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { trackCategoryView } from "@/market/lib/analytics";
-import { shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
+import { shouldPrefetchAllRoutes } from "@/market/lib/mobile-webview";
 import { warmRouteData } from "@/market/lib/warm-app-data";
 
 function cacheKey(locale: string, slug: string | null) {
@@ -43,7 +43,7 @@ export function CatalogView({
   const router = useLocalizedRouter();
   const key = cacheKey(locale, categorySlug);
   const chipsRef = useRef<HTMLElement>(null);
-  const routePrefetch = shouldPrefetchStorefrontRoutes();
+  const routePrefetch = shouldPrefetchAllRoutes();
 
   const fetchPage = useCallback(
     async (page: number, pageSize: number) => {

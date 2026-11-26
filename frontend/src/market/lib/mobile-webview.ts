@@ -24,12 +24,26 @@ export function isEmbeddedMobileWebView(): boolean {
   return false;
 }
 
-/** Next RSC + parallel flight prefetch — disabled on TG phone (WebView OOM / hung navigations). */
-export function shouldPrefetchStorefrontRoutes(): boolean {
-  if (typeof window === "undefined") return false;
-  if (isEmbeddedMobileWebView()) return false;
+function prefetchForcedOff(): boolean {
   const forced = (process.env.NEXT_PUBLIC_STOREFRONT_PREFETCH || "").trim().toLowerCase();
-  if (forced === "0" || forced === "false") return false;
-  if (forced === "1" || forced === "true") return true;
-  return true;
+  return forced === "0" || forced === "false";
+}
+
+/**
+ * Viewport / bulk RSC prefetch (every visible Link, product cards, categories).
+ * Disabled in embedded WebViews — parallel flight requests OOM / hang TG Android.
+ */
+export function shouldPrefetchAllRoutes(): boolean {
+  if (typeof window === "undefined") return false;
+  if (prefetchForcedOff()) return false;
+  return !isEmbeddedMobileWebView();
+}
+
+/**
+ * The 4 bottom-nav tabs only — allowed everywhere (incl. TG), but callers must
+ * prefetch them one at a time (RouteWarmup queue) or on touch intent.
+ */
+export function shouldPrefetchPrimaryTabs(): boolean {
+  if (typeof window === "undefined") return false;
+  return !prefetchForcedOff();
 }

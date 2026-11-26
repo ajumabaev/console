@@ -39,6 +39,7 @@ export type OrdersPageCopy = {
       qty: number;
       tone: string;
       image_url?: string | null;
+      image_variants?: Record<string, string> | null;
     }>;
   }>;
 };

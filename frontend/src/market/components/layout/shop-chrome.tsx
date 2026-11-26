@@ -2,10 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import {
-  useStorefrontDisplayPath,
-  useStorefrontTabOptional,
-} from "@/market/components/layout/storefront-tab-provider";
+import { useStorefrontPath } from "@/market/lib/use-storefront-path";
 import { CustomerFrozenBanner } from "@/market/components/layout/customer-frozen-banner";
 import { DevSkeletonGate } from "@/market/components/dev/dev-skeleton-gate";
 import { AppHeader } from "@/market/components/layout/app-header";
@@ -20,8 +17,7 @@ export function ShopChrome({
   children: ReactNode;
   mediaIntercept?: boolean;
 }) {
-  const path = useStorefrontDisplayPath();
-  const storefrontTab = useStorefrontTabOptional();
+  const path = useStorefrontPath();
   const pageCta = useBottomCtaState();
   const headerTitleState = useHeaderTitleState();
   const chromeHidden = headerTitleState.mode === "hidden";
@@ -51,9 +47,9 @@ export function ShopChrome({
   // Order detail hides default tabs, but still mounts nav when a page CTA (e.g. Pick up) is set.
   // Delivery / pickup map pages own their floating search bar — hide default nav.
   const hideNavForSearch =
+    path === "/search" ||
     path === "/checkout/pickup/search" ||
-    path === "/checkout/delivery/search" ||
-    (path === "/search" && !storefrontTab?.isShowingPrimaryTabs);
+    path === "/checkout/delivery/search";
 
   const showBottomNav =
     !chromeHidden &&

@@ -1,6 +1,6 @@
 "use client";
 
-import { useStorefrontDisplayPath } from "@/market/components/layout/storefront-tab-provider";
+import { useStorefrontPath } from "@/market/lib/use-storefront-path";
 import { dictionaries } from "@/market/lib/i18n";
 import { useHeaderTitleState } from "@/market/lib/hooks/use-page-header-title";
 import { resolveAppHeaderTitle } from "@/market/lib/route-titles";
@@ -8,7 +8,7 @@ import { useClientLocale } from "@/market/lib/use-client-locale";
 import { cn } from "@/market/lib/cn";
 /** Title-only top bar (StarPay-style page title; no search/cart/profile chrome). */
 export function AppHeader() {
-  const pathname = useStorefrontDisplayPath();
+  const pathname = useStorefrontPath();
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
   const routeTitle = resolveAppHeaderTitle(pathname, t);

@@ -401,6 +401,7 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                                     <ProductCoverThumb
                                       name={product.name}
                                       coverUrl={product.image_url}
+                                      coverVariants={product.image_variants}
                                       tone={product.tone}
                                       className="h-8 w-8"
                                     />

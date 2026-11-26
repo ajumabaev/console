@@ -3,7 +3,9 @@
 import { Image as ImageIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { MediaImg } from "@/components/dashboard/media-img";
 import { cn } from "@/lib/cn";
+import type { MediaVariants } from "@/lib/store-media-url";
 
 const SWIPE_PX = 48;
 const SWIPE_VELOCITY = 0.4;
@@ -11,6 +13,7 @@ const SWIPE_VELOCITY = 0.4;
 type PreviewShot = {
   id: string;
   url: string;
+  variants?: MediaVariants | null;
 };
 
 type ProductPreviewGalleryProps = {
@@ -251,10 +254,12 @@ export function ProductPreviewGallery({
               style={{ width: slideW }}
               aria-hidden={i !== index}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image.url}
-                alt=""
+              <MediaImg
+                url={image.url}
+                variants={image.variants}
+                preset="pdp"
+                quality={80}
+                loading={i === index ? "eager" : "lazy"}
                 className="pointer-events-none h-full w-full object-cover"
                 draggable={false}
               />

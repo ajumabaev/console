@@ -21,6 +21,7 @@ from .customer_telegram import (
 from .exceptions import ClientError
 
 logger = logging.getLogger(__name__)
+from .media_derivatives import variant_urls_for_stored_url
 from .media_services import product_cover_url
 from .models import (
     CustomerActivity,
@@ -105,6 +106,7 @@ def serialize_order_list(order: Order) -> dict[str, Any]:
             "qty": item.quantity,
             "tone": item.tone or None,
             "image_url": (item.image_url or "").strip() or None,
+            "image_variants": variant_urls_for_stored_url(item.image_url) or None,
         }
         for item in order.items.all()
     ]
@@ -243,6 +245,7 @@ def serialize_order_detail(order: Order) -> dict[str, Any]:
                 "name": item.name,
                 "category_id": item.category_id_snapshot,
                 "image_url": (item.image_url or "").strip() or None,
+                "image_variants": variant_urls_for_stored_url(item.image_url) or None,
                 "variant_label": (item.variant_label or "").strip() or None,
                 "discount_amount": money_str(item.discount_amount),
                 "quantity": item.quantity,

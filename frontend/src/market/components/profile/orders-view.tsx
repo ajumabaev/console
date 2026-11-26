@@ -11,7 +11,6 @@ import { InfiniteScrollAnchor } from "@/market/components/ui/infinite-scroll-anc
 import { LocalizedLink } from "@/market/components/ui/localized-link";
 import { OrderCardSkeleton, OrdersListSkeleton } from "@/market/components/ui/skeleton";
 import { accountScopeId } from "@/market/lib/account-local-state";
-import { mediaUrl } from "@/market/lib/catalog";
 import { cn } from "@/market/lib/cn";
 import { formatMoney } from "@/market/lib/format";
 import { useInfinitePagedQuery } from "@/market/lib/hooks/use-infinite-paged-query";

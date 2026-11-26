@@ -310,7 +310,6 @@ export function OrderDetailView({ order }: { order: Order }) {
                   slug != null && productLinkable[slug] !== false;
                 const cover =
                   item.snapshot?.cover ?? (slug ? coverBySlug[slug] : undefined) ?? undefined;
-                const src = mediaUrl(cover ?? undefined);
                 const details =
                   formatLineItemOptions(item.snapshot?.options_display, item.snapshot?.options, locale) ||
                   [item.snapshot?.color, item.snapshot?.size].filter(Boolean).join(" · ");

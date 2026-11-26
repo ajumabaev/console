@@ -110,6 +110,23 @@ def sync_bot_telegram_profile_task(self, store_id: int) -> dict:
     return {"ok": True, "bot": serialize_bot(bot)}
 
 
+@shared_task(bind=True, max_retries=3, default_retry_delay=15)
+def build_media_derivatives_task(self, asset_id: str) -> dict:
+    """Pre-size WebP cover variants off the upload request."""
+    from .media_derivatives import ensure_media_derivatives
+    from .models import MediaAsset, MediaKind
+
+    asset = MediaAsset.objects.filter(pk=asset_id).first()
+    if asset is None or asset.kind != MediaKind.IMAGE or not asset.file:
+        return {"ok": False, "reason": "not_applicable"}
+    try:
+        keys = ensure_media_derivatives(asset)
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("build_media_derivatives_failed asset_id=%s", asset_id)
+        raise self.retry(exc=exc) from exc
+    return {"ok": True, "variants": len(keys)}
+
+
 @shared_task
 def ping_worker() -> dict:
     """Smoke-check that the worker can load Django + Redis."""

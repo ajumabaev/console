@@ -58,8 +58,10 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     optimizePackageImports: ["lucide-react", "@phosphor-icons/react"],
+    // Router cache keeps visited/prefetched pages for back-nav and tab switches
+    // (client query cache revalidates data in the background).
     staleTimes: {
-      dynamic: 180,
+      dynamic: 600,
       static: 300,
     },
   },
