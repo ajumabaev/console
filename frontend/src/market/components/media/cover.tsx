@@ -10,7 +10,7 @@ import {
 } from "@/lib/store-media-url";
 import { cn } from "@/market/lib/cn";
 import { isStoreMediaPath, toOptimizerSrc } from "@/market/lib/media-optimizer";
-import { markMediaReady, useMediaReady } from "@/market/lib/media-ready";
+import { markMediaReady, retainDecodedImage, useMediaReady } from "@/market/lib/media-ready";
 
 /**
  * Product / catalog bitmap (StarPay media-ready parity).
@@ -74,8 +74,9 @@ export function Cover({
   const visible = cached || loadedSrc === paintSrc;
   const photoClass = filtered ? "editorial-photo" : undefined;
 
-  const reveal = () => {
+  const reveal = (img?: HTMLImageElement | null) => {
     markMediaReady(canonical);
+    retainDecodedImage(img);
     setLoadedSrc(paintSrc);
   };
 
@@ -92,7 +93,7 @@ export function Cover({
   // SSR <img> may finish before hydration attaches onLoad/onError.
   const settleIfComplete = (img: HTMLImageElement | null) => {
     if (!img || !img.complete || loadedSrc === paintSrc) return;
-    if (img.naturalWidth > 0) reveal();
+    if (img.naturalWidth > 0) reveal(img);
     else onError();
   };
 
@@ -116,7 +117,7 @@ export function Cover({
           priority={priority}
           sizes={sizes}
           quality={quality}
-          onLoad={reveal}
+          onLoad={(event) => reveal(event.currentTarget)}
           onError={onError}
           className={imageClass}
         />
@@ -130,7 +131,7 @@ export function Cover({
           decoding="async"
           loading={priority ? "eager" : "lazy"}
           fetchPriority={priority ? "high" : "auto"}
-          onLoad={reveal}
+          onLoad={(event) => reveal(event.currentTarget)}
           onError={onError}
           className={cn("absolute inset-0 h-full w-full", imageClass)}
         />

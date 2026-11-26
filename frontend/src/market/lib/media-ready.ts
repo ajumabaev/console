@@ -78,6 +78,39 @@ export function isMediaReady(src: string | null | undefined): boolean {
   return readyKeys.has(key);
 }
 
+/**
+ * Keep recently shown bitmaps alive for the lifetime of the page. A detached <img> that
+ * is still referenced keeps its decoded pixels in the browser's memory cache, so tab
+ * switches / back-nav re-use them even when the HTTP cache evicted the file
+ * (small WebView caches, multi-MB masters). Bounded by a decoded-pixel budget.
+ */
+const PIXEL_BUDGET = 16_000_000; // ≈ 64 MB of RGBA
+const retained = new Map<string, { img: HTMLImageElement; pixels: number }>();
+let retainedPixels = 0;
+
+export function retainDecodedImage(img: HTMLImageElement | null | undefined): void {
+  if (!img || typeof window === "undefined") return;
+  const src = img.currentSrc || img.src;
+  const pixels = img.naturalWidth * img.naturalHeight;
+  if (!src || pixels <= 0 || pixels > PIXEL_BUDGET / 4) return;
+  const prev = retained.get(src);
+  if (prev) {
+    retained.delete(src);
+    retainedPixels -= prev.pixels;
+  }
+  // Own element so React unmounting the visible <img> never releases it.
+  const keep = new Image();
+  keep.decoding = "async";
+  keep.src = src;
+  retained.set(src, { img: keep, pixels });
+  retainedPixels += pixels;
+  for (const [key, entry] of retained) {
+    if (retainedPixels <= PIXEL_BUDGET) break;
+    retained.delete(key);
+    retainedPixels -= entry.pixels;
+  }
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
