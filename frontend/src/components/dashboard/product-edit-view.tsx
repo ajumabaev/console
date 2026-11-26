@@ -37,6 +37,7 @@ import {
   uploadProductMedia,
 } from "@/lib/api-queries";
 import { prepareProductCoverFile } from "@/lib/image-square";
+import { mediaDisplayUrl } from "@/lib/store-media-url";
 import { cn } from "@/lib/cn";
 import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
@@ -471,7 +472,11 @@ export function ProductEditView({ copy, productId }: ProductEditViewProps) {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={image.url}
+                  src={
+                    image.url.startsWith("blob:")
+                      ? image.url
+                      : mediaDisplayUrl(image.url, "card", 80)
+                  }
                   alt=""
                   className="h-full w-full object-cover"
                 />

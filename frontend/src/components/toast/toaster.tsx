@@ -43,7 +43,7 @@ function ToastItemUI({ toast, index }: { toast: ToastItem; index: number }) {
       )}
       role={toast.type === "error" ? "alert" : "status"}
     >
-      <div className="flex w-full items-center gap-3 rounded-full bg-[#1a1a1d] px-3 py-3 shadow-[0_8px_28px_rgb(0_0_0/0.45)]">
+      <div className="flex w-full items-center gap-3 rounded-full border border-ink/10 bg-surface px-3 py-3 text-ink shadow-[0_8px_28px_rgb(0_0_0/0.12)] dark:shadow-[0_8px_28px_rgb(0_0_0/0.45)]">
         <span
           className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
           style={{
@@ -54,7 +54,7 @@ function ToastItemUI({ toast, index }: { toast: ToastItem; index: number }) {
         >
           <Icon className="h-4 w-4" strokeWidth={2.25} />
         </span>
-        <p className="min-w-0 flex-1 text-sm font-medium leading-snug text-ink">
+        <p className="min-w-0 flex-1 text-sm font-medium leading-snug">
           {toast.message}
         </p>
       </div>

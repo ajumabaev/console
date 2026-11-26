@@ -1469,6 +1469,13 @@ def _parse_stored_cart_snapshot(raw: Any) -> dict[str, Any] | None:
         url = str(cover.get("url") or "").strip()
         if url:
             cover_out = {"url": url[:512], "alt": str(cover.get("alt") or name)[:200]}
+            raw_variants = cover.get("variants")
+            if isinstance(raw_variants, dict) and raw_variants:
+                cover_out["variants"] = {
+                    str(k): str(v)[:512]
+                    for k, v in raw_variants.items()
+                    if v and str(k).isdigit()
+                }
     captured_at = str(raw.get("captured_at") or "").strip()[:64] or None
     return {
         "name": name[:200],

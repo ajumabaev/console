@@ -32,6 +32,7 @@ import { formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { useOverflowWheelScroll } from "@/lib/hooks/use-overflow-wheel-scroll";
 import { prepareProductCoverFile } from "@/lib/image-square";
+import { mediaDisplayUrl } from "@/lib/store-media-url";
 import { markQueryCacheStale, QUERY_KEYS } from "@/lib/query-cache";
 import type { ProductStatus } from "@/types/api";
 
@@ -307,7 +308,11 @@ export function ProductCreateView({ copy }: ProductCreateViewProps) {
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={image.url}
+                  src={
+                    image.url.startsWith("blob:")
+                      ? image.url
+                      : mediaDisplayUrl(image.url, "card", 80)
+                  }
                   alt=""
                   className="h-full w-full object-cover"
                 />

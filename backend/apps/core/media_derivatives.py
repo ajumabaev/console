@@ -32,7 +32,7 @@ def variant_urls_from_keys(
     absolute: bool = False,
 ) -> dict[str, str]:
     """Map width string → public URL for each derivative object key."""
-    from config.storage_backends import public_cdn_url, public_object_in_r2
+    from config.storage_backends import public_cdn_url
 
     if not keys:
         return {}
@@ -44,8 +44,12 @@ def variant_urls_from_keys(
         clean = (obj_key or "").strip().lstrip("/")
         if not clean:
             continue
-        if use_r2 and public_object_in_r2(clean):
-            url = public_cdn_url(clean)
+        if use_r2:
+            # Keys come from DB after upload — skip HEAD; CDN 404 only if backfill pending.
+            url = public_cdn_url(clean) or ""
+            if not url:
+                rel = f"{media_prefix}/{clean}"
+                url = f"{origin}{rel}" if absolute and origin else rel
         else:
             rel = f"{media_prefix}/{clean}"
             url = f"{origin}{rel}" if absolute and origin else rel
