@@ -29,6 +29,7 @@ export type ProductRow = {
   status: ProductStatusKey;
   tone: string;
   coverUrl: string | null;
+  coverVariants?: Record<string, string> | null;
 };
 
 export function mapProductRow(item: ProductListItem): ProductRow {
@@ -42,6 +43,7 @@ export function mapProductRow(item: ProductListItem): ProductRow {
     status: mapProductStatus(item.status),
     tone: item.tone || DEFAULT_PRODUCT_TONE,
     coverUrl: item.cover_url?.trim() || null,
+    coverVariants: item.cover_variants ?? null,
   };
 }
 

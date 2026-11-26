@@ -308,9 +308,9 @@ export function OrderDetailView({ order }: { order: Order }) {
                 const slug = orderItemProductHrefKey(item);
                 const canLinkToProduct =
                   slug != null && productLinkable[slug] !== false;
-                const src = mediaUrl(
-                  item.snapshot?.cover ?? (slug ? coverBySlug[slug] : undefined) ?? undefined,
-                );
+                const cover =
+                  item.snapshot?.cover ?? (slug ? coverBySlug[slug] : undefined) ?? undefined;
+                const src = mediaUrl(cover ?? undefined);
                 const details =
                   formatLineItemOptions(item.snapshot?.options_display, item.snapshot?.options, locale) ||
                   [item.snapshot?.color, item.snapshot?.size].filter(Boolean).join(" · ");
@@ -327,8 +327,9 @@ export function OrderDetailView({ order }: { order: Order }) {
                     )}
                   >
                     <ProductImage
-                      src={src}
+                      cover={cover ?? undefined}
                       alt={item.name}
+                      preset="cart"
                       sizes="68px"
                       className="w-[4.25rem] shrink-0 rounded-card"
                     />

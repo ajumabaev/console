@@ -3,6 +3,7 @@ import type { OptionDef, ProductDetail, ProductVariant } from "@/market/lib/cata
 export type GalleryShot = {
   url: string;
   alt: string;
+  variants?: Record<string, string>;
 };
 
 export type OptionSelection = Record<string, string>;
@@ -25,16 +26,24 @@ export function productGallery(product: ProductDetail): GalleryShot[] {
   const seen = new Set<string>();
   const shots: GalleryShot[] = [];
 
-  const push = (url?: string | null, alt?: string | null) => {
+  const push = (
+    url?: string | null,
+    alt?: string | null,
+    variants?: Record<string, string> | null,
+  ) => {
     const next = url?.trim();
     if (!next || seen.has(next)) return;
     seen.add(next);
-    shots.push({ url: next, alt: alt?.trim() || product.name });
+    shots.push({
+      url: next,
+      alt: alt?.trim() || product.name,
+      variants: variants ?? undefined,
+    });
   };
 
-  push(product.cover?.url, product.cover?.alt);
+  push(product.cover?.url, product.cover?.alt, product.cover?.variants);
   for (const image of product.images || []) {
-    push(image.url, image.alt);
+    push(image.url, image.alt, image.variants);
   }
 
   return shots;

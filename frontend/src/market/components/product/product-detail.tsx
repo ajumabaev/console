@@ -184,6 +184,8 @@ export function ProductDetailView({
           sku: variant.sku,
           name: product.name,
           unitPrice: variantUnitPrice(variant, product),
+          cover: product.cover ?? null,
+          categoryName: product.category?.name ?? "",
         });
       });
       trackAddToCart(product.slug, 1);

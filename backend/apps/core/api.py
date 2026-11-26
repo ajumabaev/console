@@ -221,6 +221,34 @@ class PublicCartQtyIn(Schema):
     quantity: int
 
 
+class PublicCartCoverOut(Schema):
+    url: str
+    alt: str = ""
+    variants: dict[str, str] | None = None
+
+
+class PublicCartLineSnapshotOut(Schema):
+    """Frozen catalog fields (hybrid cart — used when line is unavailable)."""
+
+    product_slug: str = ""
+    sku: str = ""
+    name: str = ""
+    category_name: str = ""
+    cover: PublicCartCoverOut | None = None
+    captured_at: str | None = None
+
+
+class PublicCartLineOut(Schema):
+    id: int
+    quantity: int
+    variant_id: int
+    sku: str
+    unavailable: bool
+    product_linkable: bool
+    name: str
+    snapshot: PublicCartLineSnapshotOut | None = None
+
+
 class PublicCheckoutShippingIn(Schema):
     full_name: str
     phone: str

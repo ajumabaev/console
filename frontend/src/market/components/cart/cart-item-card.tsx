@@ -6,7 +6,11 @@ import { ProductImage } from "@/market/components/media/product-image";
 import { QuantityStepper } from "@/market/components/cart/quantity-stepper";
 import { CheckboxButton } from "@/market/components/ui/checkbox";
 import { useLocalizedRouter } from "@/market/components/ui/localized-link";
-import type { CartItem } from "@/market/lib/cart";
+import {
+  cartItemDisplayCover,
+  cartItemDisplayName,
+  type CartItem,
+} from "@/market/lib/cart";
 import { mediaUrl } from "@/market/lib/catalog";
 import { COMMERCE_LOCKED_CLASS } from "@/market/lib/commerce-lock";
 import { cn } from "@/market/lib/cn";
@@ -43,10 +47,15 @@ export function CartItemCard({
   const router = useLocalizedRouter();
   const { formatPrice } = useDisplayCurrency();
   const unavailable = Boolean(item.unavailable);
-  const src = mediaUrl(item.cover ?? undefined);
+  const displayName = cartItemDisplayName(item, t.cartItemUnknown);
+  const coverPayload = cartItemDisplayCover(item);
+  const src = mediaUrl(coverPayload ?? undefined);
   const details = formatLineItemOptions(item.options_display, item.options, locale);
   const price = formatPrice(item.line_total ?? item.line_total_usd, _currency);
-  const canOpen = Boolean(item.product_slug) && !unavailable;
+  const canOpen =
+    item.product_linkable !== false &&
+    Boolean(item.product_slug) &&
+    !unavailable;
 
   const openProduct = () => {
     if (!canOpen || !item.product_slug) return;
@@ -55,8 +64,9 @@ export function CartItemCard({
 
   const warmProduct = () => {
     if (!canOpen || !item.product_slug) return;
-    if (src) warmProductHeroImages([src]);
+    if (coverPayload || src) warmProductHeroImages([coverPayload ?? src]);
     prefetchProductIntent(item.product_slug, {
+      coverMedia: coverPayload ?? undefined,
       coverUrl: src || undefined,
       prefetchRoute: shouldPrefetchStorefrontRoutes() ? (href) => router.prefetch(href) : undefined,
       includeRelated: false,
@@ -79,7 +89,13 @@ export function CartItemCard({
     >
       <div className="flex gap-3.5">
         <div className="relative w-[5.25rem] shrink-0">
-          <ProductImage src={src} alt={item.name} sizes="84px" className="rounded-card" />
+          <ProductImage
+            cover={coverPayload ?? undefined}
+            alt={displayName}
+            preset="cart"
+            sizes="84px"
+            className="rounded-card"
+          />
           <div
             className="absolute left-1.5 top-1.5 z-10"
             onClick={(event) => event.stopPropagation()}
@@ -102,8 +118,13 @@ export function CartItemCard({
                 {price}
               </p>
               <h2 className="font-sans text-[13px] font-medium leading-snug tracking-wide text-muted">
-                {item.name}
+                {displayName}
               </h2>
+              {unavailable ? (
+                <p className="font-sans text-[11px] font-normal tracking-wide text-muted">
+                  {t.cartItemNoLongerAvailable}
+                </p>
+              ) : null}
               {details ? (
                 <ul className="space-y-0.5 pt-0.5">
                   <li className="font-sans text-[12px] font-normal tracking-wide text-muted">{details}</li>

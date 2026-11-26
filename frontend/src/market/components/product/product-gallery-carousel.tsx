@@ -201,6 +201,8 @@ export function ProductGalleryCarousel({
                 {near ? (
                   <Cover
                     src={shot.url}
+                    variants={shot.variants}
+                    preset="pdp"
                     alt={shot.alt}
                     priority={i === index}
                     sizes="100vw"

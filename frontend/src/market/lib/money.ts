@@ -55,8 +55,15 @@ export function normalizeProductDetail(product: ProductDetail): ProductDetail {
 export function normalizeCartItem(item: CartItem): CartItem {
   const unit = readStoreAmount(item.unit_price, item.unit_price_usd);
   const line = readStoreAmount(item.line_total, item.line_total_usd);
+  const snapshot =
+    item.snapshot === null
+      ? null
+      : item.snapshot
+        ? { ...item.snapshot }
+        : undefined;
   return {
     ...item,
+    snapshot,
     unit_price: unit,
     line_total: line,
     unit_price_usd: item.unit_price_usd ?? unit,

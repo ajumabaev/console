@@ -1,6 +1,18 @@
 import { getActiveAccountId, scopedStorageKey } from "@/market/lib/account-local-state";
 import type { MediaPayload } from "@/market/lib/catalog";
 import type { DisplayOption } from "@/market/lib/product";
+
+/** Frozen catalog fields while line is unavailable (hybrid cart). */
+export type CartItemSnapshot = {
+  product_slug?: string;
+  sku?: string;
+  name?: string;
+  category_name?: string;
+  options?: Record<string, string | boolean | number>;
+  options_display?: DisplayOption[];
+  cover?: MediaPayload | null;
+  captured_at?: string | null;
+};
 import { legacyStorageKey } from "@/market/lib/storage-migrate";
 
 export type CartItem = {
@@ -13,6 +25,10 @@ export type CartItem = {
   options_display?: DisplayOption[];
   available: number;
   unavailable?: boolean;
+  /** False when line is frozen or catalog row is gone — do not link to PDP. */
+  product_linkable?: boolean;
+  /** Mirror of frozen row metadata while hybrid line is sellable. */
+  snapshot?: CartItemSnapshot | null;
   name: string;
   product_slug: string;
   unit_price?: string;
@@ -22,6 +38,15 @@ export type CartItem = {
   cover: MediaPayload | null;
   material?: string;
 };
+
+export function cartItemDisplayCover(item: CartItem): MediaPayload | null {
+  return item.cover ?? item.snapshot?.cover ?? null;
+}
+
+export function cartItemDisplayName(item: CartItem, fallback: string): string {
+  const name = (item.name || item.snapshot?.name || "").trim();
+  return name || fallback;
+}
 
 export type CartPayload = {
   currency: string;
@@ -128,6 +153,8 @@ export function applyOptimisticAdd(
     unitPriceUsd?: string;
     cover?: MediaPayload | null;
     available?: number;
+    categoryName?: string;
+    tone?: string;
   },
 ): CartPayload {
   const qty = Math.max(1, Math.floor(input.quantity) || 1);
@@ -144,6 +171,7 @@ export function applyOptimisticAdd(
     quantity: qty,
     sku: input.sku,
     available: input.available ?? 99,
+    product_linkable: true,
     name: input.name,
     product_slug: input.productSlug,
     unit_price: unitStr,
@@ -151,6 +179,15 @@ export function applyOptimisticAdd(
     unit_price_usd: unitStr,
     line_total_usd: lineStr,
     cover: input.cover ?? null,
+    snapshot: {
+      product_slug: input.productSlug,
+      sku: input.sku,
+      name: input.name,
+      category_name: input.categoryName || "",
+      cover: input.cover ?? null,
+      options: {},
+      options_display: [],
+    },
   };
   return withCartTotals(
     { ...cart, currency: input.currency || cart.currency },

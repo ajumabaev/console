@@ -1,10 +1,12 @@
 "use client";
 
 import { cn } from "@/lib/cn";
+import { mediaDisplayUrl, type MediaVariants } from "@/lib/store-media-url";
 
 type ProductCoverThumbProps = {
   name: string;
   coverUrl?: string | null;
+  coverVariants?: MediaVariants | null;
   tone?: string | null;
   className?: string;
 };
@@ -14,10 +16,15 @@ const FALLBACK_TONE = "#71717a";
 export function ProductCoverThumb({
   name,
   coverUrl,
+  coverVariants,
   tone = FALLBACK_TONE,
   className,
 }: ProductCoverThumbProps) {
-  const src = (coverUrl || "").trim();
+  const src = mediaDisplayUrl(
+    { url: (coverUrl || "").trim(), variants: coverVariants ?? undefined },
+    "thumb",
+    72,
+  );
   const initial = (name.trim().slice(0, 1) || "?").toUpperCase();
   const fallbackTone = (tone || "").trim() || FALLBACK_TONE;
 

@@ -5,6 +5,8 @@ export type MediaPayload = {
   width?: number | null;
   height?: number | null;
   alt?: string;
+  /** Pre-generated R2/CDN widths from the backend (96, 192, 384, 1080). */
+  variants?: Record<string, string>;
 } | null;
 
 export type NavCategory = {
@@ -80,6 +82,7 @@ export type ProductImage = {
   width?: number | null;
   height?: number | null;
   alt?: string;
+  variants?: Record<string, string>;
 };
 
 export type ProductDetail = ProductCard & {

@@ -86,6 +86,7 @@ export function CatalogView({
     if (items.length === 0) return;
     for (const product of items.slice(0, 4)) {
       prefetchProductIntent(product.slug, {
+        coverMedia: product.cover,
         coverUrl: mediaUrl(product.cover) || undefined,
         prefetchRoute: routePrefetch ? (href) => router.prefetch(href) : undefined,
         includeRelated: false,

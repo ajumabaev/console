@@ -66,7 +66,7 @@ import {
 import { writeQueryCache } from "@/market/lib/query-cache";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
-import type { CartItem } from "@/market/lib/cart";
+import { cartItemDisplayCover, type CartItem } from "@/market/lib/cart";
 import { usePathname } from "next/navigation";
 
 const PAID_PAYMENT_STATUSES = new Set(["succeeded", "paid", "success"]);
@@ -923,12 +923,13 @@ export function CheckoutView() {
               </h2>
               <div className="mt-5 flex gap-2 overflow-x-auto">
                 {availableItems.map((item, index) => {
-                  const src = mediaUrl(item.cover ?? undefined);
+                  const cover = cartItemDisplayCover(item);
                   return (
                     <ProductImage
                       key={`${item.id}-${index}`}
-                      src={src}
+                      cover={cover ?? undefined}
                       alt={item.name}
+                      preset="cart"
                       sizes="60px"
                       priority
                       className="w-[3.75rem] shrink-0 rounded-card"

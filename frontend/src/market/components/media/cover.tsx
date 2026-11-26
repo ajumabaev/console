@@ -3,6 +3,11 @@
 import Image from "next/image";
 import { useEffect, useState } from "react";
 
+import {
+  mediaDisplayUrl,
+  type MediaSizePreset,
+  type MediaVariants,
+} from "@/lib/store-media-url";
 import { cn } from "@/market/lib/cn";
 import { isStoreMediaPath, toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { isMediaReady, markMediaReady } from "@/market/lib/media-ready";
@@ -19,6 +24,8 @@ export function Cover({
   priority = false,
   quality = 75,
   filtered = false,
+  preset = "card",
+  variants,
 }: {
   src: string;
   alt: string;
@@ -28,19 +35,26 @@ export function Cover({
   quality?: number;
   /** Apply editorial filter (PDP hero only — skip on grid for scroll GPU). */
   filtered?: boolean;
+  preset?: MediaSizePreset;
+  variants?: MediaVariants;
 }) {
-  const storeMedia = isStoreMediaPath(src);
-  const optimized = src && !storeMedia ? toOptimizerSrc(src) : null;
-  const paintSrc = storeMedia ? src : optimized || src || "";
+  const canonical = (src || "").trim();
+  const storeMedia = isStoreMediaPath(canonical);
+  const displaySrc =
+    storeMedia && canonical
+      ? mediaDisplayUrl({ url: canonical, variants }, preset, quality)
+      : canonical;
+  const optimized = canonical && !storeMedia ? toOptimizerSrc(canonical) : null;
+  const paintSrc = storeMedia ? displaySrc || canonical : optimized || canonical || "";
   const sessionReady = Boolean(
-    paintSrc && (isMediaReady(paintSrc) || isMediaReady(src)),
+    paintSrc && (isMediaReady(paintSrc) || isMediaReady(canonical)),
   );
   const [cached, setCached] = useState(sessionReady);
   const [painted, setPainted] = useState(sessionReady);
   const [optimizerFailed, setOptimizerFailed] = useState(false);
 
   useEffect(() => {
-    const ready = isMediaReady(paintSrc) || isMediaReady(src);
+    const ready = isMediaReady(paintSrc) || isMediaReady(canonical);
     if (ready) {
       setCached(true);
       setPainted(true);
@@ -49,15 +63,15 @@ export function Cover({
     setPainted(false);
     setOptimizerFailed(false);
     setCached(false);
-  }, [paintSrc, src]);
+  }, [paintSrc, canonical]);
 
-  if (!src) {
+  if (!canonical) {
     return <div className={cn("h-full w-full bg-surface", className)} aria-hidden />;
   }
 
   const reveal = () => {
     markMediaReady(paintSrc);
-    markMediaReady(src);
+    markMediaReady(canonical);
     setPainted(true);
     setCached(true);
   };
@@ -66,8 +80,8 @@ export function Cover({
   const photoClass = filtered ? "editorial-photo" : undefined;
 
   /** Already decoded this session — skip Next optimizer (avoids new width URL on back-nav). */
-  if (sessionReady || (visible && cached && isMediaReady(src))) {
-    const direct = optimized || src;
+  if (sessionReady || (visible && cached && isMediaReady(canonical))) {
+    const direct = storeMedia ? paintSrc : optimized || canonical;
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
@@ -117,8 +131,8 @@ export function Cover({
       {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        key={src}
-        src={src}
+        key={paintSrc}
+        src={paintSrc || canonical}
         alt={alt}
         decoding="async"
         loading={priority ? "eager" : "lazy"}

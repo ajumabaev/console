@@ -207,12 +207,13 @@ function OrderCard({ order: initial }: { order: Order }) {
           {order.items.length > 0 ? (
             <div className="flex gap-2 overflow-x-auto border-b border-ink/10 py-4">
               {order.items.map((item, index) => {
-                const src = mediaUrl(item.snapshot?.cover ?? undefined);
+                const cover = item.snapshot?.cover ?? undefined;
                 return (
                   <ProductImage
                     key={`${item.sku}-${index}`}
-                    src={src}
+                    cover={cover}
                     alt={item.name}
+                    preset="cart"
                     sizes="60px"
                     className="w-[3.75rem] shrink-0 rounded-card"
                   />

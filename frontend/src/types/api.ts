@@ -571,6 +571,7 @@ export type ProductListItem = {
   description?: string;
   is_featured?: boolean;
   cover_url: string | null;
+  cover_variants?: Record<string, string> | null;
 };
 
 export type ProductDetail = ProductListItem & {
@@ -581,6 +582,7 @@ export type ProductDetail = ProductListItem & {
 export type MediaAssetResponse = {
   id: string;
   url: string;
+  variants?: Record<string, string>;
 };
 
 export type ProductCreateRequest = {

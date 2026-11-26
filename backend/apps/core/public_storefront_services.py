@@ -840,10 +840,19 @@ def _product_is_sellable(product: Product | None) -> bool:
 
 
 def _serialize_cover(product: Product) -> dict[str, Any] | None:
-    url = product_cover_url(product, absolute=True)
-    if not url:
+    from .media_services import serialize_media_asset
+
+    cover = getattr(product, "cover", None)
+    if cover is None:
+        url = product_cover_url(product, absolute=True)
+        if not url:
+            return None
+        return {"url": url, "alt": product.name or ""}
+    data = serialize_media_asset(cover, absolute=True)
+    if not data.get("url"):
         return None
-    return {"url": url, "alt": product.name or ""}
+    data["alt"] = product.name or ""
+    return data
 
 
 def _serialize_market_product_card(product: Product, *, currency: str = "UZS") -> dict[str, Any]:
@@ -1309,8 +1318,15 @@ def _merge_cart_states(target: dict[str, Any], guest: dict[str, Any]) -> dict[st
         existing = by_product.get(product_id)
         if existing is not None:
             existing["quantity"] = int(existing["quantity"]) + quantity
+            guest_snap = _parse_stored_cart_snapshot(row.get("snapshot"))
+            if guest_snap is not None and not existing.get("snapshot"):
+                existing["snapshot"] = guest_snap
             continue
-        by_product[product_id] = {"id": next_id, "product_id": product_id, "quantity": quantity}
+        line: dict[str, Any] = {"id": next_id, "product_id": product_id, "quantity": quantity}
+        guest_snap = _parse_stored_cart_snapshot(row.get("snapshot"))
+        if guest_snap is not None:
+            line["snapshot"] = guest_snap
+        by_product[product_id] = line
         next_id += 1
     items = list(by_product.values())
     for row in items:
@@ -1356,7 +1372,11 @@ def _load_cart_state(
             continue
         if item_id < 1 or product_id < 1 or quantity < 1:
             continue
-        cleaned_items.append({"id": item_id, "product_id": product_id, "quantity": quantity})
+        entry: dict[str, Any] = {"id": item_id, "product_id": product_id, "quantity": quantity}
+        snap = _parse_stored_cart_snapshot(row.get("snapshot"))
+        if snap is not None:
+            entry["snapshot"] = snap
+        cleaned_items.append(entry)
     next_id = data.get("next_item_id")
     try:
         next_item_id = max(int(next_id or 1), 1)
@@ -1436,7 +1456,171 @@ def _open_cart_state(
     return user_state, guest_key, customer_id
 
 
-def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str, Any]:
+def _parse_stored_cart_snapshot(raw: Any) -> dict[str, Any] | None:
+    if not isinstance(raw, dict):
+        return None
+    name = str(raw.get("name") or "").strip()
+    if not name:
+        return None
+    unit_price = str(raw.get("unit_price") or "").strip() or "0.00"
+    cover = raw.get("cover")
+    cover_out: dict[str, str] | None = None
+    if isinstance(cover, dict):
+        url = str(cover.get("url") or "").strip()
+        if url:
+            cover_out = {"url": url[:512], "alt": str(cover.get("alt") or name)[:200]}
+    captured_at = str(raw.get("captured_at") or "").strip()[:64] or None
+    return {
+        "name": name[:200],
+        "sku": str(raw.get("sku") or "").strip()[:64],
+        "product_slug": str(raw.get("product_slug") or "").strip()[:64],
+        "unit_price": unit_price,
+        "cover": cover_out,
+        "category_name": str(raw.get("category_name") or "").strip()[:120],
+        "tone": str(raw.get("tone") or "").strip()[:16],
+        "captured_at": captured_at,
+    }
+
+
+def _build_cart_line_snapshot(product: Product) -> dict[str, Any]:
+    category = product.category
+    return {
+        "name": (product.name or "")[:200],
+        "sku": (product.sku or "")[:64],
+        "product_slug": _product_key(product),
+        "unit_price": _money_fixed(product.price),
+        "cover": _serialize_cover(product),
+        "category_name": ((category.name if category is not None else "") or "")[:120],
+        "tone": (product.tone or "")[:16],
+        "captured_at": iso_dt(utc_now()),
+    }
+
+
+_CART_SNAPSHOT_COMPARE_KEYS = (
+    "name",
+    "sku",
+    "product_slug",
+    "unit_price",
+    "cover",
+    "category_name",
+    "tone",
+)
+
+
+def _snapshot_content_equal(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    for key in _CART_SNAPSHOT_COMPARE_KEYS:
+        if a.get(key) != b.get(key):
+            return False
+    return True
+
+
+def _public_cart_line_snapshot(stored: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "product_slug": str(stored.get("product_slug") or ""),
+        "sku": str(stored.get("sku") or ""),
+        "name": str(stored.get("name") or ""),
+        "category_name": str(stored.get("category_name") or ""),
+        "options": {},
+        "options_display": [],
+        "cover": stored.get("cover"),
+        "captured_at": stored.get("captured_at"),
+    }
+
+
+def _with_api_snapshot(item: dict[str, Any], stored: dict[str, Any] | None) -> dict[str, Any]:
+    if stored is not None:
+        item["snapshot"] = _public_cart_line_snapshot(stored)
+    else:
+        item["snapshot"] = None
+    return item
+
+
+def _touch_cart_row_snapshot(row: dict[str, Any], product: Product) -> bool:
+    snap = _build_cart_line_snapshot(product)
+    prev = row.get("snapshot")
+    if isinstance(prev, dict) and _snapshot_content_equal(prev, snap):
+        return False
+    row["snapshot"] = snap
+    return True
+
+
+def _money_line_from_snapshot(snap: dict[str, Any], qty: int) -> tuple[str, str]:
+    try:
+        unit = Decimal(str(snap.get("unit_price") or "0"))
+    except Exception:
+        unit = ZERO
+    line = (unit * qty).quantize(MONEY_QUANT)
+    unit_s = _money_fixed(unit)
+    return unit_s, _money_fixed(line)
+
+
+def _cart_api_item_from_snapshot(
+    row: dict[str, Any],
+    snap: dict[str, Any],
+    *,
+    qty: int,
+    unavailable: bool,
+    available: int = 0,
+    product_linkable: bool = False,
+) -> dict[str, Any]:
+    item_id = int(row["id"])
+    product_id = int(row["product_id"])
+    unit_s, line_s = _money_line_from_snapshot(snap, qty)
+    return _with_api_snapshot(
+        {
+            "id": item_id,
+            "quantity": qty,
+            "sku": str(snap.get("sku") or ""),
+            "variant_id": product_id,
+            "options": {},
+            "options_display": [],
+            "available": available,
+            "unavailable": unavailable,
+            "product_linkable": product_linkable,
+            "name": str(snap.get("name") or ""),
+            "product_slug": str(snap.get("product_slug") or ""),
+            "unit_price": unit_s,
+            "line_total": line_s,
+            "unit_price_usd": unit_s,
+            "line_total_usd": line_s,
+            "cover": snap.get("cover"),
+            "material": "",
+        },
+        snap,
+    )
+
+
+def _persist_cart_if_snapshots_dirty(
+    store_id: int,
+    state: dict[str, Any],
+    dirty: bool,
+    *,
+    session_key: str = "",
+    customer_id: int | None = None,
+) -> None:
+    if not dirty:
+        return
+    _save_cart_state(store_id, state, session_key=session_key, customer_id=customer_id)
+
+
+def _emit_public_cart(
+    store: Store,
+    state: dict[str, Any],
+    session_key: str,
+    customer_id: int | None,
+) -> tuple[dict[str, Any], str]:
+    payload, dirty = _serialize_cart_from_state(store, state)
+    _persist_cart_if_snapshots_dirty(
+        store.id,
+        state,
+        dirty,
+        session_key=session_key,
+        customer_id=customer_id,
+    )
+    return payload, session_key
+
+
+def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> tuple[dict[str, Any], bool]:
     product_ids = [int(row["product_id"]) for row in state.get("items") or []]
     products: dict[int, Product] = {}
     if product_ids:
@@ -1449,12 +1633,78 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
 
     items_out: list[dict[str, Any]] = []
     subtotal = ZERO
+    snapshots_dirty = False
     for row in state.get("items") or []:
         product = products.get(int(row["product_id"]))
         qty = int(row["quantity"])
         item_id = int(row["id"])
-        if product is None:
+        stored_snap = _parse_stored_cart_snapshot(row.get("snapshot"))
+
+        if product is not None and _product_is_sellable(product):
+            if _touch_cart_row_snapshot(row, product):
+                snapshots_dirty = True
+            available = int(product.stock or 0)
+            unavailable = available < qty
+            unit = product.price
+            line = (unit * qty).quantize(MONEY_QUANT)
+            if not unavailable:
+                subtotal += line
+            unit_s = _money_fixed(unit)
+            line_s = _money_fixed(line)
+            live_snap = _parse_stored_cart_snapshot(row.get("snapshot"))
             items_out.append(
+                _with_api_snapshot(
+                    {
+                        "id": item_id,
+                        "quantity": qty,
+                        "sku": product.sku,
+                        "variant_id": product.id,
+                        "options": {},
+                        "options_display": [],
+                        "available": available,
+                        "unavailable": unavailable,
+                        "product_linkable": True,
+                        "name": product.name,
+                        "product_slug": _product_key(product),
+                        "unit_price": unit_s,
+                        "line_total": line_s,
+                        "unit_price_usd": unit_s,
+                        "line_total_usd": line_s,
+                        "cover": _serialize_cover(product),
+                        "material": "",
+                    },
+                    live_snap,
+                )
+            )
+            continue
+
+        snap = stored_snap
+        if snap is None and product is not None:
+            if _touch_cart_row_snapshot(row, product):
+                snapshots_dirty = True
+            snap = _parse_stored_cart_snapshot(row.get("snapshot")) or _build_cart_line_snapshot(
+                product
+            )
+
+        available = 0
+        if product is not None and product.status == Product.Status.ACTIVE:
+            available = int(product.stock or 0)
+
+        if snap is not None:
+            items_out.append(
+                _cart_api_item_from_snapshot(
+                    row,
+                    snap,
+                    qty=qty,
+                    unavailable=True,
+                    available=available,
+                    product_linkable=False,
+                )
+            )
+            continue
+
+        items_out.append(
+            _with_api_snapshot(
                 {
                     "id": item_id,
                     "quantity": qty,
@@ -1464,44 +1714,18 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
                     "options_display": [],
                     "available": 0,
                     "unavailable": True,
-                    "name": "Unavailable",
-                    "product_slug": str(row["product_id"]),
+                    "product_linkable": False,
+                    "name": "",
+                    "product_slug": "",
                     "unit_price": "0.00",
                     "line_total": "0.00",
                     "unit_price_usd": "0.00",
                     "line_total_usd": "0.00",
                     "cover": None,
                     "material": "",
-                }
+                },
+                None,
             )
-            continue
-
-        sellable = _product_is_sellable(product)
-        available = int(product.stock or 0) if product.status == Product.Status.ACTIVE else 0
-        unavailable = (not sellable) or available < qty or available <= 0
-        unit = product.price
-        line = (unit * qty).quantize(MONEY_QUANT)
-        if not unavailable:
-            subtotal += line
-        items_out.append(
-            {
-                "id": item_id,
-                "quantity": qty,
-                "sku": product.sku,
-                "variant_id": product.id,
-                "options": {},
-                "options_display": [],
-                "available": available,
-                "unavailable": unavailable,
-                "name": product.name,
-                "product_slug": _product_key(product),
-                "unit_price": _money_fixed(unit),
-                "line_total": _money_fixed(line),
-                "unit_price_usd": _money_fixed(unit),
-                "line_total_usd": _money_fixed(line),
-                "cover": _serialize_cover(product),
-                "material": "",
-            }
         )
 
     currency = str(state.get("currency") or store.currency or "UZS").upper()
@@ -1512,7 +1736,7 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
     subtotal_s = _money_fixed(subtotal)
     shipping_s = _money_fixed(shipping)
     total_s = _money_fixed(total)
-    return {
+    payload = {
         "currency": currency,
         "items": items_out,
         "subtotal": subtotal_s,
@@ -1522,6 +1746,7 @@ def _serialize_cart_from_state(store: Store, state: dict[str, Any]) -> dict[str,
         "shipping_usd": shipping_s,
         "total_usd": total_s,
     }
+    return payload, snapshots_dirty
 
 
 def get_public_cart(
@@ -1542,7 +1767,7 @@ def get_public_cart(
     # Persist empty account cart so subsequent requests keep the same owner key.
     if customer_id is not None and not state.get("items"):
         _save_cart_state(store.id, state, customer_id=customer_id)
-    return _serialize_cart_from_state(store, state), key
+    return _emit_public_cart(store, state, key, customer_id)
 
 
 def add_public_cart_item(
@@ -1584,12 +1809,20 @@ def add_public_cart_item(
     if existing is None:
         item_id = int(state["next_item_id"])
         state["next_item_id"] = item_id + 1
-        state["items"].append({"id": item_id, "product_id": product.id, "quantity": new_qty})
+        state["items"].append(
+            {
+                "id": item_id,
+                "product_id": product.id,
+                "quantity": new_qty,
+                "snapshot": _build_cart_line_snapshot(product),
+            }
+        )
     else:
         existing["quantity"] = new_qty
+        _touch_cart_row_snapshot(existing, product)
 
     _save_cart_state(store.id, state, session_key=key, customer_id=customer_id)
-    return _serialize_cart_from_state(store, state), key
+    return _emit_public_cart(store, state, key, customer_id)
 
 
 def set_public_cart_item_quantity(
@@ -1616,7 +1849,7 @@ def set_public_cart_item_quantity(
     if quantity < 1:
         state["items"] = [row for row in state["items"] if int(row["id"]) != int(item_id)]
         _save_cart_state(store.id, state, session_key=key, customer_id=customer_id)
-        return _serialize_cart_from_state(store, state), key
+        return _emit_public_cart(store, state, key, customer_id)
 
     product = (
         Product.objects.filter(store_id=store.id, pk=int(item["product_id"]))
@@ -1630,8 +1863,9 @@ def set_public_cart_item_quantity(
         raise ClientError("OUT_OF_STOCK", "Not enough stock", 409)
 
     item["quantity"] = quantity
+    _touch_cart_row_snapshot(item, product)
     _save_cart_state(store.id, state, session_key=key, customer_id=customer_id)
-    return _serialize_cart_from_state(store, state), key
+    return _emit_public_cart(store, state, key, customer_id)
 
 
 def clear_public_cart(
@@ -1651,7 +1885,7 @@ def clear_public_cart(
     )
     state = _empty_cart_state(currency=store.currency or "UZS")
     _save_cart_state(store.id, state, session_key=key, customer_id=customer_id)
-    return _serialize_cart_from_state(store, state), key
+    return _emit_public_cart(store, state, key, customer_id)
 
 
 def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, Any]:

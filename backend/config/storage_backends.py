@@ -23,7 +23,7 @@ def _s3_common_options() -> dict:
         "file_overwrite": False,
         "default_acl": None,
         "object_parameters": {
-            "CacheControl": "public, max-age=86400, stale-while-revalidate=604800",
+            "CacheControl": "public, max-age=31536000, immutable",
         },
     }
 

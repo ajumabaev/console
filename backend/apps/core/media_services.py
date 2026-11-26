@@ -15,7 +15,7 @@ from .exceptions import ClientError
 from .models import MediaAsset, Product, Store, User
 
 # Product covers stored as 1:1 center crop (market grids + PDP are aspect-square).
-_MAX_COVER_EDGE = 2048
+_MAX_COVER_EDGE = 1200
 
 
 def _read_upload_head(upload: UploadedFile, nbytes: int = 262_144) -> bytes:
@@ -132,11 +132,20 @@ def _square_crop_upload(upload: UploadedFile) -> UploadedFile:
         return upload
 
 
-def serialize_media_asset(asset: MediaAsset) -> dict[str, Any]:
-    return {
+def serialize_media_asset(asset: MediaAsset | None, *, absolute: bool = False) -> dict[str, Any]:
+    from .media_derivatives import media_asset_variant_urls
+
+    if asset is None:
+        return {}
+    url = media_asset_url(asset, absolute=absolute)
+    variants = media_asset_variant_urls(asset, absolute=absolute)
+    payload: dict[str, Any] = {
         "id": str(asset.id),
-        "url": media_asset_url(asset),
+        "url": url,
     }
+    if variants:
+        payload["variants"] = variants
+    return payload
 
 
 def _sha256_upload(upload: UploadedFile) -> str:
@@ -273,7 +282,7 @@ def _assert_safe_upload(upload: UploadedFile) -> None:
 def _prepared_product_cover_upload(upload: UploadedFile) -> UploadedFile:
     """Dashboard sends 1200×1200 squares — skip Pillow when already valid."""
     width, height = read_image_dimensions(upload)
-    if width and height and width == height and max(width, height) <= 2048:
+    if width and height and width == height and max(width, height) <= _MAX_COVER_EDGE:
         return upload
     return _square_crop_upload(upload)
 
@@ -304,6 +313,7 @@ def create_media_from_upload(
             if cleaned_title and duplicate.title != cleaned_title[:128]:
                 duplicate.title = cleaned_title[:128]
                 duplicate.save(update_fields=["title", "updated_at"])
+            _maybe_build_derivatives(duplicate)
             return duplicate
 
     upload_name = (getattr(upload, "name", "") or "").strip()
@@ -331,9 +341,23 @@ def create_media_from_upload(
         if digest and store is not None:
             duplicate = MediaAsset.objects.filter(store_id=store.id, sha256=digest).first()
             if duplicate is not None:
+                _maybe_build_derivatives(duplicate)
                 return duplicate
         raise
+    _maybe_build_derivatives(asset)
     return asset
+
+
+def _maybe_build_derivatives(asset: MediaAsset) -> None:
+    from .media_derivatives import ensure_media_derivatives
+    from .models import MediaKind
+
+    if asset.kind != MediaKind.IMAGE or not asset.file:
+        return
+    try:
+        ensure_media_derivatives(asset)
+    except Exception:
+        pass
 
 
 @transaction.atomic

@@ -10,7 +10,7 @@ from django.db.models import Count, Q, QuerySet
 from django.utils.text import slugify
 
 from .exceptions import ClientError
-from .media_services import attach_product_cover, product_cover_url
+from .media_services import attach_product_cover, product_cover_url, serialize_media_asset
 from .models import Category, Product, Store
 from .money import money_str, parse_money
 from .pagination import list_envelope, paginate_queryset
@@ -85,8 +85,13 @@ def serialize_category_detail(cat: Category, *, products_count: int) -> dict[str
 
 
 def serialize_product_list(product: Product) -> dict[str, Any]:
-    cover = product_cover_url(product)
-    return {
+    cover_media = (
+        serialize_media_asset(product.cover, absolute=True)
+        if product.cover_id and getattr(product, "cover", None)
+        else {}
+    )
+    cover = (cover_media.get("url") or "").strip() or product_cover_url(product)
+    row: dict[str, Any] = {
         "id": product.id,
         "name": product.name,
         "sku": product.sku,
@@ -101,6 +106,10 @@ def serialize_product_list(product: Product) -> dict[str, Any]:
         "is_featured": bool(product.is_featured),
         "cover_url": cover or None,
     }
+    variants = cover_media.get("variants")
+    if variants:
+        row["cover_variants"] = variants
+    return row
 
 
 def serialize_product_detail(product: Product) -> dict[str, Any]:

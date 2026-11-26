@@ -78,6 +78,8 @@ class MediaAsset(models.Model):
     size_bytes = models.PositiveBigIntegerField(default=0)
     width = models.PositiveIntegerField(null=True, blank=True)
     height = models.PositiveIntegerField(null=True, blank=True)
+    # Width-keyed derivative object keys, e.g. {"96": "library/..._w96.webp"}.
+    derivative_keys = models.JSONField(default=dict, blank=True)
     is_validated = models.BooleanField(default=False, db_index=True)
     uploaded_by = models.ForeignKey(
         "User",

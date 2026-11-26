@@ -24,11 +24,11 @@ export function ProductCard({
   const router = useLocalizedRouter();
   const routePrefetch = shouldPrefetchStorefrontRoutes();
   const rootRef = useRef<HTMLElement>(null);
-  const src = mediaUrl(product.cover);
+  const cover = product.cover;
   const warmedRef = useRef(false);
 
   const warmHero = () => {
-    if (src) warmProductHeroImages([src]);
+    if (cover) warmProductHeroImages([cover]);
   };
 
   const warmIntent = (includeRelated: boolean) => {
@@ -36,7 +36,8 @@ export function ProductCard({
     if (warmedRef.current) return;
     warmedRef.current = true;
     prefetchProductIntent(product.slug, {
-      coverUrl: src || undefined,
+      coverUrl: mediaUrl(cover) || undefined,
+      coverMedia: cover || undefined,
       prefetchRoute: routePrefetch ? (href) => router.prefetch(href) : undefined,
       includeRelated: routePrefetch ? includeRelated : false,
     });
@@ -63,8 +64,9 @@ export function ProductCard({
         prefetch={routePrefetch}
       >
         <ProductImage
-          src={src}
+          cover={cover ?? undefined}
           alt={product.name}
+          preset="card"
           sizes="(min-width: 768px) 30vw, 50vw"
           quality={75}
           className="rounded-card"

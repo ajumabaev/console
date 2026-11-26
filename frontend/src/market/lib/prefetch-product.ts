@@ -1,10 +1,15 @@
 "use client";
 
 import { browserApiPath } from "@/market/lib/api-path";
-import { mediaUrl, type ProductCard, type ProductDetail } from "@/market/lib/catalog";
+import {
+  MEDIA_WIDTH,
+  pickStoreMediaUrl,
+  storeMediaObjectKey,
+} from "@/lib/store-media-url";
+import { mediaUrl, type MediaPayload, type ProductCard, type ProductDetail } from "@/market/lib/catalog";
 import { getCurrentLocale } from "@/market/lib/locale-preference";
 import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
-import { toOptimizerSrc } from "@/market/lib/media-optimizer";
+import { isStoreMediaPath, toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { markMediaReady } from "@/market/lib/media-ready";
 import { touchBoundedSet } from "@/market/lib/bounded-set";
 import { isTelegramMobileWebView, shouldPrefetchStorefrontRoutes } from "@/market/lib/mobile-webview";
@@ -152,30 +157,53 @@ function loadWarmBitmap(href: string, opts: { priority?: boolean; onReady: () =>
   });
 }
 
-/** Warm PDP-sized optimizer URLs so Cover doesn't cold-start on navigate. */
-function warmImage(url: string, opts?: { priority?: boolean }): void {
-  if (typeof window === "undefined") return;
-  const src = url.trim();
-  if (!src) return;
+type WarmMediaInput = string | MediaPayload | null | undefined;
 
-  const path = mediaPath(src);
-  const key = path || src;
+function canonicalMediaUrl(media: WarmMediaInput): string {
+  if (!media) return "";
+  if (typeof media === "object" && media && "url" in media) {
+    return mediaUrl(media);
+  }
+  return String(media).trim();
+}
+
+function warmHref(media: WarmMediaInput, width: number): string {
+  if (!media) return "";
+  if (typeof media === "object" && media && media.url) {
+    return pickStoreMediaUrl(mediaUrl(media), media.variants, width, PDP_IMAGE_QUALITY);
+  }
+  return pickStoreMediaUrl(canonicalMediaUrl(media), undefined, width, PDP_IMAGE_QUALITY);
+}
+
+/** Warm resized store CDN URLs (or Next for demo externals) before navigate. */
+function warmImage(media: WarmMediaInput, opts?: { priority?: boolean; width?: number }): void {
+  if (typeof window === "undefined") return;
+  const canonical = canonicalMediaUrl(media);
+  if (!canonical) return;
+
+  const path = mediaPath(canonical);
+  const key = storeMediaObjectKey(canonical) || path || canonical;
   const prio = Boolean(opts?.priority);
-  const warmKey = `${key}:${prio ? "hi" : "lo"}`;
+  const warmKey = `${key}:${prio ? "hi" : "lo"}:${opts?.width ?? "auto"}`;
   if (warmedImageKeys.has(warmKey) && !prio) return;
   touchBoundedSet(warmedImageKeys, warmKey, MAX_WARM_KEYS);
-  if (prio) touchBoundedSet(warmedImageKeys, `${key}:lo`, MAX_WARM_KEYS);
+  if (prio) touchBoundedSet(warmedImageKeys, `${key}:lo:auto`, MAX_WARM_KEYS);
 
   const onReady = () => {
-    markMediaReady(path || src);
-    markMediaReady(src);
+    markMediaReady(canonical);
   };
 
   try {
-    if (path) {
-      const widths = prio
+    const store = isStoreMediaPath(canonical);
+    const widths = opts?.width
+      ? [opts.width]
+      : prio
         ? [PDP_IMAGE_WIDTH_SCROLL, PDP_IMAGE_WIDTH_PRIORITY]
-        : [PDP_IMAGE_WIDTH_SCROLL];
+        : store
+          ? [MEDIA_WIDTH.card]
+          : [PDP_IMAGE_WIDTH_SCROLL];
+
+    if (path && !store) {
       for (const w of widths) {
         const href = nextImageHref(path, w);
         loadWarmBitmap(href, { priority: prio && w === PDP_IMAGE_WIDTH_PRIORITY, onReady });
@@ -184,7 +212,12 @@ function warmImage(url: string, opts?: { priority?: boolean }): void {
       return;
     }
 
-    loadWarmBitmap(src, { priority: prio, onReady });
+    for (const w of widths) {
+      const href = warmHref(media, w);
+      if (!href) continue;
+      loadWarmBitmap(href, { priority: prio && w === PDP_IMAGE_WIDTH_PRIORITY, onReady });
+      if (prio && w === PDP_IMAGE_WIDTH_PRIORITY) ensureImagePreload(href);
+    }
   } catch {
     /* ignore */
   }
@@ -198,22 +231,24 @@ export function productRelatedCacheKey(locale: string, slug: string) {
   return `product:related:${locale}:${slug}`;
 }
 
-function uniqueUrls(urls: Array<string | null | undefined>): string[] {
-  const out: string[] = [];
+function uniqueMedia(items: Array<WarmMediaInput>): WarmMediaInput[] {
+  const out: WarmMediaInput[] = [];
   const seen = new Set<string>();
-  for (const raw of urls) {
-    const url = (raw || "").trim();
-    if (!url || seen.has(url)) continue;
-    seen.add(url);
-    out.push(url);
+  for (const raw of items) {
+    const url = canonicalMediaUrl(raw);
+    if (!url) continue;
+    const key = storeMediaObjectKey(url) || url;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(raw ?? url);
   }
   return out;
 }
 
 /** Warm the #1 hero at PDP Cover sizes (call on card hover / tap). Optional 2nd quietly. */
-export function warmProductHeroImages(urls: Array<string | null | undefined>): void {
-  const list = uniqueUrls(urls).slice(0, PDP_IMAGE_LIMIT);
-  list.forEach((url, i) => warmImage(url, { priority: i === 0 }));
+export function warmProductHeroImages(items: Array<WarmMediaInput>): void {
+  const list = uniqueMedia(items).slice(0, PDP_IMAGE_LIMIT);
+  list.forEach((media, i) => warmImage(media, { priority: i === 0 }));
 }
 
 /**
@@ -221,11 +256,11 @@ export function warmProductHeroImages(urls: Array<string | null | undefined>): v
  * Default window = current, ±1 (seamless swipe), plus +2 ahead (quiet look-ahead).
  */
 export function warmGalleryAround(
-  urls: Array<string | null | undefined>,
+  urls: Array<WarmMediaInput>,
   index: number,
   opts?: { ahead?: number; behind?: number },
 ): void {
-  const list = uniqueUrls(urls);
+  const list = uniqueMedia(urls);
   const n = list.length;
   if (n === 0) return;
   const ahead = Math.max(0, opts?.ahead ?? 2);
@@ -244,8 +279,8 @@ export function warmGalleryAround(
   for (const idx of order) {
     if (seen.has(idx)) continue;
     seen.add(idx);
-    const url = list[idx];
-    if (url) warmImage(url, { priority: idx === i });
+    const media = list[idx];
+    if (media) warmImage(media, { priority: idx === i, width: PDP_IMAGE_WIDTH_PRIORITY });
   }
 }
 
@@ -256,10 +291,10 @@ export function isGallerySlideNear(i: number, index: number, count: number, radi
   return Math.abs(i - index) <= radius;
 }
 
-function uniqueImageUrls(product: ProductDetail): string[] {
-  return uniqueUrls([
-    mediaUrl(product.cover) || null,
-    ...(product.images || []).map((image) => image?.url),
+function uniqueImageMedia(product: ProductDetail): WarmMediaInput[] {
+  return uniqueMedia([
+    product.cover,
+    ...(product.images || []).map((image) => image ?? null),
   ]);
 }
 
@@ -268,6 +303,7 @@ export function prefetchProductIntent(
   slug: string,
   opts?: {
     coverUrl?: string;
+    coverMedia?: MediaPayload | null;
     prefetchRoute?: (href: string) => void;
     /** Skip related warm (scroll IO); keep for hover/tap. */
     includeRelated?: boolean;
@@ -293,10 +329,11 @@ export function prefetchProductIntent(
   }
 
   // Cover from the card is the #1 hero — warm PDP sizes immediately (not card 50vw/q75).
-  if (opts?.coverUrl) warmImage(opts.coverUrl, { priority: true });
+  const warmCover = opts?.coverMedia ?? opts?.coverUrl ?? null;
+  if (warmCover) warmImage(warmCover, { priority: true });
 
   const detailKey = productDetailCacheKey(locale, key);
-  const listCover = (opts?.coverUrl || "").trim();
+  const listCover = canonicalMediaUrl(warmCover);
   if (listCover) {
     const cachedDetail = peekQueryCache<ProductDetail>(detailKey);
     const cachedCover = mediaUrl(cachedDetail?.cover);
@@ -326,7 +363,7 @@ export function prefetchProductIntent(
         if (!res.ok) throw new Error(String(res.status));
         return res.json() as Promise<ProductDetail>;
       });
-      const urls = uniqueImageUrls(product).slice(0, PDP_IMAGE_LIMIT);
+      const urls = uniqueImageMedia(product).slice(0, PDP_IMAGE_LIMIT);
       urls.forEach((url, i) => warmImage(url, { priority: i === 0 }));
     } catch {
       warmedApis.delete(routeKey);

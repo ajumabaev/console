@@ -487,6 +487,7 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                         <ProductCoverThumb
                           name={row.name}
                           coverUrl={row.coverUrl}
+                          coverVariants={row.coverVariants}
                           tone={row.tone}
                         />
                         <span className="min-w-0 truncate">{row.name}</span>
@@ -598,6 +599,7 @@ export function ProductsView({ copy, locale, initialTab }: ProductsViewProps) {
                             <ProductCoverThumb
                               name={row.name}
                               coverUrl={row.coverUrl}
+                              coverVariants={row.coverVariants}
                               tone={row.tone}
                             />
                             <p className="min-w-0 truncate text-sm font-medium text-ink">

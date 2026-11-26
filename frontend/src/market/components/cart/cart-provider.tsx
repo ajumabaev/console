@@ -36,11 +36,20 @@ import { normalizeCartPayload } from "@/market/lib/money";
 import { invalidateCatalogCache } from "@/market/lib/cache-invalidation";
 import { isCheckoutFlowLock } from "@/market/lib/checkout-flow";
 import { stripLocale } from "@/market/lib/i18n/locale";
+import type { MediaPayload } from "@/market/lib/catalog";
 
 /** Idle before syncing coalesced intents to the backend. */
 const SYNC_IDLE_MS = 700;
 
-type AddMeta = { productSlug?: string; sku?: string; name?: string; unitPrice?: string; unitPriceUsd?: string };
+type AddMeta = {
+  productSlug?: string;
+  sku?: string;
+  name?: string;
+  unitPrice?: string;
+  unitPriceUsd?: string;
+  cover?: MediaPayload | null;
+  categoryName?: string;
+};
 
 type CartContextValue = {
   cart: CartPayload;
@@ -113,6 +122,8 @@ function withPendingOverlays(
       productSlug: add.meta?.productSlug || "",
       sku: add.meta?.sku || "",
       unitPrice: add.meta?.unitPrice || add.meta?.unitPriceUsd || "0",
+      cover: add.meta?.cover,
+      categoryName: add.meta?.categoryName,
     });
   }
   return next;
@@ -517,6 +528,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
               productSlug: pending.meta?.productSlug || meta?.productSlug || "",
               sku: pending.meta?.sku || meta?.sku || "",
               unitPrice: pending.meta?.unitPrice || meta?.unitPrice || pending.meta?.unitPriceUsd || meta?.unitPriceUsd || "0",
+              cover: pending.meta?.cover ?? meta?.cover,
+              categoryName: pending.meta?.categoryName ?? meta?.categoryName,
             }),
           );
         }
@@ -543,6 +556,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
           productSlug: meta?.productSlug || "",
           sku: meta?.sku || "",
           unitPrice: meta?.unitPrice || meta?.unitPriceUsd || "0",
+          cover: meta?.cover,
+          categoryName: meta?.categoryName,
         }),
       );
       scheduleFlush();
