@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useStorefrontPath } from "@/market/lib/use-storefront-path";
 import { CustomerFrozenBanner } from "@/market/components/layout/customer-frozen-banner";
@@ -67,15 +67,48 @@ export function ShopChrome({
       <DevSkeletonGate>{children}</DevSkeletonGate>
       {showBottomNav ? (
         <>
-          {/* In-flow twin of the fixed pill — height synced via ResizeObserver on the nav. */}
-          <div
-            aria-hidden
-            className="pointer-events-none w-full shrink-0 select-none"
-            style={{ height: "var(--bottom-nav-h)", minHeight: "var(--bottom-nav-h)" }}
-          />
+          <BottomNavSpacer />
           <MobileBottomNav />
         </>
       ) : null}
     </>
+  );
+}
+
+/**
+ * In-flow twin of the fixed pill. Takes space only when the page is taller than the
+ * viewport, so short pages don't get an empty band under their content.
+ */
+function BottomNavSpacer() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [needed, setNeeded] = useState(false);
+
+  useEffect(() => {
+    const measure = () => {
+      const el = ref.current;
+      if (!el) return;
+      // Spacer top = end of the page content; its own height does not move it, so no feedback loop.
+      const contentBottom = el.getBoundingClientRect().top + window.scrollY;
+      setNeeded(contentBottom > window.innerHeight);
+    };
+    measure();
+    // `.market-root` has no fixed height, so it tracks content size (body is pinned to 100% in TG).
+    const root = (document.querySelector(".market-root") as HTMLElement | null) || document.body;
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    ro?.observe(root);
+    window.addEventListener("resize", measure);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className="pointer-events-none w-full shrink-0 select-none"
+      style={needed ? { height: "var(--bottom-nav-h)", minHeight: "var(--bottom-nav-h)" } : { height: 0 }}
+    />
   );
 }
