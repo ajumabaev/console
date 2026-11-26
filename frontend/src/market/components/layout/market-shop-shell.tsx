@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
 import { AuthProvider } from "@/market/components/auth/auth-provider";
 import { CartProvider } from "@/market/components/cart/cart-provider";
@@ -8,6 +8,7 @@ import { CurrencyCartSync } from "@/market/components/cart/currency-cart-sync";
 import { DrawerProvider } from "@/market/components/drawers/drawer-provider";
 import { LocaleProvider } from "@/market/components/locale-provider";
 import { ChunkReloadOverlay } from "@/market/components/layout/chunk-reload-overlay";
+import { QueryCacheHydrator } from "@/market/components/layout/query-cache-hydrator";
 import { MarketChunkRecovery } from "@/market/components/layout/market-chunk-recovery";
 import { SiteShell } from "@/market/components/layout/site-shell";
 import { SiteConfigLoader } from "@/market/components/site-config-loader";
@@ -18,8 +19,6 @@ import { ToastProvider } from "@/market/components/toast/toast-provider";
 import type { ContactChannels } from "@/market/lib/contact";
 import type { FxRates } from "@/market/lib/format";
 import type { PaymentMethodAvailability } from "@/market/lib/payment-methods";
-import { hydratePersistedQueryCache } from "@/market/lib/query-cache";
-
 export type MarketShopShellProps = {
   storeSlug: string;
   children: ReactNode;
@@ -47,14 +46,11 @@ export function MarketShopShell({
   media,
   ...config
 }: MarketShopShellProps) {
-  // After hydration only — restoring during render would diverge from the server tree.
-  useEffect(() => {
-    hydratePersistedQueryCache();
-  }, []);
-
   return (
     <div className="market-root">
       <StoreSlugProvider slug={storeSlug}>
+        {/* First sibling: restores the persisted query cache before pages' layout effects. */}
+        <QueryCacheHydrator />
         <LocaleProvider>
           <SiteConfigProvider {...config}>
             <SiteConfigLoader />

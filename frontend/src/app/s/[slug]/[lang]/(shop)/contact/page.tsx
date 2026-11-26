@@ -29,12 +29,12 @@ export async function generateMetadata({
 export default async function ContactPage({
   params,
 }: {
-  params: Promise<{ lang: string }>;
+  params: Promise<{ slug: string; lang: string }>;
 }) {
-  const { lang } = await params;
+  const { slug, lang } = await params;
   if (!isLocale(lang)) notFound();
   const t = dictionaries[lang];
-  const config = await getPublicConfig(lang);
+  const config = await getPublicConfig(lang, slug);
   const contact = contactFromCopy(config.copy || {});
 
   return (

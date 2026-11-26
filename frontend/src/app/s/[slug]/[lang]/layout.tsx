@@ -3,7 +3,14 @@ import type { ReactNode } from "react";
 
 import { isLocale } from "@/market/lib/i18n/locale";
 
-export const dynamic = "force-dynamic";
+/**
+ * Store routes are prerendered on demand (ISR) and cached, so soft navigations and
+ * prefetch get a ready RSC payload instead of a per-request server render.
+ * Pages here must not read cookies()/headers()/searchParams on the server.
+ */
+export function generateStaticParams() {
+  return [];
+}
 
 export default async function StoreLangLayout({
   children,

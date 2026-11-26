@@ -12,7 +12,7 @@ import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
 import { isStoreMediaPath, toOptimizerSrc } from "@/market/lib/media-optimizer";
 import { markMediaReady } from "@/market/lib/media-ready";
 import { touchBoundedSet } from "@/market/lib/bounded-set";
-import { isTelegramMobileWebView, shouldPrefetchAllRoutes } from "@/market/lib/mobile-webview";
+import { isTelegramMobileWebView } from "@/market/lib/mobile-webview";
 import {
   fetchQueryCache,
   invalidateQueryCache,
@@ -319,12 +319,11 @@ export function prefetchProductIntent(
 
   if (!warmedRoutes.has(routeKey)) {
     touchBoundedSet(warmedRoutes, routeKey, MAX_WARM_KEYS);
-    if (shouldPrefetchAllRoutes()) {
-      try {
-        opts?.prefetchRoute?.(`/product/${key}`);
-      } catch {
-        warmedRoutes.delete(routeKey);
-      }
+    // Scheduler (prefetch-scheduler.ts) owns concurrency / WebView limits.
+    try {
+      opts?.prefetchRoute?.(`/product/${key}`);
+    } catch {
+      warmedRoutes.delete(routeKey);
     }
   }
 

@@ -105,13 +105,16 @@ export async function warmAppData(locale: string, opts?: WarmOpts) {
   const [navResult] = await warmNavAndHome(locale);
 
   if (light) {
+    // Light mode: one request group at a time, but start soon — orders/search tabs must not
+    // wait for a long idle or the first tap shows a skeleton.
     const deferSecondary = () => {
-      void warmSearch(locale);
-      void warmOrders(opts?.userId != null ? String(opts.userId) : getActiveAccountId());
+      void warmOrders(opts?.userId != null ? String(opts.userId) : getActiveAccountId()).then(() =>
+        warmSearch(locale),
+      );
     };
     const ric = window.requestIdleCallback?.bind(window);
-    if (ric) ric(deferSecondary, { timeout: 8000 });
-    else window.setTimeout(deferSecondary, 2500);
+    if (ric) ric(deferSecondary, { timeout: 1500 });
+    else window.setTimeout(deferSecondary, 800);
     return;
   }
 

@@ -29,6 +29,12 @@ function prefetchForcedOff(): boolean {
   return forced === "0" || forced === "false";
 }
 
+/** Master switch: `NEXT_PUBLIC_STOREFRONT_PREFETCH=0` disables all storefront route prefetch. */
+export function isStorefrontPrefetchEnabled(): boolean {
+  if (typeof window === "undefined") return false;
+  return !prefetchForcedOff();
+}
+
 /**
  * Viewport / bulk RSC prefetch (every visible Link, product cards, categories).
  * Disabled in embedded WebViews — parallel flight requests OOM / hang TG Android.

@@ -7,8 +7,6 @@ import { dictionaries } from "@/market/lib/i18n";
 import { isLocale } from "@/market/lib/i18n/locale";
 import { languageAlternates } from "@/market/lib/seo";
 
-export const dynamic = "force-dynamic";
-
 export async function generateMetadata({
   params,
 }: {

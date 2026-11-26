@@ -90,7 +90,28 @@
 		}
 	}
 
-	# Storefront HTML — avoid edge-cache of RSC/document (stale chunk URLs in TG WebView).
+	# Storefront RSC (soft-nav / prefetch `?_rsc=`): browser-private short reuse so prefetched
+	# payloads are not re-downloaded on tap; never shared/edge-cached (`private`).
+	@storefront_rsc {
+		path /s/*
+		query _rsc=*
+	}
+	handle @storefront_rsc {
+		header Cache-Control "private, max-age=60, stale-while-revalidate=600"
+		header -X-Frame-Options
+		reverse_proxy frontend:3000 {
+			header_up Host {host}
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 60s
+			}
+		}
+	}
+
+	# Storefront HTML — avoid edge-cache of the document (stale chunk URLs in TG WebView).
 	@storefront path /s/*
 	handle @storefront {
 		header Cache-Control "private, no-store, max-age=0, must-revalidate"

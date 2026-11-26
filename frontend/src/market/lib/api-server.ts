@@ -53,6 +53,30 @@ export async function serverFetch<T>(
   return res.json() as Promise<T>;
 }
 
+/** Public store config is shared by every visitor: cache it so store routes can be ISR (static). */
+const PUBLIC_CONFIG_REVALIDATE_S = 30;
+
+export function publicConfigCacheTag(storeSlug: string): string {
+  return `store-config:${storeSlug.trim().toLowerCase()}`;
+}
+
+async function serverFetchCached<T>(
+  path: string,
+  locale: Locale,
+  storeSlug: string,
+  revalidate: number,
+): Promise<T> {
+  const slug = storeSlug.trim().toLowerCase();
+  const res = await fetch(apiUrl(path, slug), {
+    headers: localeHeaders(locale, slug),
+    next: { revalidate, tags: [publicConfigCacheTag(slug)] },
+  });
+  if (!res.ok) {
+    throw new Error(`API ${res.status} ${path}`);
+  }
+  return res.json() as Promise<T>;
+}
+
 export async function serverFetchQuiet<T>(
   path: string,
   locale: Locale,
@@ -69,17 +93,26 @@ export async function serverFetchQuiet<T>(
 /** Deduped within a single RSC request (layout + page + metadata). */
 export const getPublicConfig = cache(
   async (locale: Locale, storeSlug?: string | null): Promise<PublicConfig> => {
-    const slug = storeSlug ?? (await getServerStoreSlug());
-    return serverFetchQuiet<PublicConfig>(
-      `/public/config`,
+    const fallback: PublicConfig = {
       locale,
-      {
+      default_currency: "USD",
+      maintenance: false,
+      copy: {},
+    };
+    // Explicit slug (route param) keeps the page static; the header fallback makes it dynamic.
+    const slug = storeSlug ?? (await getServerStoreSlug());
+    if (!slug) {
+      return serverFetchQuiet<PublicConfig>(`/public/config`, locale, fallback, slug);
+    }
+    try {
+      return await serverFetchCached<PublicConfig>(
+        `/public/config`,
         locale,
-        default_currency: "USD",
-        maintenance: false,
-        copy: {},
-      },
-      slug,
-    );
+        slug,
+        PUBLIC_CONFIG_REVALIDATE_S,
+      );
+    } catch {
+      return fallback;
+    }
   },
 );

@@ -4,6 +4,7 @@ import { useCallback, useEffect } from "react";
 import { notFound, useParams } from "next/navigation";
 
 import { ProductDetailView } from "@/market/components/product/product-detail";
+import { ProductPreviewView } from "@/market/components/product/product-preview-view";
 import { QueryErrorView } from "@/market/components/ui/query-error-view";
 import { ProductPageSkeleton } from "@/market/components/ui/skeleton";
 import { apiFetch, ClientApiError } from "@/market/lib/api";
@@ -12,6 +13,7 @@ import { normalizeProductDetail } from "@/market/lib/money";
 import { useCachedQuery } from "@/market/lib/hooks/use-cached-query";
 import { RELATED_PAGE_SIZE } from "@/market/lib/product-constants";
 import { productDetailCacheKey, productRelatedCacheKey } from "@/market/lib/prefetch-product";
+import { peekProductPreview } from "@/market/lib/product-preview";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
@@ -70,7 +72,9 @@ export function ProductPageClient({ slug: slugProp }: { slug?: string }) {
   }
 
   if (loading && !product) {
-    return <ProductPageSkeleton />;
+    // Opened from a list card: paint cover/price/title now, skeleton only for the rest.
+    const preview = peekProductPreview(locale, slug);
+    return preview ? <ProductPreviewView card={preview} /> : <ProductPageSkeleton />;
   }
 
   if (!product) {

@@ -62,7 +62,8 @@ const nextConfig: NextConfig = {
     // (client query cache revalidates data in the background).
     staleTimes: {
       dynamic: 600,
-      static: 300,
+      // Store tree is ISR: a prefetched page stays valid for the whole session window.
+      static: 600,
     },
   },
   // Avoid packing webpack cache to disk in Docker — SIGKILL on restart

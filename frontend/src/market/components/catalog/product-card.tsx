@@ -9,6 +9,7 @@ import { mediaUrl, type ProductCard as ProductCardData } from "@/market/lib/cata
 import { shouldPrefetchAllRoutes } from "@/market/lib/mobile-webview";
 import { observeProductPrefetch, prefetchProductIntent, warmProductHeroImages } from "@/market/lib/prefetch-product";
 import { productListPrice } from "@/market/lib/money";
+import { rememberProductPreview } from "@/market/lib/product-preview";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
 export function ProductCard({
@@ -33,12 +34,14 @@ export function ProductCard({
 
   const warmIntent = (includeRelated: boolean) => {
     warmHero();
+    rememberProductPreview(product);
     if (warmedRef.current) return;
     warmedRef.current = true;
     prefetchProductIntent(product.slug, {
       coverUrl: mediaUrl(cover) || undefined,
       coverMedia: cover || undefined,
-      prefetchRoute: routePrefetch ? (href) => router.prefetch(href) : undefined,
+      // Scheduler decides: tap/hover → immediate, viewport → idle queue (browsers only).
+      prefetchRoute: (href) => router.prefetch(href, includeRelated ? "intent" : "card"),
       includeRelated: routePrefetch ? includeRelated : false,
     });
   };
@@ -61,7 +64,6 @@ export function ProductCard({
       <LocalizedLink
         href={`/product/${product.slug}`}
         className="block min-w-0"
-        prefetch={routePrefetch}
       >
         <ProductImage
           cover={cover ?? undefined}
