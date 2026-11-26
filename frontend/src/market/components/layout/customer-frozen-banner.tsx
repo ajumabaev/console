@@ -11,7 +11,7 @@ export function CustomerFrozenBanner() {
 
   return (
     <p
-      className="shrink-0 border-b border-ink/10 bg-inset px-4 py-2 text-center font-sans text-[12px] tracking-wide text-muted"
+      className="shrink-0 border-b border-ink/10 bg-inset px-4 py-2 text-center font-sans text-[12px] tracking-meta text-muted"
       role="status"
     >
       {dictionaries[locale].customerFrozenBanner}

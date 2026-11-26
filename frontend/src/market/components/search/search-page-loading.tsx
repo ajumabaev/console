@@ -60,8 +60,8 @@ export function SearchPageLoading() {
             spellCheck={false}
             aria-label={t.searchPlaceholder}
             className={cn(
-              "h-12 w-full appearance-none rounded-full border-0 bg-stone px-11 py-0",
-              "font-sans text-[14px] font-normal tracking-wide text-ink outline-none",
+              "h-12 w-full appearance-none rounded-full border-0 bg-[var(--card-bg)] px-11 py-0 sb-elev-card",
+              "font-sans text-[14px] font-normal tracking-body text-ink outline-none",
               "placeholder:text-muted",
               filled ? "pr-11" : "pr-4",
             )}
@@ -71,7 +71,7 @@ export function SearchPageLoading() {
             <button
               type="button"
               aria-label={t.closeDrawer}
-              className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-cream hover:text-ink"
+              className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted  "
               onClick={() => {
                 setDraft("");
                 inputRef.current?.focus();

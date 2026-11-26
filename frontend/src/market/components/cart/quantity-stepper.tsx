@@ -57,7 +57,7 @@ export function QuantityStepper({
   return (
     <div
       className={cn(
-        "inline-flex h-9 items-center overflow-hidden rounded-full border border-ink/10 bg-surface",
+        "inline-flex h-9 items-center overflow-hidden rounded-full bg-cream",
         disabled && "pointer-events-none opacity-40",
         className,
       )}
@@ -67,20 +67,20 @@ export function QuantityStepper({
         aria-label={showTrash ? "Remove" : "Decrease"}
         className={cn(
           "inline-flex h-full w-8 items-center justify-center transition-colors",
-          showTrash ? "text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]" : "text-ink hover:bg-stone/80",
+          showTrash ? "text-[var(--danger)] " : "text-ink ",
         )}
         disabled={disabled || display <= min}
         onClick={() => commit(display - 1)}
       >
         {showTrash ? <Trash weight="bold" size={14} /> : <Minus weight="bold" size={14} />}
       </button>
-      <span className="min-w-7 text-center font-sans text-[13px] font-semibold tabular-nums tracking-wide text-ink">
+      <span className="min-w-7 text-center font-sans text-[13px] font-semibold tabular-nums tracking-body text-ink">
         {display}
       </span>
       <button
         type="button"
         aria-label="Increase"
-        className="inline-flex h-full w-8 items-center justify-center text-ink transition-colors hover:bg-stone/80"
+        className="inline-flex h-full w-8 items-center justify-center text-ink transition-colors "
         disabled={disabled || (max !== undefined && display >= max)}
         onClick={() => commit(display + 1)}
       >
@@ -125,7 +125,7 @@ function MdQuantityStepper({
         aria-disabled={decreaseBlocked}
         className={cn(
           "inline-flex h-full w-full items-center justify-center transition-colors",
-          showTrash ? "text-[var(--danger)] hover:bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]" : "text-ink hover:bg-stone/60",
+          showTrash ? "text-[var(--danger)] " : "text-ink ",
           decreaseBlocked && "pointer-events-none opacity-30",
         )}
         onClick={() => {
@@ -146,7 +146,7 @@ function MdQuantityStepper({
           />
         </span>
       </button>
-      <span className="flex min-w-[2ch] items-center justify-center border-x border-ink/10 text-center font-sans text-[13px] font-semibold tabular-nums tracking-wide text-ink">
+      <span className="flex min-w-[2ch] items-center justify-center border-x border-ink/10 text-center font-sans text-[13px] font-semibold tabular-nums tracking-body text-ink">
         {value}
       </span>
       <button
@@ -154,7 +154,7 @@ function MdQuantityStepper({
         aria-label="Increase"
         aria-disabled={increaseBlocked}
         className={cn(
-          "inline-flex h-full w-full items-center justify-center text-ink transition-colors hover:bg-stone/60",
+          "inline-flex h-full w-full items-center justify-center text-ink transition-colors ",
           increaseBlocked && "pointer-events-none opacity-30",
         )}
         onClick={() => {

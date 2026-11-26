@@ -51,7 +51,7 @@ function useIsMobile() {
 }
 
 const controlClass =
-  "inline-flex h-11 w-11 items-center justify-center rounded-full border border-ink/10 bg-cream/95 text-ink shadow-[0_6px_20px_rgba(18,18,18,0.16)] backdrop-blur-md transition-colors hover:bg-cream focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35";
+  "inline-flex h-11 w-11 items-center justify-center rounded-full bg-[var(--card-bg)] text-ink sb-elev-card transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35";
 
 /**
  * Fullscreen product gallery — soft URL overlay (like search) or hard /media page.
@@ -282,7 +282,7 @@ export function ProductMediaView({
       aria-modal="true"
       aria-label={t.viewProductMedia}
       className={cn(
-        "niko-media-sheet fixed inset-0 z-[75] bg-ink",
+        "niko-media-sheet fixed inset-0 z-[75] bg-stone",
         overlay ? undefined : "is-page",
         sheetOpen && "is-open",
         ready && "is-ready",
@@ -307,20 +307,26 @@ export function ProductMediaView({
           {shots.map((shot, i) => {
             const near = isGallerySlideNear(i, index, count, 1);
             return (
-              <div key={shot.url} className="relative h-full shrink-0 bg-ink" style={{ width }}>
-                {near ? (
-                  <Cover
-                    src={shot.url}
-                    variants={shot.variants}
-                    preset="pdp"
-                    alt={shot.alt}
-                    priority={i === index}
-                    sizes="100vw"
-                    quality={90}
-                    filtered
-                    className="object-cover"
-                  />
-                ) : null}
+              <div
+                key={shot.url}
+                className="relative flex h-full shrink-0 items-center justify-center"
+                style={{ width }}
+              >
+                <div className="relative aspect-square w-full">
+                  {near ? (
+                    <Cover
+                      src={shot.url}
+                      variants={shot.variants}
+                      preset="pdp"
+                      alt={shot.alt}
+                      priority={i === index}
+                      sizes="100vw"
+                      quality={90}
+                      filtered
+                      className="object-cover"
+                    />
+                  ) : null}
+                </div>
               </div>
             );
           })}
@@ -369,27 +375,31 @@ export function ProductMediaView({
 
       {count > 1 ? (
         <div
-          className="absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-10 flex items-center justify-center gap-2 px-6"
-          role="tablist"
-          aria-label={t.viewProductMedia}
+          className="pointer-events-none absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-10 flex justify-center px-6"
         >
-          {shots.map((shot, i) => {
-            const active = i === index;
-            return (
-              <button
-                key={shot.url}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                aria-label={`${i + 1} / ${count}`}
-                className={cn(
-                  "h-1.5 w-1.5 rounded-full transition-[background-color,transform] duration-200",
-                  active ? "scale-125 bg-white" : "bg-white/40 hover:bg-white/65",
-                )}
-                onClick={() => goTo(i)}
-              />
-            );
-          })}
+          <div
+            className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-[var(--card-bg)] p-1 sb-elev-card"
+            role="tablist"
+            aria-label={t.viewProductMedia}
+          >
+            {shots.map((shot, i) => {
+              const active = i === index;
+              return (
+                <button
+                  key={shot.url}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={`${i + 1} / ${count}`}
+                  className={cn(
+                    "h-2 shrink-0 rounded-full border-0 p-0 transition-[width,background-color] duration-300",
+                    active ? "w-5 bg-gold" : "aspect-square w-2 bg-ink/20",
+                  )}
+                  onClick={() => goTo(i)}
+                />
+              );
+            })}
+          </div>
         </div>
       ) : null}
     </div>

@@ -13,10 +13,10 @@ import { useClientLocale } from "@/market/lib/use-client-locale";
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span className="shrink-0 font-sans text-[13px] font-normal tracking-wide text-muted">
+      <span className="shrink-0 font-sans text-[13px] font-normal tracking-body text-muted">
         {label}
       </span>
-      <span className="min-w-0 text-right font-sans text-[13px] font-normal leading-relaxed tracking-wide text-ink">
+      <span className="min-w-0 text-right font-sans text-[13px] font-normal leading-relaxed tracking-body text-ink">
         {value}
       </span>
     </div>
@@ -77,7 +77,7 @@ export function OrderDeliveryStrip({ order }: { order: Order }) {
         {hours ? (
           <HoursBlock
             hoursText={hours}
-            titleClassName="font-sans text-[13px] font-medium tracking-wide text-ink"
+            titleClassName="font-sans text-[13px] font-medium tracking-body text-ink"
           />
         ) : null}
         {rest ? <DetailRow label={t.orderBranchRestDays} value={rest} /> : null}
@@ -105,7 +105,7 @@ export function OrderDeliveryInline({ order }: { order: Order }) {
       {hours ? (
         <HoursBlock
           hoursText={hours}
-          titleClassName="font-sans text-[15px] font-medium tracking-wide text-ink"
+          titleClassName="font-sans text-[15px] font-medium tracking-body text-ink"
         />
       ) : null}
       {rest ? <DetailRow label={t.orderBranchRestDays} value={rest} /> : null}

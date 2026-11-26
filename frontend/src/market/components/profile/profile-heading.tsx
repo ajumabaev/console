@@ -36,9 +36,9 @@ export function ProfileHeading({
               <CaretLeft weight="thin" size={22} />
             </LocalizedLink>
           ) : null}
-          {subtitle ? <p className="mt-2 font-sans text-[14px] tracking-wide text-muted">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-2 font-sans text-[14px] tracking-body text-muted">{subtitle}</p> : null}
           {intro ? (
-            <p className="mt-3 max-w-[36rem] font-sans text-[14px] leading-[1.75] tracking-wide text-muted">{intro}</p>
+            <p className="mt-3 max-w-[36rem] font-sans text-[14px] leading-[1.75] tracking-body text-muted">{intro}</p>
           ) : null}
         </header>
       ) : null}

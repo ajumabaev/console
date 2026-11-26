@@ -29,7 +29,7 @@ export function SelectField({
       <label
         htmlFor={id}
         className={cn(
-          "mb-1.5 block font-sans text-[12px] font-medium tracking-wide",
+          "mb-1.5 block font-sans text-[12px] font-medium tracking-meta",
           invalid ? "text-[var(--danger)]" : "text-muted",
         )}
       >
@@ -42,7 +42,7 @@ export function SelectField({
           disabled={disabled}
           className={cn(
             "h-12 w-full appearance-none rounded-control border bg-surface py-0 pl-3.5 pr-10",
-            "font-sans text-[13px] font-normal tracking-wide outline-none transition-colors",
+            "font-sans text-[13px] font-normal tracking-body outline-none transition-colors",
             "focus-visible:ring-2 focus-visible:ring-gold/35",
             disabled && "cursor-not-allowed opacity-55",
             invalid

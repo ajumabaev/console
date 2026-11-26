@@ -18,11 +18,12 @@ import {
   type ToastItem,
 } from "@/market/lib/toast-store";
 
+/** Per-type icon colour: success green, error red, warning amber, info accent blue. */
 const TOAST_ICON = {
-  success: { Icon: CheckCircle, tint: "var(--gold)" },
-  error: { Icon: XCircle, tint: "var(--danger)" },
+  success: { Icon: CheckCircle, tint: "#16a34a" },
+  error: { Icon: XCircle, tint: "#dc2626" },
   warning: { Icon: Warning, tint: "#f59e0b" },
-  info: { Icon: Info, tint: "var(--ink)" },
+  info: { Icon: Info, tint: "#0a5af1" },
 } as const;
 
 const SWIPE_OFFSET = 72;
@@ -87,7 +88,7 @@ function ToastItemUI({ toast, index }: { toast: ToastItem; index: number }) {
         <span
           className="nv-toast__icon"
           style={{
-            backgroundColor: `color-mix(in srgb, ${tint} 16%, var(--surface))`,
+            backgroundColor: `color-mix(in srgb, ${tint} 14%, var(--card-bg))`,
             color: tint,
           }}
           aria-hidden

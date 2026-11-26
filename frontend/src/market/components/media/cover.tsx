@@ -62,7 +62,7 @@ export function Cover({
   const [loadedSrc, setLoadedSrc] = useState("");
 
   if (!canonical) {
-    return <div className={cn("h-full w-full bg-surface", className)} aria-hidden />;
+    return <div className={cn("h-full w-full bg-cream", className)} aria-hidden />;
   }
 
   const useOptimizer = Boolean(optimized) && !current.optimizer;
@@ -107,7 +107,7 @@ export function Cover({
 
   return (
     <>
-      {!visible ? <div className="absolute inset-0 bg-stone" aria-hidden /> : null}
+      {!visible ? <div className="absolute inset-0 bg-cream" aria-hidden /> : null}
       {useOptimizer ? (
         <Image
           key={paintSrc}

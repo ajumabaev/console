@@ -28,7 +28,7 @@ function FaqItemRow({
         aria-controls={panelId}
         onClick={onToggle}
       >
-        <span className="min-w-0 flex-1 font-display text-[15px] font-bold leading-snug tracking-tight text-ink">
+        <span className="min-w-0 flex-1 font-display text-[15px] font-bold leading-snug tracking-price text-ink">
           {item.question}
         </span>
         <CaretDown
@@ -49,7 +49,7 @@ function FaqItemRow({
         <div className="min-h-0 overflow-hidden">
           <p
             id={panelId}
-            className="pb-5 font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted"
+            className="pb-5 font-sans text-[13px] font-normal leading-relaxed tracking-body text-muted"
           >
             {item.answer}
           </p>

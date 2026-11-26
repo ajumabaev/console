@@ -21,10 +21,10 @@ function ContactRow({
   if (!value?.trim() || !href?.trim()) return null;
   return (
     <div className="flex items-baseline justify-between gap-6 border-b border-ink/10 py-6 md:py-7">
-      <span className="font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-muted">{label}</span>
+      <span className="font-sans text-[11px] font-normal uppercase tracking-caps text-muted">{label}</span>
       <a
         href={href}
-        className="link-line pb-0.5 text-right font-sans text-[13px] font-normal tracking-wide text-ink"
+        className="link-line pb-0.5 text-right font-sans text-[13px] font-normal tracking-body text-ink"
         {...(external ? { target: "_blank", rel: "noreferrer" } : {})}
       >
         {value}
@@ -41,7 +41,7 @@ export function ContactDrawer() {
 
   return (
     <SideDrawer open={active === "contact"} title={t.contactUs} onClose={closeDrawer}>
-      <p className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted md:text-[14px]">{t.contactIntro}</p>
+      <p className="font-sans text-[13px] font-normal leading-relaxed tracking-body text-muted md:text-[14px]">{t.contactIntro}</p>
       <div className="mt-12 border-t border-ink/10 md:mt-14">
         <ContactRow label={t.footerInstagram} href={contact.instagram} value={socialHandle(contact.instagram)} external />
         <ContactRow label={t.footerTelegram} href={contact.telegram} value={socialHandle(contact.telegram)} external />

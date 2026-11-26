@@ -53,7 +53,7 @@ export function MarketOrderStatusBadge({ status, className }: MarketOrderStatusB
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center rounded-control px-2.5 py-1 font-sans text-[11px] font-medium tracking-wide",
+        "inline-flex shrink-0 items-center rounded-control px-3 py-2 font-sans text-[11px] font-medium tracking-meta",
         fallbackTone(status),
         className,
       )}

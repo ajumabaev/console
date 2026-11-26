@@ -32,10 +32,10 @@ export function Button({
         size === "md" && "h-12 px-8 text-[13px]",
         size === "sm" && "h-10 px-5 text-[12px]",
         /* Ink primary — market conversion */
-        variant === "primary" && "bg-cta text-[var(--on-cta)] hover:bg-cta-hover",
-        variant === "inverse" && "bg-surface text-ink hover:bg-cream shadow-soft",
-        variant === "secondary" && "border border-ink/15 bg-surface text-ink hover:border-gold hover:text-gold",
-        variant === "ghost" && "bg-transparent text-ink hover:text-muted",
+        variant === "primary" && "bg-cta text-[var(--on-cta)] ",
+        variant === "inverse" && "bg-surface text-ink  shadow-soft",
+        variant === "secondary" && "border border-ink/15 bg-surface text-ink  ",
+        variant === "ghost" && "bg-transparent text-ink ",
         className,
       )}
       {...props}

@@ -32,12 +32,12 @@ export function DevToolsPanel() {
           aria-label="Development tools"
         >
           <div className="mb-3 flex items-center justify-between gap-3">
-            <p className="font-sans text-[10px] font-normal uppercase tracking-[0.22em] text-ink/50">
+            <p className="font-sans text-[10px] font-normal uppercase tracking-caps text-ink/50">
               Dev tools
             </p>
             <button
               type="button"
-              className="inline-flex h-7 w-7 items-center justify-center text-ink/50 hover:text-ink"
+              className="inline-flex h-7 w-7 items-center justify-center text-ink/50 "
               aria-label="Collapse"
               onClick={() => setOpen(false)}
             >
@@ -47,10 +47,10 @@ export function DevToolsPanel() {
 
           <label className="flex cursor-pointer items-center justify-between gap-4 py-1.5">
             <span className="min-w-0">
-              <span className="block font-sans text-[12px] font-normal tracking-wide text-ink">
+              <span className="block font-sans text-[12px] font-normal tracking-meta text-ink">
                 Skeleton loading
               </span>
-              <span className="mt-0.5 block font-sans text-[11px] font-normal tracking-wide text-muted">
+              <span className="mt-0.5 block font-sans text-[11px] font-normal tracking-meta text-muted">
                 Force route skeletons
               </span>
             </span>
@@ -79,7 +79,7 @@ export function DevToolsPanel() {
         type="button"
         className={cn(
           "pointer-events-auto inline-flex h-9 items-center gap-2 border border-ink/15 bg-cream/95 px-3 text-ink shadow-[0_8px_28px_rgba(20,16,12,0.14)] backdrop-blur-md",
-          "font-sans text-[10px] font-normal uppercase tracking-[0.2em] hover:border-ink/35",
+          "font-sans text-[10px] font-normal uppercase tracking-caps ",
           forceSkeleton && "border-gold/50 text-ink",
         )}
         aria-expanded={open}

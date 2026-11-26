@@ -5,30 +5,14 @@ import { cartItemsLabel, dictionaries } from "@/market/lib/i18n";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
-function DetailRow({
-  label,
-  value,
-  large,
-}: {
-  label: string;
-  value: string;
-  large?: boolean;
-}) {
+function DetailRow({ label, value, emphasis = false }: { label: string; value: string; emphasis?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span
-        className={cn(
-          "font-sans font-normal text-muted",
-          large ? "text-[15px] tracking-wide text-ink" : "text-[13px] tracking-wide",
-        )}
-      >
-        {label}
-      </span>
-      <span className="font-sans text-[13px] font-normal tracking-wide text-ink">{value}</span>
+      <span className={emphasis ? "font-display text-[15px] font-bold tracking-price text-ink" : "font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]"}>{label}</span>
+      <span className={emphasis ? "font-display text-[15px] font-bold tracking-price text-ink" : "font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]"}>{value}</span>
     </div>
   );
 }
-
 /** Cart breakdown — help accordions and checkout CTA live outside. */
 export function CartSummary({
   itemCount,
@@ -52,11 +36,11 @@ export function CartSummary({
 
   return (
     <div className="w-full">
-      <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
+      <h2 className="font-display text-[16px] font-bold tracking-price text-ink">
         {t.checkoutYourOrder}
       </h2>
 
-      <div className="mt-8 space-y-5">
+      <div className="mt-5 space-y-3">
         <DetailRow label={cartItemsLabel(t, locale, itemCount)} value={formatPrice(subtotal, currency)} />
         <DetailRow
           label={t.shipping}
@@ -64,8 +48,9 @@ export function CartSummary({
         />
       </div>
 
-      <div className="mt-8 border-t border-ink/10 pt-6">
-        <DetailRow large label={totalLabel || t.total} value={formatPrice(total, currency)} />
+      <div className="mt-5 h-px bg-ink/[0.07]" aria-hidden />
+      <div className="mt-5">
+        <DetailRow emphasis label={totalLabel || t.total} value={formatPrice(total, currency)} />
       </div>
     </div>
   );

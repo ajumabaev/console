@@ -44,7 +44,7 @@ export default async function AboutPage({
         { href: "/catalog", label: t.catalog || "Catalog" },
       ]}
     >
-      <div className="space-y-6 font-sans text-[14px] font-normal leading-[1.75] tracking-wide text-muted md:text-[15px]">
+      <div className="space-y-6 font-sans text-[14px] font-normal leading-[1.75] tracking-body text-muted md:text-[15px]">
         <p>{t.aboutBody1}</p>
         <p>{t.aboutBody2}</p>
       </div>

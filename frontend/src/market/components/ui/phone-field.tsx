@@ -11,6 +11,7 @@ export function PhoneField({
   className,
   value,
   invalid,
+  variant = "underline",
   onChange,
   onFocus,
   onBlur,
@@ -19,6 +20,7 @@ export function PhoneField({
   label: string;
   value: string;
   invalid?: boolean;
+  variant?: "underline" | "card";
   onChange: (value: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -39,12 +41,67 @@ export function PhoneField({
     caretDigitsRef.current = null;
   }, [local]);
 
+  if (variant === "card") {
+    return (
+      <div className={cn("niko-field relative", invalid && "is-invalid", className)}>
+        <label
+          htmlFor={id}
+          className={cn(
+            "mb-2 block px-1 font-sans text-[13px] font-medium tracking-body sm:text-[14px]",
+            invalid ? "text-[var(--danger)]" : "text-muted",
+          )}
+        >
+          {label}
+        </label>
+        <div
+          className={cn(
+            "flex h-12 cursor-text items-center rounded-full bg-[var(--card-bg)] px-5 sb-elev-card",
+            "focus-within:ring-2 focus-within:ring-gold/35",
+            invalid && "ring-1 ring-[var(--danger)]",
+          )}
+          onClick={() => inputRef.current?.focus()}
+        >
+          <span
+            className={cn(
+              "shrink-0 select-none pr-2 font-sans text-[13px] font-medium tracking-body sm:text-[14px]",
+              invalid ? "text-[var(--danger)]" : "text-ink",
+            )}
+            aria-hidden
+          >
+            +998
+          </span>
+          <input
+            {...props}
+            ref={inputRef}
+            id={id}
+            type="tel"
+            inputMode="numeric"
+            autoComplete="tel-national"
+            value={local}
+            aria-invalid={invalid || undefined}
+            className={cn(
+              "h-12 min-w-0 flex-1 border-0 bg-transparent px-0 font-sans text-[13px] font-medium tracking-body outline-none sm:text-[14px]",
+              invalid ? "text-[var(--danger)]" : "text-ink",
+            )}
+            onChange={(event) => {
+              const caret = event.target.selectionStart ?? event.target.value.length;
+              caretDigitsRef.current = event.target.value.slice(0, caret).replace(/\D/g, "").length;
+              onChange(formatUzPhone(event.target.value));
+            }}
+            onFocus={onFocus}
+            onBlur={onBlur}
+          />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={cn("niko-field relative pt-6", invalid && "is-invalid", className)}>
       <label
         htmlFor={id}
         className={cn(
-          "pointer-events-none absolute left-0 top-0 origin-left font-sans text-[11px] font-normal uppercase tracking-[0.2em]",
+          "pointer-events-none absolute left-0 top-0 origin-left font-sans text-[11px] font-normal uppercase tracking-caps",
           invalid ? "text-[var(--danger)]" : "text-ink",
         )}
       >
@@ -60,7 +117,7 @@ export function PhoneField({
       >
         <span
           className={cn(
-            "shrink-0 select-none pr-2 font-sans text-[13px] font-normal tracking-wide",
+            "shrink-0 select-none pr-2 font-sans text-[13px] font-normal tracking-body",
             invalid ? "text-[var(--danger)]" : "text-ink",
           )}
           aria-hidden
@@ -77,7 +134,7 @@ export function PhoneField({
           value={local}
           aria-invalid={invalid || undefined}
           className={cn(
-            "h-12 min-w-0 flex-1 border-0 bg-transparent px-0 font-sans text-[13px] font-normal tracking-wide outline-none",
+            "h-12 min-w-0 flex-1 border-0 bg-transparent px-0 font-sans text-[13px] font-normal tracking-body outline-none",
             invalid ? "text-[var(--danger)]" : "text-ink",
           )}
           onChange={(event) => {

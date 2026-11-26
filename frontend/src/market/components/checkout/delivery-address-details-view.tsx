@@ -116,6 +116,7 @@ export function DeliveryAddressDetailsView() {
     loading: saving,
     disabled: saving,
     keepTabs: false,
+    accent: true,
   });
 
   if (!initial) {
@@ -128,32 +129,28 @@ export function DeliveryAddressDetailsView() {
     <main className="fixed-frame mx-auto w-full max-w-lg px-4 pb-32 pt-6">
       <h1 className="sr-only">{t.deliveryDetailsTitle}</h1>
 
-      <div className="niko-field relative mb-4 pt-6">
-        <span
-          className={cn(
-            "pointer-events-none absolute left-0 top-[2.55rem] origin-left font-sans font-normal will-change-transform",
-            "-translate-y-[2.55rem] text-[11px] font-normal uppercase tracking-[0.2em] text-ink",
-          )}
-        >
+      <div className="mb-5">
+        <span className="mb-2 block px-1 font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
           {t.addressLabel}
         </span>
         <button
           type="button"
           onClick={openMap}
           className={cn(
-            "flex h-12 w-full items-center gap-2 border-0 border-b border-ink/25 bg-transparent",
-            "text-left font-sans text-[13px] font-normal tracking-wide text-ink transition-colors",
-            "hover:border-ink focus-visible:border-ink focus-visible:outline-none",
+            "flex h-12 w-full items-center gap-2 rounded-full border-0 bg-[var(--card-bg)] px-5 sb-elev-card",
+            "text-left font-sans text-[13px] font-medium tracking-body text-ink transition-colors sm:text-[14px]",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
           )}
         >
           <span className="min-w-0 flex-1 truncate pr-2">{addressLine}</span>
-          <CaretRight className="shrink-0 text-ink" size={18} weight="bold" aria-hidden />
+          <CaretRight className="shrink-0 text-muted" size={16} weight="bold" aria-hidden />
         </button>
       </div>
 
-      <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-1">
+      <div className="mb-5 grid grid-cols-2 gap-x-3 gap-y-5">
         <TextField
           id="delivery-apartment"
+          variant="card"
           label={t.deliveryApartment}
           value={apartment}
           onChange={(e) => setApartment(e.target.value)}
@@ -163,6 +160,7 @@ export function DeliveryAddressDetailsView() {
         />
         <TextField
           id="delivery-entrance"
+          variant="card"
           label={t.deliveryEntrance}
           value={entrance}
           onChange={(e) => setEntrance(e.target.value)}
@@ -170,11 +168,9 @@ export function DeliveryAddressDetailsView() {
           autoComplete="off"
           disabled={saving}
         />
-      </div>
-
-      <div className="mb-6 grid grid-cols-2 gap-x-4 gap-y-1">
         <TextField
           id="delivery-floor"
+          variant="card"
           label={t.deliveryFloor}
           value={floor}
           onChange={(e) => setFloor(e.target.value)}
@@ -184,6 +180,7 @@ export function DeliveryAddressDetailsView() {
         />
         <TextField
           id="delivery-intercom"
+          variant="card"
           label={t.deliveryIntercom}
           value={intercom}
           onChange={(e) => setIntercom(e.target.value)}
@@ -193,20 +190,18 @@ export function DeliveryAddressDetailsView() {
         />
       </div>
 
-      <div className="mb-2">
-        <TextField
-          id="delivery-comment"
-          label={t.deliveryCourierComment}
-          value={courierComment}
-          onChange={(e) => setCourierComment(e.target.value)}
-          maxLength={280}
-          autoComplete="off"
-          disabled={saving}
-        />
-      </div>
-      <p className="font-sans text-[12px] font-normal leading-relaxed tracking-wide text-muted">
-        {t.deliveryCourierCommentHelp}
-      </p>
+      <TextField
+        id="delivery-comment"
+        variant="card"
+        label={t.deliveryCourierComment}
+        value={courierComment}
+        onChange={(e) => setCourierComment(e.target.value)}
+        maxLength={280}
+        autoComplete="off"
+        disabled={saving}
+      />
+      <p className="mt-3 px-1 font-sans text-[12px] font-normal leading-relaxed tracking-meta text-muted">
+        {t.deliveryCourierCommentHelp}      </p>
     </main>
   );
 }

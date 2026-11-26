@@ -389,7 +389,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
               disabled={picking}
               className={cn(
                 "h-12 w-full appearance-none rounded-full border-0 bg-stone px-11 py-0",
-                "font-sans text-[14px] font-normal tracking-wide text-ink outline-none",
+                "font-sans text-[14px] font-normal tracking-body text-ink outline-none",
                 "placeholder:text-muted",
                 "focus-visible:ring-2 focus-visible:ring-gold/35",
                 filled ? "pr-11" : "pr-4",
@@ -400,7 +400,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
               <button
                 type="button"
                 aria-label={t.closeDrawer}
-                className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-cream hover:text-ink"
+                className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted  "
                 onClick={() => {
                   clearSearch();
                   inputRef.current?.focus();
@@ -418,7 +418,7 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
               <Spinner />
             </div>
           ) : !searching ? (
-            <p className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted">
+            <p className="font-sans text-[13px] font-normal leading-relaxed tracking-body text-muted">
               {hint}
             </p>
           ) : showEmpty ? (
@@ -441,10 +441,10 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
                       <Package weight="regular" size={18} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-sans text-[14px] font-medium tracking-wide text-ink">
+                      <span className="block font-sans text-[14px] font-medium tracking-body text-ink">
                         {branch.name}
                       </span>
-                      <span className="mt-1 block font-sans text-[12px] font-normal tracking-wide text-muted">
+                      <span className="mt-1 block font-sans text-[12px] font-normal tracking-meta text-muted">
                         {[branch.address, branch.city_name].filter(Boolean).join(", ")}
                       </span>
                     </span>
@@ -466,11 +466,11 @@ export function PickupSearchView({ initialQuery = "" }: { initialQuery?: string 
                       <MapPin weight="regular" size={18} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block font-sans text-[14px] font-medium tracking-wide text-ink">
+                      <span className="block font-sans text-[14px] font-medium tracking-body text-ink">
                         {item.title}
                       </span>
                       {item.subtitle ? (
-                        <span className="mt-1 block font-sans text-[12px] font-normal tracking-wide text-muted">
+                        <span className="mt-1 block font-sans text-[12px] font-normal tracking-meta text-muted">
                           {item.subtitle}
                         </span>
                       ) : null}

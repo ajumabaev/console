@@ -25,12 +25,20 @@ const LEAVE_SUCCESS = new Set<OrderStatus>([
 function DetailRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span className="font-sans text-[12px] font-normal tracking-wide text-muted">{label}</span>
       <span
         className={
           strong
-            ? "font-display text-[15px] font-bold tracking-tight text-ink"
-            : "font-sans text-[13px] font-semibold tracking-wide text-ink"
+            ? "font-display text-[15px] font-bold tracking-price text-ink"
+            : "font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]"
+        }
+      >
+        {label}
+      </span>
+      <span
+        className={
+          strong
+            ? "font-display text-[15px] font-bold tracking-price text-ink"
+            : "font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]"
         }
       >
         {value}
@@ -38,7 +46,6 @@ function DetailRow({ label, value, strong }: { label: string; value: string; str
     </div>
   );
 }
-
 export function OrderSuccessView({
   order,
 }: {
@@ -88,6 +95,7 @@ export function OrderSuccessView({
       ariaLabel: t.continueShopping,
       onClick: goContinue,
     },
+    accent: true,
   });
 
   useEffect(() => {
@@ -102,25 +110,23 @@ export function OrderSuccessView({
 
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
-      <section className="overflow-hidden rounded-b-card bg-cream">
-        <div className="flex flex-col items-center px-6 py-14 text-center">
-          <span
-            className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-gold/15 text-gold"
-            aria-hidden
-          >
-            <Check size={32} weight="bold" />
-          </span>
-          <h1 className="mt-6 font-display text-[1.35rem] font-extrabold tracking-tight text-ink">
-            {t.orderSuccessOk}
-          </h1>
-        </div>
-      </section>
+      <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-6">
+        <section className="mx-auto w-full max-w-[48rem] rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+          <div className="flex flex-col items-center px-3 py-8 text-center sm:px-4">
+            <span
+              className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-gold text-[var(--on-gold)] sb-elev-chip-active"
+              aria-hidden
+            >
+              <Check size={30} weight="bold" />
+            </span>
+            <h1 className="mt-5 font-display text-[18px] font-bold tracking-price text-ink">
+              {t.orderSuccessOk}
+            </h1>
+          </div>
+        </section>
 
-      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-
-      <section className="overflow-hidden rounded-card bg-cream">
-        <div className="px-4 py-6">
-          <div className="mx-auto w-full max-w-[48rem] space-y-5">
+        <section className="mx-auto w-full max-w-[48rem] rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+          <div className="space-y-5 px-3 py-5 sm:px-4 sm:py-6">
             <DetailRow label={t.orderIdLabel} value={order.number} />
             <DetailRow label={t.dateLabel} value={formatOrderDate(order.created_at, locale)} />
             <DetailRow
@@ -128,18 +134,15 @@ export function OrderSuccessView({
               value={formatMoney(String(subtotal), order.currency, null, locale)}
             />
             <DetailRow label={t.shipping} value={shippingLabel} />
+            <div className="h-px bg-ink/[0.07]" aria-hidden />
             <DetailRow
               label={t.total}
               value={formatMoney(order.total, order.currency, null, locale)}
               strong
             />
           </div>
-        </div>
-      </section>
-
-      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-
-      <section className="flex flex-1 flex-col overflow-hidden rounded-t-card bg-cream" />
+        </section>
+      </div>
     </div>
   );
 }

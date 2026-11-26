@@ -7,7 +7,6 @@ import { ActionSheet } from "@/market/components/drawers/action-sheet";
 import { Button } from "@/market/components/ui/button";
 import { CheckRow, RadioRow } from "@/market/components/ui/choice";
 import type { NavCategory } from "@/market/lib/catalog";
-import { cn } from "@/market/lib/cn";
 import { dictionaries } from "@/market/lib/i18n";
 import { colorSwatch } from "@/market/lib/product";
 import type { SearchSort } from "@/market/lib/search-types";
@@ -116,7 +115,7 @@ export function SearchRefineDrawer({
         <div className="grid min-w-0 grid-cols-2 gap-3">
           <Button
             variant="secondary"
-            className="w-full min-w-0 rounded-full"
+            className="w-full min-w-0 rounded-full !border-0 !bg-[var(--card-bg)] sb-elev-card"
             disabled={!dirty}
             onClick={() => setDraft(EMPTY)}
           >
@@ -124,7 +123,7 @@ export function SearchRefineDrawer({
           </Button>
           <Button
             variant="primary"
-            className="w-full min-w-0 rounded-full"
+            className="w-full min-w-0 rounded-full !bg-gold !text-[var(--on-gold)] sb-elev-card"
             onClick={() => {
               onApply(draft);
               onClose();
@@ -135,7 +134,7 @@ export function SearchRefineDrawer({
         </div>
       }
     >
-      <div className="flex min-w-0 flex-col gap-2 overflow-x-hidden">
+      <div className="flex min-w-0 flex-col gap-3">
         <FilterSection
           title={t.filterSort}
           selected={[sortLabel[draft.sort]]}
@@ -237,14 +236,11 @@ export function SearchRefineDrawer({
         ) : null}
 
         <div
-          className={cn(
-            "overflow-hidden rounded-full border bg-surface",
-            draft.inStock ? "border-gold/30" : "border-ink/10",
-          )}
+          className="overflow-hidden rounded-full bg-[var(--card-bg)] sb-elev-card"
         >
           <CheckRow
             name="search-stock"
-            className="px-3.5 py-3.5"
+            className="px-5 py-4"
             checked={draft.inStock}
             onChange={(inStock) => setDraft((current) => ({ ...current, inStock }))}
           >

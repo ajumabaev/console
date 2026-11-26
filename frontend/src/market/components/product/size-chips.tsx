@@ -20,11 +20,11 @@ export function SizeChips({
   return (
     <fieldset className="min-w-0">
       <div className="mb-4 flex items-baseline justify-between gap-4">
-        <legend className="font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-muted">
+        <legend className="font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
           {label}
         </legend>
         {value ? (
-          <span className="font-sans text-[13px] font-normal tracking-wide text-ink">{value}</span>
+          <span className="font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]">{value}</span>
         ) : null}
       </div>
       <div className="flex flex-wrap gap-3">
@@ -36,9 +36,9 @@ export function SizeChips({
               type="button"
               aria-pressed={selected}
               className={cn(
-                "min-w-8 rounded-full border px-3 py-1 font-sans text-[12px] font-normal tracking-wide transition-[box-shadow,border-color] duration-300",
-                invalid ? "border-ink/40" : "border-ink/20",
-                selected && "ring-1 ring-ink ring-offset-2 ring-offset-cream",
+                "h-10 min-w-10 rounded-full px-4 font-sans text-[13px] font-medium tracking-cta transition-colors sm:text-[14px]",
+                selected ? "bg-gold text-[var(--on-gold)] sb-elev-chip-active" : "bg-cream text-muted",
+                invalid && !selected && "ring-1 ring-[var(--danger)]",
               )}
               onClick={() => onChange(size)}
             >

@@ -5,7 +5,7 @@ import type { ButtonHTMLAttributes } from "react";
 
 import { cn } from "@/market/lib/cn";
 
-/** Market checkbox mark — soft radius, cream surface, CTA fill when on. */
+/** Market checkbox mark — round, cream surface, accent fill when on. */
 export function CheckboxMark({
   checked,
   className,
@@ -21,10 +21,10 @@ export function CheckboxMark({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-[0.4rem] border transition-colors",
+        "inline-flex shrink-0 items-center justify-center rounded-full border transition-colors",
         box,
         checked
-          ? "border-cta bg-cta text-[var(--on-cta)]"
+          ? "border-gold bg-gold text-[var(--on-gold)]"
           : "border-ink/20 bg-surface text-transparent",
         className,
       )}

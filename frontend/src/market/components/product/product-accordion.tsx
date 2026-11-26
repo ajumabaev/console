@@ -21,18 +21,17 @@ export function ProductAccordion({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-control border bg-surface transition-colors",
-        open ? "border-gold/30" : "border-ink/10",
+        "overflow-hidden rounded-[1.625rem] bg-[var(--card-bg)] sb-elev-card",
       )}
     >
       <button
         type="button"
-        className="flex w-full items-center gap-3 bg-transparent px-3.5 py-3.5 text-left text-ink"
+        className="flex w-full items-center gap-3 bg-transparent px-5 py-4 text-left text-ink"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={onToggle}
       >
-        <span className="min-w-0 flex-1 font-sans text-[13px] font-semibold tracking-wide text-ink">
+        <span className="min-w-0 flex-1 font-sans text-[13px] font-medium tracking-cta text-ink sm:text-[14px]">
           {title}
         </span>
         <CaretDown
@@ -50,7 +49,7 @@ export function ProductAccordion({
         <div className="min-h-0 overflow-hidden">
           <div
             id={panelId}
-            className="border-t border-ink/10 px-3.5 py-3.5 font-sans text-[13px] font-normal leading-relaxed text-muted"
+            className="px-5 pb-5 font-sans text-[13px] font-medium leading-relaxed text-muted sm:text-[14px]"
           >
             {children}
           </div>

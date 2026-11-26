@@ -24,20 +24,17 @@ export function FilterSection({
 
   return (
     <section
-      className={cn(
-        "overflow-hidden border bg-surface transition-[border-radius,border-color] duration-200",
-        open ? "rounded-2xl border-gold/30" : "rounded-full border-ink/10",
-      )}
+      className="overflow-hidden rounded-[1.625rem] bg-[var(--card-bg)] sb-elev-card"
     >
       <button
         type="button"
-        className="flex w-full items-center gap-3 bg-transparent px-3.5 py-3.5 text-left text-ink"
+        className="flex w-full items-center gap-3 bg-transparent px-5 py-4 text-left text-ink"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={onToggle}
       >
         <span className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="font-sans text-[13px] font-semibold tracking-wide text-ink">{title}</span>
+          <span className="font-sans text-[13px] font-medium tracking-cta text-ink sm:text-[14px]">{title}</span>
           {many ? (
             <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-gold/15 px-1.5 font-sans text-[11px] font-medium text-gold">
               {selected.length}
@@ -46,7 +43,7 @@ export function FilterSection({
         </span>
         <span className="inline-flex min-w-0 max-w-[55%] items-center gap-2">
           {one ? (
-            <span className="min-w-0 truncate font-sans text-[13px] font-normal tracking-wide text-muted">
+            <span className="min-w-0 truncate font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
               {one}
             </span>
           ) : null}
@@ -64,7 +61,7 @@ export function FilterSection({
         )}
       >
         <div className="min-h-0 overflow-hidden">
-          <div id={panelId} className="border-t border-ink/10 px-3.5 py-2">
+          <div id={panelId} className="px-5 pb-2">
             {children}
           </div>
         </div>

@@ -6,7 +6,7 @@ export function OrderCreatingCenter({ message }: { message: string }) {
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center bg-stone px-6">
       <Spinner size={56} />
-      <p className="mt-6 font-sans text-sm font-normal tracking-wide text-muted">{message}</p>
+      <p className="mt-6 font-sans text-[14px] font-medium tracking-body text-muted">{message}</p>
     </div>
   );
 }

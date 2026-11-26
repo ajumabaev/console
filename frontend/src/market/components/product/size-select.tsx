@@ -52,9 +52,9 @@ function SizeOptionList({
             <button
               type="button"
               className={cn(
-                "flex w-full items-center justify-between gap-4 text-left font-sans text-[13px] font-normal tracking-wide transition-colors",
+                "flex w-full items-center justify-between gap-4 text-left font-sans text-[13px] font-medium tracking-body transition-colors sm:text-[14px]",
                 padded ? "px-4 py-4" : "px-3.5 py-3",
-                "hover:bg-stone hover:text-ink focus-visible:bg-stone focus-visible:text-ink focus-visible:outline-none",
+                "  focus-visible:bg-stone focus-visible:text-ink focus-visible:outline-none",
                 selected ? "bg-gold/10 text-ink" : "bg-transparent text-muted",
               )}
               onClick={() => onPick(size)}
@@ -212,13 +212,9 @@ export function SizeSelect({
       <button
         type="button"
         className={cn(
-          "flex w-full items-center gap-3 rounded-control border bg-surface px-3.5 py-3.5 text-left transition-colors",
+          "flex w-full items-center gap-3 rounded-full bg-cream px-5 py-4 text-left transition-colors",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
-          invalid
-            ? "border-[var(--danger)]"
-            : dropdownExpanded || sheetOpen
-              ? "border-gold/30"
-              : "border-ink/10 hover:border-ink/20",
+          invalid && "ring-1 ring-[var(--danger)]",
         )}
         aria-haspopup={mobile ? "dialog" : "listbox"}
         aria-expanded={mobile ? sheetOpen : dropdownExpanded}
@@ -236,7 +232,7 @@ export function SizeSelect({
       >
         <span
           className={cn(
-            "min-w-0 flex-1 font-sans text-[13px] font-semibold tracking-wide",
+            "min-w-0 flex-1 font-sans text-[13px] font-medium tracking-body sm:text-[14px]",
             invalid ? "text-[var(--danger)]" : "text-ink",
           )}
         >
@@ -246,7 +242,7 @@ export function SizeSelect({
           {value ? (
             <span
               className={cn(
-                "min-w-0 truncate font-sans text-[13px] font-normal tracking-wide",
+                "min-w-0 truncate font-sans text-[13px] font-medium tracking-body sm:text-[14px]",
                 invalid ? "text-[var(--danger)]" : "text-muted",
               )}
             >
@@ -269,7 +265,7 @@ export function SizeSelect({
         <div className="absolute inset-x-0 top-[calc(100%+0.35rem)] z-20">
           <div
             className={cn(
-              "overflow-hidden rounded-control border border-ink/10 bg-surface shadow-soft",
+              "overflow-hidden rounded-[1.4rem] bg-[var(--card-bg)] sb-elev-card",
               "origin-top transition-[opacity,transform] duration-150 ease-out",
               panelOpen && ready ? "scale-100 opacity-100" : "scale-[0.98] opacity-0",
               leaving && "pointer-events-none opacity-0",

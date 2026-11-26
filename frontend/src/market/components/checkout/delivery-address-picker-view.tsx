@@ -180,8 +180,7 @@ export function DeliveryAddressPickerView() {
           role="search"
           tabIndex={0}
           className={cn(
-            "mb-3 flex h-12 w-full cursor-pointer items-center gap-3 rounded-full bg-cream/95 px-4",
-            "shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
+            "mb-3 flex h-12 w-full cursor-pointer items-center gap-3 rounded-full bg-[var(--card-bg)] px-5 sb-elev-card",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
           )}
           onClick={openDeliverySearch}
@@ -205,7 +204,7 @@ export function DeliveryAddressPickerView() {
             placeholder={t.deliverySearchPlaceholder}
             aria-label={t.deliverySearchPlaceholder}
             className={cn(
-              "pointer-events-none min-w-0 flex-1 truncate border-0 bg-transparent font-sans text-[14px] font-normal tracking-wide outline-none",
+              "pointer-events-none min-w-0 flex-1 truncate border-0 bg-transparent font-sans text-[14px] font-medium tracking-body outline-none",
               addressLabel.trim() ? "text-ink" : "text-muted",
               resolving && "opacity-70",
             )}
@@ -214,7 +213,7 @@ export function DeliveryAddressPickerView() {
 
         {showMap ? (
           <Button
-            className="h-12 w-full rounded-full"
+            className="h-12 w-full rounded-full !bg-gold !text-[var(--on-gold)] sb-elev-card"
             disabled={!canConfirm}
             loading={resolving}
             onClick={onDeliverHere}

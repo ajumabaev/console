@@ -17,10 +17,10 @@ export type PendingDeliveryAddress = {
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span className="shrink-0 font-sans text-[13px] font-normal tracking-wide text-muted">
+      <span className="shrink-0 font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
         {label}
       </span>
-      <span className="min-w-0 text-right font-sans text-[13px] font-normal leading-relaxed tracking-wide text-ink">
+      <span className="min-w-0 text-right font-sans text-[13px] font-medium leading-relaxed tracking-body text-ink sm:text-[14px]">
         {value}
       </span>
     </div>
@@ -44,13 +44,13 @@ export function DeliveryAddressConfirmSheet({
   return (
     <ActionSheet open={open} onClose={onClose} title={t.deliveryAddressLabel}>
       {address ? (
-        <div className="space-y-6 pb-1">
-          <div className="space-y-4">
+        <div className="space-y-5 pb-1">
+          <div className="space-y-4 rounded-[1.4rem] bg-[var(--card-bg)] px-5 py-5 sb-elev-card">
             <DetailRow label={t.addressLabel} value={address.line1 || address.label} />
             {address.city ? <DetailRow label={t.cityLabel} value={address.city} /> : null}
           </div>
-          <div className="pt-1">
-            <Button className="h-12 w-full" onClick={() => onConfirm(address)}>
+          <div>
+            <Button className="h-12 w-full !bg-gold !text-[var(--on-gold)] sb-elev-card" onClick={() => onConfirm(address)}>
               {t.deliveryConfirmCta}
             </Button>
           </div>

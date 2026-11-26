@@ -105,7 +105,7 @@ export function SettingsPreferenceDrawer({
                     setDraft(option.value);
                   }}
                 >
-                  <span className="font-sans text-[13px] font-normal tracking-wide">{option.label}</span>
+                  <span className="font-sans text-[13px] font-normal tracking-body">{option.label}</span>
                   <span
                     className={cn(
                       "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
@@ -120,7 +120,7 @@ export function SettingsPreferenceDrawer({
             })}
           </div>
           {error ? (
-            <p className="mt-6 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+            <p className="mt-6 font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">{error}</p>
           ) : null}
           <div className="mt-auto pt-10">
             <Button

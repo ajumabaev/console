@@ -24,11 +24,11 @@ export function ColorSwatches({
   return (
     <fieldset className="min-w-0">
       <div className="mb-4 flex items-baseline justify-between gap-4">
-        <legend className="font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-muted">
+        <legend className="font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
           {label}
         </legend>
         {value ? (
-          <span className="font-sans text-[13px] font-normal tracking-wide text-ink">{display(value)}</span>
+          <span className="font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]">{display(value)}</span>
         ) : null}
       </div>
       <div className="flex flex-wrap gap-3">
@@ -42,8 +42,8 @@ export function ColorSwatches({
               aria-pressed={selected}
               title={display(color)}
               className={cn(
-                "h-6 w-6 rounded-full border border-ink/20 transition-[box-shadow] duration-300",
-                selected && "ring-1 ring-ink ring-offset-2 ring-offset-cream",
+                "h-8 w-8 rounded-full border border-ink/15 transition-[box-shadow] duration-300",
+                selected && "ring-2 ring-gold ring-offset-2 ring-offset-[var(--card-bg)]",
               )}
               style={{ backgroundColor: colorSwatch(color) }}
               onClick={() => onChange(color)}

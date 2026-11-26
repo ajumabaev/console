@@ -390,7 +390,7 @@ export function PickupYandexMap({
   // Only show the outage copy after a confirmed Maps JS failure — never during boot.
   {status === "error" ? (
         <div className="absolute inset-0 flex items-center justify-center bg-cream/90 px-4 text-center">
-          <p className="font-sans text-[12px] font-normal tracking-wide text-muted">
+          <p className="font-sans text-[12px] font-normal tracking-meta text-muted">
             {t.pickupMapUnavailable}
           </p>
         </div>

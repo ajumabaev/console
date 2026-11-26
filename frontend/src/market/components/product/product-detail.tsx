@@ -39,6 +39,13 @@ import { useClientLocale } from "@/market/lib/use-client-locale";
 import { productListPrice, variantUnitPrice } from "@/market/lib/money";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
 
+/** Same card language as cart / checkout. */
+const PDP_CARD = "rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card";
+const PDP_CARD_BODY = "px-3 py-5 sm:px-4 sm:py-6";
+/** Option rows are separated by a subtle line; the first row has none. */
+const AXIS_ROW =
+  "mt-5 border-t border-ink/[0.07] pt-5 first:mt-0 first:border-t-0 first:pt-0";
+
 export function ProductDetailView({
   product,
   currency: _currencyProp,
@@ -253,6 +260,7 @@ export function ProductDetailView({
     loading: adding || cartPending,
     onClick: onCtaClick,
     quantity: ctaQuantity,
+    accent: true,
   });
 
   return (
@@ -260,7 +268,7 @@ export function ProductDetailView({
       className="flex min-h-dvh flex-col bg-stone"
       style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--tg-safe-top, 0px))" }}
     >
-      <section className="rounded-b-card bg-cream">
+      <section className="rounded-b-card">
         <div>
           <ProductGalleryCarousel
             shots={shots}
@@ -272,24 +280,74 @@ export function ProductDetailView({
         </div>
 
         <div>
-          <div className="flex flex-col px-6 py-12">
-            <div className="mx-auto w-full max-w-[34rem]">
-              {price ? (
-                <p className="text-balance font-display text-[1.5rem] font-extrabold leading-tight tracking-tight text-ink">
-                  {formatPrice(price, priceCurrency)}
-                </p>
-              ) : null}
-              <h1
-                className={cn(
-                  "font-sans text-[13px] font-normal tracking-wide text-muted",
-                  price ? "mt-3" : null,
-                )}
-              >
-                {product.name}
-              </h1>
+          <div className="flex flex-col px-4 pt-5 pb-6">
+            <div className="mx-auto flex w-full max-w-[34rem] flex-col gap-5">
+              <div className={PDP_CARD}>
+                <div className={PDP_CARD_BODY}>
+                  {price ? (
+                    <p className="text-balance font-display text-[20px] font-bold leading-snug tracking-price text-ink">
+                      {formatPrice(price, priceCurrency)}
+                    </p>
+                  ) : null}
+                  <h1
+                    className={cn(
+                      "font-sans text-[14px] font-medium tracking-body text-muted sm:text-[15px]",
+                      price ? "mt-1.5" : null,
+                    )}
+                  >
+                    {product.name}
+                  </h1>
 
-              <div className={cn(!canShop && COMMERCE_LOCKED_CLASS)}>
-              {axes.map((axis) => {
+                  {shortDescription || fullDescription ? (
+                    <>
+                      <div className="my-5 h-px bg-ink/[0.07]" aria-hidden />
+                      <div className="flex flex-col gap-4">
+                        {shortDescription ? (
+                          <RichText
+                            html={shortDescription}
+                            className="font-sans text-[13px] font-medium leading-relaxed tracking-body text-muted sm:text-[14px]"
+                          />
+                        ) : null}
+                        {fullDescription ? (
+                          <div>
+                            <div className="relative">
+                              <div
+                                ref={descriptionRef}
+                                className={cn(!expanded && "line-clamp-3")}
+                              >
+                                <RichText
+                                  html={fullDescription}
+                                  className="font-sans text-[13px] font-medium leading-relaxed tracking-body text-muted sm:text-[14px]"
+                                />
+                              </div>
+                              {!expanded && needsMore ? (
+                                <span
+                                  aria-hidden
+                                  className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-[var(--card-bg)] to-transparent"
+                                />
+                              ) : null}
+                            </div>
+                            {needsMore || expanded ? (
+                              <button
+                                type="button"
+                                className="mt-3 border-0 bg-transparent p-0 font-sans text-[13px] font-medium tracking-cta text-gold sm:text-[14px]"
+                                onClick={() => setExpanded((current) => !current)}
+                              >
+                                {expanded ? t.readLess : t.readMore}
+                              </button>
+                            ) : null}
+                          </div>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : null}
+                </div>
+              </div>
+
+              {axes.length > 0 ? (
+                <div className={PDP_CARD}>
+                  <div className={PDP_CARD_BODY}>
+                    <div className={cn(!canShop && COMMERCE_LOCKED_CLASS)}>              {axes.map((axis) => {
                 const allValues = optionValues(variants, axis.slug, {});
                 const values = optionValues(variants, axis.slug, selectedOpts);
                 const isColor = axis.value_type === "color" || axis.slug === "color";
@@ -310,12 +368,12 @@ export function ProductDetailView({
                 // Single choice on this product: show the label only, no picker.
                 if (allValues.length === 1) {
                   return (
-                    <div key={axis.slug} className="mt-10">
-                      <div className="flex items-center gap-3 rounded-control border border-ink/10 bg-surface px-3.5 py-3.5">
-                        <p className="min-w-0 flex-1 font-sans text-[13px] font-semibold tracking-wide text-ink">
+                    <div key={axis.slug} className={AXIS_ROW}>
+                      <div className="flex items-center gap-3 rounded-full bg-cream px-5 py-4">
+                        <p className="min-w-0 flex-1 font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]">
                           {label}
                         </p>
-                        <p className="shrink-0 font-sans text-[13px] font-normal tracking-wide text-muted">
+                        <p className="shrink-0 font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
                           {selectedLabel}
                         </p>
                       </div>
@@ -324,7 +382,7 @@ export function ProductDetailView({
                 }
                 const useDropdown = !isColor && multiAxisUi;
                 return (
-                  <div key={axis.slug} className="mt-10">
+                  <div key={axis.slug} className={AXIS_ROW}>
                     {isColor ? (
                       <ColorSwatches
                         colors={displayValues}
@@ -363,55 +421,19 @@ export function ProductDetailView({
                   </div>
                 );
               })}
-              </div>
-
-              {hint ? (
-                <p className="mt-6 font-sans text-[12px] font-normal tracking-wide text-muted">{hint}</p>
-              ) : null}
-
-              {shortDescription || fullDescription ? (
-                <div className="mt-10 flex flex-col gap-4">
-                  {shortDescription ? (
-                    <RichText
-                      html={shortDescription}
-                      className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted"
-                    />
-                  ) : null}
-                  {fullDescription ? (
-                    <div>
-                      <div className="relative">
-                        <div
-                          ref={descriptionRef}
-                          className={cn(!expanded && "line-clamp-3")}
-                        >
-                          <RichText
-                            html={fullDescription}
-                            className="font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted"
-                          />
-                        </div>
-                        {!expanded && needsMore ? (
-                          <span
-                            aria-hidden
-                            className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-cream to-transparent"
-                          />
-                        ) : null}
-                      </div>
-                      {needsMore || expanded ? (
-                        <button
-                          type="button"
-                          className="link-line mt-3 pb-0.5 font-sans text-[11px] font-normal uppercase tracking-[0.18em] text-ink"
-                          onClick={() => setExpanded((current) => !current)}
-                        >
-                          {expanded ? t.readLess : t.readMore}
-                        </button>
-                      ) : null}
                     </div>
-                  ) : null}
+
+                    {hint ? (
+                      <p className="mt-5 px-1 font-sans text-[12px] font-normal tracking-meta text-muted">{hint}</p>
+                    ) : null}
+                  </div>
                 </div>
+              ) : hint ? (
+                <p className="px-1 font-sans text-[12px] font-normal tracking-meta text-muted">{hint}</p>
               ) : null}
 
               {careHtml || ingredientsHtml ? (
-                <div className="mt-14 flex flex-col gap-2">
+                <div className="flex flex-col gap-5">
                   {careHtml ? (
                     <ProductAccordion
                       title={t.productInformation}
@@ -422,7 +444,7 @@ export function ProductDetailView({
                     >
                       <RichText
                         html={careHtml}
-                        className="font-sans text-[13px] leading-relaxed text-muted"
+                        className="font-sans text-[13px] font-medium leading-relaxed tracking-body text-muted sm:text-[14px]"
                       />
                     </ProductAccordion>
                   ) : null}
@@ -436,7 +458,7 @@ export function ProductDetailView({
                     >
                       <RichText
                         html={ingredientsHtml}
-                        className="font-sans text-[13px] leading-relaxed text-muted"
+                        className="font-sans text-[13px] font-medium leading-relaxed tracking-body text-muted sm:text-[14px]"
                       />
                     </ProductAccordion>
                   ) : null}
@@ -446,8 +468,6 @@ export function ProductDetailView({
           </div>
         </div>
       </section>
-
-      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
 
       <ProductSuggestions currentSlug={product.slug} recommended={recommended} currency={currency} />
     </main>

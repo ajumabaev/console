@@ -1,12 +1,29 @@
 .market-root {
   /* Market — white/zinc storefront + ink CTA + blue accent */
-  --bg-main: #ffffff;
-  --surface: #f4f4f5;
-  --text-main: #09090b;
-  --muted: #71717a;
-  --gold: #2563eb;
-  --gold-hover: color-mix(in srgb, #2563eb 82%, #09090b);
-  --gold-muted: color-mix(in srgb, #2563eb 18%, #f4f4f5);
+  --bg-main: #ebeff9;
+  --surface: #eaeff9;
+  --text-main: #111827;
+  --muted: #64748b;
+  --gold: #0a5af1;
+  --gold-hover: color-mix(in srgb, #0a5af1 86%, #111827);
+  --gold-muted: #d9e5fe;
+  /* Surface layers (no borders — contrast only) */
+  --chip-bg: var(--nav-bg);
+  /* Product cards: pure white on the blue canvas */
+  --card-bg: #ffffff;
+  /* Soft lift: shadow weighted toward the bottom edge */
+  --card-shadow: 0 2px 8px rgba(30, 50, 90, 0.025), 0 8px 20px rgba(30, 50, 90, 0.045), 0 20px 40px rgba(30, 50, 90, 0.055);
+  --chip-shadow: 0 3px 10px rgba(30, 50, 90, 0.045);
+  --chip-active-shadow: 0 4px 12px rgba(10, 90, 241, 0.2);
+  --nav-bg: #ffffff;
+  --nav-active: #d9e5fe;
+  /* Letter-spacing scale: small text gets more air, large text stays compact. */
+  --tracking-display: -0.005em;
+  --tracking-price: 0.01em;
+  --tracking-body: 0.035em;
+  --tracking-meta: 0.05em;
+  --tracking-cta: 0.04em;
+  --tracking-caps: 0.14em;
   /* Primary actions: ink */
   --cta: #09090b;
   --cta-hover: #27272a;
@@ -23,15 +40,15 @@
   --cream: var(--bg-main);
   --canvas: var(--bg-main);
   --ink: var(--text-main);
-  --stone: #f4f4f5;
+  --stone: #eaeff9;
   --rose: var(--gold-muted);
   --rose-soft: color-mix(in srgb, var(--stone) 80%, var(--gold-muted));
 
-  --radius-card: 1.25rem;
+  --radius-card: 1.4rem;
   --radius-control: 1rem;
   --radius-pill: 999px;
   --shadow-soft: 0 12px 32px rgba(10, 10, 10, 0.06);
-  --nav-float-shadow: 0 10px 28px rgba(10, 10, 10, 0.14);
+  --nav-float-shadow: 0 4px 12px rgba(30, 50, 90, 0.035), 0 12px 32px rgba(30, 50, 90, 0.1);
 
   --header-h: calc(3.75rem + env(safe-area-inset-top, 0px));
   /* Floating pill nav (StarPay-style) — clearance includes gap above safe area. */
@@ -72,7 +89,7 @@
     scroll-behavior: auto !important;
     min-width: 0 !important;
     overscroll-behavior-x: none;
-    background-color: #ffffff;
+    background-color: #ebeff9;
     color-scheme: light;
   }
 
@@ -107,7 +124,7 @@
     color: var(--text-main);
     font-family: var(--font-body), Inter, system-ui, sans-serif;
     font-weight: 400;
-    letter-spacing: 0.01em;
+    letter-spacing: var(--tracking-body);
     line-height: 1.55;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -172,7 +189,7 @@
     font-family: var(--font-display), Plus Jakarta Sans, system-ui, sans-serif;
     font-weight: 800;
     font-size: clamp(1.5rem, 4.8vw, 2.75rem);
-    letter-spacing: -0.02em;
+    letter-spacing: var(--tracking-display);
     line-height: 1.15;
     text-transform: none;
     color: var(--text-main);
@@ -183,7 +200,6 @@
 
   @media (min-width: 768px) {
     .section-title {
-      letter-spacing: -0.025em;
       line-height: 1.1;
     }
   }
@@ -361,7 +377,7 @@
     font-family: var(--font-display), Plus Jakarta Sans, system-ui, sans-serif;
     font-size: 10px;
     font-weight: 400;
-    letter-spacing: 0.22em;
+    letter-spacing: var(--tracking-caps);
     text-transform: uppercase;
     color: var(--gold);
     text-decoration: none;
@@ -370,7 +386,6 @@
   @media (min-width: 768px) {
     .hero-shop-cta {
       font-size: 11px;
-      letter-spacing: 0.28em;
     }
   }
 
@@ -398,28 +413,6 @@
   .link-line-on::after {
     transform: scaleX(1);
     transform-origin: left;
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    .link-line:hover {
-      color: var(--gold);
-    }
-
-    .link-line:hover::after {
-      transform: scaleX(1);
-      transform-origin: left;
-    }
-
-    .link-line-on:hover::after {
-      transform: scaleX(0);
-      transform-origin: right;
-    }
-  }
-
-  @media (hover: none) {
-    .link-line:active {
-      color: var(--gold);
-    }
   }
 
   .niko-drawer-overlay {
@@ -764,7 +757,7 @@
 
   .site-footer .footer-column-title {
     color: var(--footer-text);
-    letter-spacing: 0.08em;
+    letter-spacing: var(--tracking-meta);
   }
 
   .nv-card {
@@ -1031,6 +1024,14 @@
 
 /* Toast — StarPay motion stack, market chrome */
 .nv-toast-viewport {
+  /* Portaled to <body> — outside .market-root, so the market tokens must be declared here. */
+  --card-bg: #ffffff;
+  --nav-bg: #ffffff;
+  --ink: #111827;
+  --gold: #0a5af1;
+  --danger: #b33a3a;
+  --tracking-body: 0.035em;
+  --nav-float-shadow: 0 4px 12px rgba(30, 50, 90, 0.035), 0 12px 32px rgba(30, 50, 90, 0.1);
   pointer-events: none;
   position: fixed;
   inset-inline: 0;
@@ -1057,15 +1058,15 @@
   align-items: center;
   gap: 0.75rem;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
-  background-color: var(--surface);
+  border: 0;
+  background-color: var(--card-bg);
   box-shadow: var(--nav-float-shadow);
   color: var(--ink);
-  padding: 0.75rem 1rem 0.75rem 0.75rem;
-  font-family: var(--font-display), Plus Jakarta Sans, system-ui, sans-serif;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  padding: 0.5rem 1.25rem 0.5rem 0.5rem;
+  font-family: var(--font-body), Inter, system-ui, sans-serif;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: var(--tracking-body);
   line-height: 1.4;
   user-select: none;
   -webkit-user-select: none;
@@ -1076,10 +1077,10 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2rem;
-  height: 2rem;
+  width: 2.25rem;
+  height: 2.25rem;
   border-radius: 9999px;
-  background-color: color-mix(in srgb, var(--gold) 15%, transparent);
+  background-color: var(--nav-bg);
   color: var(--gold);
 }
 
@@ -1088,3 +1089,16 @@
   flex: 1;
 }
 
+/* Elevation (plain CSS: Tailwind 3 reads shadow-[var(--x)] as a shadow COLOR, not a shadow). */
+.sb-elev-card {
+  box-shadow: var(--card-shadow);
+}
+.sb-elev-chip {
+  box-shadow: var(--chip-shadow);
+}
+.sb-elev-chip-active {
+  box-shadow: var(--chip-active-shadow);
+}
+.sb-elev-nav {
+  box-shadow: var(--nav-float-shadow);
+}

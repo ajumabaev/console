@@ -73,7 +73,7 @@ function navItemClass(active?: boolean) {
     "flex h-full w-full flex-col items-center justify-center gap-0.5 rounded-full px-1",
     "transition-colors",
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
-    active ? "bg-gold-muted text-ink" : "text-muted hover:bg-stone/80 hover:text-ink",
+    active ? "bg-[var(--nav-active)] text-gold" : "text-muted",
   );
 }
 
@@ -100,8 +100,8 @@ function NavItem({
       onPointerEnter={onWarm}
       onFocus={onWarm}
     >
-      <span className={cn(active ? "text-ink" : "text-current")}>{children}</span>
-      <span className="max-w-full truncate font-sans text-[0.625rem] font-medium leading-none tracking-wide">
+      <span className="text-current">{children}</span>
+      <span className="max-w-full truncate font-sans text-[0.625rem] font-medium leading-none tracking-cta">
         {label}
       </span>
     </LocalizedLink>
@@ -171,7 +171,7 @@ function DefaultTabs({
           <span className="relative inline-flex">
             <BagSimple weight={isCart ? "fill" : "regular"} size={22} />
             {count > 0 ? (
-              <span className="absolute -right-2 -top-1 min-w-[0.9rem] rounded-full bg-cta px-1 text-center font-sans text-[8px] leading-[0.9rem] text-[var(--on-cta)]">
+              <span className="absolute -right-2 -top-1 min-w-[0.9rem] rounded-full bg-danger px-1 text-center font-sans text-[8px] leading-[0.9rem] text-white">
                 {count > 99 ? "99+" : count}
               </span>
             ) : null}
@@ -190,15 +190,15 @@ function DefaultTabs({
 const ctaClassName = cn(
   "flex h-12 w-full items-center justify-center rounded-full",
   "bg-cta text-sm font-semibold text-[var(--on-cta)]",
-  "transition hover:opacity-90",
+  "transition ",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
   "disabled:pointer-events-none disabled:opacity-50",
 );
 
 const secondaryClassName = cn(
   "flex h-[var(--bottom-nav-height)] min-w-0 flex-1 items-center justify-center rounded-full",
-  "border border-ink/10 bg-surface text-sm font-semibold text-ink",
-  "transition hover:bg-stone/80",
+  "bg-[var(--nav-bg)] text-sm font-semibold text-ink",
+  "transition ",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
   "disabled:pointer-events-none disabled:opacity-60",
 );
@@ -239,16 +239,16 @@ export function MobileBottomNav() {
           "fixed-frame fixed z-50 shrink-0",
           "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
           "!left-3 !right-3",
-          "overflow-hidden rounded-[1.75rem] border border-ink/10 bg-surface shadow-[var(--nav-float-shadow)]",
+          "overflow-hidden rounded-[1.75rem] bg-[var(--nav-bg)] sb-elev-nav",
         )}
         aria-label={pageCta.label}
       >
         <div className="flex items-center justify-between gap-4 px-4 py-3">
           <div className="min-w-0">
-            <p className="font-sans text-[12px] font-normal tracking-wide text-muted">
+            <p className="font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
               {pageCta.detail || t.total}
             </p>
-            <p className="mt-1 font-display text-[15px] font-bold tracking-tight text-ink">
+            <p className="mt-1 font-display text-[15px] font-bold tracking-price text-ink">
               {pageCta.detailValue}
             </p>
           </div>
@@ -256,7 +256,9 @@ export function MobileBottomNav() {
             type="button"
             className={cn(
               ctaClassName,
-              "h-auto !w-auto shrink-0 flex-col gap-0.5 px-4 py-2 leading-none",
+              "relative h-auto !w-auto shrink-0 flex-col gap-0.5 px-5 py-2.5 leading-none",
+              pageCta.loading && "!opacity-60",
+              "!bg-gold !text-[var(--on-gold)]",
             )}
             disabled={pageCta.disabled || pageCta.loading}
             aria-busy={pageCta.loading || undefined}
@@ -265,19 +267,23 @@ export function MobileBottomNav() {
             }
             onClick={pageCta.onClick}
           >
+            {/* Label stays in layout (hidden while loading) so the button never changes width. */}
+            <span
+              className={cn("flex flex-col items-center gap-0.5", pageCta.loading && "invisible")}
+            >
+              <span className="text-[14px] font-semibold">{pageCta.label}</span>
+              {pageCta.sublabel ? (
+                <span className="text-[10px] font-normal opacity-90">{pageCta.sublabel}</span>
+              ) : null}
+            </span>
             {pageCta.loading ? (
-              <Spinner size={22} className="text-current" label={pageCta.label} />
-            ) : (
-              <>
-                <span className="text-[13px] font-semibold">{pageCta.label}</span>
-                {pageCta.sublabel ? (
-                  <span className="text-[10px] font-normal opacity-90">{pageCta.sublabel}</span>
-                ) : null}
-              </>
-            )}
+              <span className="absolute inset-0 flex items-center justify-center">
+                <Spinner size={22} className="text-current" label={pageCta.label} />
+              </span>
+            ) : null}
           </button>
         </div>
-        <div className="mx-3 border-t border-ink/10" />
+        <div className="mx-4 h-px bg-ink/[0.07]" aria-hidden />
         <DefaultTabs
           path={path}
           count={count}
@@ -298,24 +304,27 @@ export function MobileBottomNav() {
           "fixed-frame fixed z-50 shrink-0",
           "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
           "!left-3 !right-3",
-          "overflow-hidden rounded-[1.75rem] border border-ink/10 bg-surface shadow-[var(--nav-float-shadow)]",
+          "overflow-hidden rounded-[1.75rem] bg-[var(--nav-bg)] sb-elev-nav",
         )}
         aria-label={pageCta.label}
       >
         <div className="space-y-2.5 px-3 py-3">
           {pageCta.detail || pageCta.detailValue ? (
             <div className="flex items-baseline justify-between gap-3 px-1">
-              <span className="font-sans text-[12px] font-normal tracking-wide text-muted">
+              <span className="font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
                 {pageCta.detail || t.total}
               </span>
-              <span className="font-display text-[15px] font-bold tracking-tight text-ink">
+              <span className="font-display text-[15px] font-bold tracking-price text-ink">
                 {pageCta.detailValue}
               </span>
             </div>
           ) : null}
           <button
             type="button"
-            className={ctaClassName}
+            className={cn(
+              ctaClassName,
+              pageCta.accent && "!bg-gold !text-[var(--on-gold)] !rounded-full sb-elev-card",
+            )}
             disabled={pageCta.disabled || pageCta.loading}
             aria-busy={pageCta.loading || undefined}
             onClick={pageCta.onClick}
@@ -335,6 +344,7 @@ export function MobileBottomNav() {
     const primaryClassName = cn(
       ctaClassName,
       "h-[var(--bottom-nav-height)]",
+      pageCta.accent && "!bg-gold !text-[var(--on-gold)] !rounded-full sb-elev-card",
       (pageCta.secondary || pageCta.quantity) && "min-w-0 flex-1",
     );
     const primaryButton = (
@@ -359,7 +369,7 @@ export function MobileBottomNav() {
           <div className="flex gap-2">
             <QuantityStepper
               size="md"
-              className="min-w-0 flex-1 !h-[var(--bottom-nav-height)] rounded-full border-ink/10 bg-surface"
+              className="min-w-0 flex-1 !h-[var(--bottom-nav-height)] !rounded-full !border-transparent !bg-[var(--card-bg)] sb-elev-card"
               value={pageCta.quantity.value}
               max={pageCta.quantity.max}
               disabled={pageCta.quantity.disabled}
@@ -405,7 +415,7 @@ export function MobileBottomNav() {
         "fixed-frame fixed z-50 shrink-0",
         "bottom-[calc(var(--bottom-nav-offset)+env(safe-area-inset-bottom,0px)+var(--tg-safe-bottom,0px))]",
         "!left-3 !right-3",
-        "rounded-full border border-ink/10 bg-surface shadow-[var(--nav-float-shadow)]",
+        "rounded-full bg-[var(--nav-bg)] sb-elev-nav",
       )}
       aria-label={t.brand}
     >

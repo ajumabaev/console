@@ -16,7 +16,7 @@ export function ProductImage({
   preset = "card",
   className,
   frameClassName,
-  emptyClassName = "bg-stone",
+  emptyClassName = "bg-cream",
 }: {
   src?: string;
   cover?: MediaPayload;
@@ -26,7 +26,7 @@ export function ProductImage({
   filtered?: boolean;
   priority?: boolean;
   preset?: MediaSizePreset;
-  /** Extra classes on the 1:1 frame (e.g. rounded-card, fixed thumb width). */
+  /** Extra classes on the 1:1 frame (e.g. fixed thumb width). Radius is 12% of the frame, clamped to 1rem–1.4rem so thumbnails stay soft. */
   className?: string;
   frameClassName?: string;
   emptyClassName?: string;
@@ -36,7 +36,7 @@ export function ProductImage({
   return (
     <div
       className={cn(
-        "relative aspect-square overflow-hidden",
+        "relative aspect-square overflow-hidden rounded-[clamp(1rem,12%,1.4rem)]",
         emptyClassName,
         frameClassName,
         className,

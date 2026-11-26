@@ -27,18 +27,18 @@ export function ProductPreviewView({ card }: { card: ProductCard }) {
       className="flex min-h-dvh flex-col bg-stone"
       style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + var(--tg-safe-top, 0px))" }}
     >
-      <section className="rounded-b-card bg-cream">
+      <section className="rounded-b-card">
         <div>
           <ProductGalleryCarousel shots={shots} productSlug={card.slug} onOpen={() => undefined} />
         </div>
         <div className="flex flex-col px-6 py-12">
           <div className="mx-auto w-full max-w-[34rem]">
             {amount && amount !== "0" ? (
-              <p className="text-balance font-display text-[1.5rem] font-extrabold leading-tight tracking-tight text-ink">
+              <p className="text-balance font-display text-[1.5rem] font-extrabold leading-tight tracking-display text-ink">
                 {formatPrice(amount, currency)}
               </p>
             ) : null}
-            <h1 className="mt-3 font-sans text-[13px] font-normal tracking-wide text-muted">
+            <h1 className="mt-3 font-sans text-[13px] font-normal tracking-body text-muted">
               {card.name}
             </h1>
 

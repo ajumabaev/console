@@ -27,7 +27,7 @@ import {
 } from "@/market/lib/cart-selection-store";
 import { useClientLocale } from "@/market/lib/use-client-locale";
 import { useDisplayCurrency } from "@/market/lib/use-display-currency";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 export function CartView() {
   const { locale } = useClientLocale();
@@ -159,15 +159,16 @@ export function CartView() {
     <main className="flex min-h-dvh flex-col bg-stone">
       <section
         className={cn(
-          "rounded-b-card bg-cream",
+          "rounded-b-card",
           (showCartLoading || count === 0) && "flex flex-1 flex-col",
         )}
       >
-        <div className={cn("flex flex-1 flex-col px-4 py-6", count === 0 && !showCartLoading && "min-h-0")}>
+        <div className={cn("flex flex-1 flex-col px-4 pt-6", !showCartLoading && count > 0 && selectedItems.length > 0 ? "pb-0" : "pb-6", count === 0 && !showCartLoading && "min-h-0")}>
           <div className="mx-auto flex w-full max-w-[48rem] flex-1 flex-col">
             {hasCachedLines || !showCartLoading ? (
               <div className={cn(commerceLocked && COMMERCE_LOCKED_CLASS)}>
-                <div className="flex items-center justify-between gap-4">
+                <div className="rounded-full bg-[var(--card-bg)] p-2 sb-elev-card">
+                <div className="flex items-center justify-between gap-4 px-3 py-2 sm:px-4">
                   <button
                     type="button"
                     disabled={selectableIds.length === 0}
@@ -176,33 +177,34 @@ export function CartView() {
                     onClick={toggleAll}
                   >
                     <CheckboxMark checked={allSelected} />
-                    <span className="min-w-0 font-sans text-[13px] font-normal tracking-wide text-ink">
-                      {t(copy, "cartSelectedOf", {
+                    <span className="min-w-0 font-sans text-[15px] font-medium tracking-cta text-muted">
+                      {splitNumbers(t(copy, "cartSelectedOf", {
                         selected: selectedQty,
                         total: count,
-                      })}
+                      }))}
                     </span>
                   </button>
                   <button
                     type="button"
                     disabled={selected.length === 0 || deleting}
-                    className="shrink-0 border-0 bg-transparent p-0 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)] disabled:opacity-40"
+                    className="shrink-0 border-0 bg-transparent p-0 font-sans text-[13px] font-medium tracking-cta text-[var(--danger)] transition-colors sm:text-[14px] disabled:opacity-40"
                     onClick={() => void onDeleteSelected()}
                   >
                     {copy.cartDelete}
                   </button>
                 </div>
               </div>
+              </div>
             ) : null}
 
             <div
               className={cn(
                 !showCartLoading ? "mt-5" : null,
-                count === 0 && !showCartLoading ? "flex flex-1 flex-col" : "space-y-0",
+                count === 0 && !showCartLoading ? "flex flex-1 flex-col" : "space-y-3",
               )}
             >
               {showCartLoading ? (
-                <SkeletonBlock className="space-y-0" label="Loading cart">
+                <SkeletonBlock className="space-y-3" label="Loading cart">
                   <div className="mb-3 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3">
                       <Skeleton className="h-5 w-5 rounded-control" />
@@ -211,7 +213,7 @@ export function CartView() {
                     <Skeleton className="h-3.5 w-16" />
                   </div>
                   <CartItemRowSkeleton />
-                  <CartItemRowSkeleton showDivider={false} />
+                  <CartItemRowSkeleton />
                 </SkeletonBlock>
               ) : synced && count === 0 ? (
                 <EmptyState
@@ -221,20 +223,21 @@ export function CartView() {
                   action={
                     <LocalizedLink
                       href="/"
-                      className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline hover:bg-cta-hover"
+                      className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline "
                     >
                       {copy.continueShopping}
                     </LocalizedLink>
                   }
                 />
               ) : (
-                cart.items.map((item, index) => (
-                  <CartItemCard
-                    key={item.variant_id ? `v${item.variant_id}` : `i${item.id}`}
+                <div className="rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+                {cart.items.map((item, index) => (
+                  <Fragment key={item.variant_id ? `v${item.variant_id}` : `i${item.id}`}>
+                    {index > 0 ? <div className="mx-3 h-px bg-ink/[0.07]" aria-hidden /> : null}
+                    <CartItemCard
                     item={item}
                     commerceLocked={commerceLocked}
                     selected={selected.includes(item.id)}
-                    showDivider={index < cart.items.length - 1}
                     onToggle={() => {
                       selectionTouchedRef.current = true;
                       writeCartSelectionTouched(true);
@@ -247,30 +250,45 @@ export function CartView() {
                     onQuantity={(quantity) => onQuantity(item.id, quantity)}
                     onDelete={() => onQuantity(item.id, 0)}
                   />
-                ))
-              )}
+                  </Fragment>
+                  ))}
+                  </div>
+)}
             </div>
           </div>
         </div>
       </section>
 
-      {!showCartLoading && count > 0 ? (
+      {!showCartLoading && count > 0 && selectedItems.length > 0 ? (
         <>
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <section className="rounded-card bg-cream">
-            <div className="px-4 py-8 sm:px-6">
-              <CartSummary
-                itemCount={selectedQty}
-                subtotal={subtotal}
-                shipping={shipping}
-                shippingFree={shippingFree}
-                total={total}
-              />
+          <section className="site-wrap pt-5 pb-2">
+            <div className="rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+              <div className="px-3 py-5 sm:px-4 sm:py-6">
+                <CartSummary
+                  itemCount={selectedQty}
+                  subtotal={subtotal}
+                  shipping={shipping}
+                  shippingFree={shippingFree}
+                  total={total}
+                />
+              </div>
             </div>
           </section>
-          <div className="h-2.5 shrink-0 flex-1 bg-stone" aria-hidden />
         </>
       ) : null}
     </main>
+  );
+}
+
+/** Highlight digits (counts) in a label — same treatment as the search results count. */
+function splitNumbers(text: string) {
+  return text.split(/(\d+)/).map((part, i) =>
+    /^\d+$/.test(part) ? (
+      <span key={i} className="font-display font-bold text-ink">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
   );
 }

@@ -48,7 +48,7 @@ export default async function ContactPage({
         { href: "/faq", label: t.footerFaq },
       ]}
     >
-      <div className="space-y-5 font-sans text-[14px] font-normal leading-[1.75] tracking-wide text-ink md:text-[15px]">
+      <div className="space-y-5 font-sans text-[14px] font-normal leading-[1.75] tracking-body text-ink md:text-[15px]">
         <p className="text-muted">{t.contactPageHint}</p>
         <ul className="space-y-3">
           {contact.email ? (

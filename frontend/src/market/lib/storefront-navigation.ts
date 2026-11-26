@@ -12,10 +12,10 @@ export function paintLightDocument(): void {
     const h = document.documentElement;
     const b = document.body;
     h.classList.remove("dark");
-    h.style.backgroundColor = "#ffffff";
+    h.style.backgroundColor = "#ebeff9";
     h.style.colorScheme = "light";
     h.dataset.theme = "light";
-    if (b) b.style.backgroundColor = "#ffffff";
+    if (b) b.style.backgroundColor = "#ebeff9";
   } catch {
     /* ignore */
   }

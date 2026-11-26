@@ -81,6 +81,10 @@ function deliveryAddressFields(address: OrderAddress, t: (typeof dictionaries)["
   return fields;
 }
 
+/** Same card language as the cart page. */
+const CARD = "rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card";
+const CARD_BODY = "px-3 py-5 sm:px-4 sm:py-6";
+const CARD_TITLE = "font-display text-[16px] font-bold tracking-price text-ink";
 export function OrderDetailView({ order }: { order: Order }) {
   const { locale } = useClientLocale();
   const t = dictionaries[locale];
@@ -247,174 +251,129 @@ export function OrderDetailView({ order }: { order: Order }) {
     Boolean(address?.branch_address?.trim());
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
-      <section className="overflow-hidden rounded-b-card bg-cream">
-        <div className="px-4 py-5">
-          <div className="mx-auto flex w-full max-w-[48rem] items-center justify-between gap-4">
-            <p className="min-w-0 font-sans text-[13px] font-normal tracking-wide text-muted">
+      <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-2">
+        <section className="rounded-full bg-[var(--card-bg)] p-2 sb-elev-card">
+          <div className="flex items-center justify-between gap-4 px-3 py-2 sm:px-4">
+            <p className="min-w-0 font-sans text-[15px] font-medium tracking-cta text-muted">
               {formatOrderDate(order.created_at, locale)}
             </p>
             <MarketOrderStatusBadge status={order.status} />
           </div>
-        </div>
-      </section>
+        </section>
 
-      {hasRecipient ? (
-        <>
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <section className="overflow-hidden rounded-card bg-cream">
-            <div className="px-4 py-6">
-              <div className="mx-auto w-full max-w-[48rem]">
-                <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                  {t.recipientLabel}
-                </h2>
-                <div className="mt-6 space-y-5">
-                  {recipientFields.map((field) => (
-                    <AddressFieldRow key={field.label} label={field.label} value={field.value} />
-                  ))}
-                </div>
+        {hasRecipient ? (
+          <section className={CARD}>
+            <div className={CARD_BODY}>
+              <h2 className={CARD_TITLE}>{t.recipientLabel}</h2>
+              <div className="mt-5 space-y-3">
+                {recipientFields.map((field) => (
+                  <AddressFieldRow key={field.label} label={field.label} value={field.value} />
+                ))}
               </div>
             </div>
           </section>
-        </>
-      ) : null}
+        ) : null}
 
-      {hasDelivery ? (
-        <>
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <section className="overflow-hidden rounded-card bg-cream">
-            <div className="px-4 py-6">
-              <div className="mx-auto w-full max-w-[48rem]">
-                <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                  {t.deliveredTo}
-                </h2>
-                <div className="mt-6 space-y-5">
-                  {deliveryFields.map((field) => (
-                    <AddressFieldRow key={field.label} label={field.label} value={field.value} />
-                  ))}
-                </div>
+        {hasDelivery ? (
+          <section className={CARD}>
+            <div className={CARD_BODY}>
+              <h2 className={CARD_TITLE}>{t.deliveredTo}</h2>
+              <div className="mt-5 space-y-3">
+                {deliveryFields.map((field) => (
+                  <AddressFieldRow key={field.label} label={field.label} value={field.value} />
+                ))}
               </div>
             </div>
           </section>
-        </>
-      ) : null}
+        ) : null}
 
-      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
+        <section className={CARD}>
+          <ul>
+            {order.items.map((item, index) => {
+              const slug = orderItemProductHrefKey(item);
+              const canLinkToProduct = slug != null && productLinkable[slug] !== false;
+              const cover =
+                item.snapshot?.cover ?? (slug ? coverBySlug[slug] : undefined) ?? undefined;
+              const details =
+                formatLineItemOptions(item.snapshot?.options_display, item.snapshot?.options, locale) ||
+                [item.snapshot?.color, item.snapshot?.size].filter(Boolean).join(" · ");
+              const lineTotal = formatMoney(item.line_total, order.currency, null, locale);
+              const nameClass =
+                "font-sans text-[13px] font-medium leading-snug tracking-body text-muted no-underline sm:text-[14px]";
 
-      <section className="overflow-hidden rounded-card bg-cream">
-        <div className="px-4 py-6">
-          <div className="mx-auto w-full max-w-[48rem]">
-            <ul>
-              {order.items.map((item, index) => {
-                const slug = orderItemProductHrefKey(item);
-                const canLinkToProduct =
-                  slug != null && productLinkable[slug] !== false;
-                const cover =
-                  item.snapshot?.cover ?? (slug ? coverBySlug[slug] : undefined) ?? undefined;
-                const details =
-                  formatLineItemOptions(item.snapshot?.options_display, item.snapshot?.options, locale) ||
-                  [item.snapshot?.color, item.snapshot?.size].filter(Boolean).join(" · ");
-                const lineTotal = formatMoney(item.line_total, order.currency, null, locale);
-
-                return (
-                  <li
-                    key={`${item.sku}-${index}`}
-                    className={cn(
-                      "flex gap-3 py-5",
-                      index > 0 && "border-t border-ink/10",
-                      index === 0 && "pt-0",
-                      index === order.items.length - 1 && "pb-0",
-                    )}
-                  >
+              return (
+                <li key={`${item.sku}-${index}`}>
+                  {index > 0 ? <div className="mx-3 h-px bg-ink/[0.07]" aria-hidden /> : null}
+                  <div className="flex gap-3.5 px-3 py-3">
                     <ProductImage
                       cover={cover ?? undefined}
                       alt={item.name}
                       preset="cart"
-                      sizes="68px"
-                      className="w-[4.25rem] shrink-0 rounded-card"
+                      sizes="84px"
+                      className="w-[5.25rem] shrink-0"
                     />
-                    <div className="min-w-0 flex-1 py-0.5">
+                    <div className="min-w-0 flex-1 space-y-1 py-2">
+                      <p className="font-display text-[15px] font-bold leading-snug tracking-price text-ink">
+                        {lineTotal}
+                      </p>
                       {canLinkToProduct && slug ? (
-                        <LocalizedLink
-                          href={`/product/${slug}`}
-                          prefetch={false}
-                          className="font-display text-[15px] font-bold leading-snug tracking-tight text-ink no-underline"
-                        >
+                        <LocalizedLink href={`/product/${slug}`} prefetch={false} className={cn("block", nameClass)}>
                           {item.name}
                         </LocalizedLink>
                       ) : (
-                        <p className="font-display text-[15px] font-bold leading-snug tracking-tight text-ink">
-                          {item.name}
-                        </p>
+                        <p className={nameClass}>{item.name}</p>
                       )}
                       {details ? (
-                        <p className="mt-1.5 font-sans text-[12px] font-normal tracking-wide text-muted">
-                          {details}
-                        </p>
+                        <p className="font-sans text-[12px] font-normal tracking-meta text-muted">{details}</p>
                       ) : null}
-                      <p className="mt-1.5 font-sans text-[12px] font-normal tracking-wide text-muted">
+                      <p className="font-sans text-[12px] font-normal tracking-meta text-muted">
                         {translate(t, "orderItemQty", { count: item.quantity })}
                       </p>
-                      <p className="mt-1 font-sans text-[12px] font-normal tracking-wide text-muted">
-                        {translate(t, "orderItemCost", { sum: lineTotal })}
-                      </p>
                     </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </div>
-      </section>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
 
-      {pendingPayment ? (
-        <>
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <section className="overflow-hidden rounded-card bg-cream">
-            <div className="px-4 py-6">
-              <div className="mx-auto w-full max-w-[48rem]">
-                <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                  {t.checkoutPayment}
-                </h2>
-                <div className="mt-4 space-y-3">
-                  {paymentMethods.map((method) => (
-                    <PaymentMethodRow
-                      key={method.id}
-                      name="order-payment-method"
-                      value={method.id}
-                      label={t[method.labelKey] || method.id}
-                      iconSrc={method.iconSrc}
-                      iconSrcs={method.iconSrcs}
-                      iconPhosphor={method.iconPhosphor}
-                      checked={paymentMethod === method.id}
-                      degraded={method.degraded}
-                      disabled={!method.available}
-                      onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
-                    />
-                  ))}
-                </div>
-                <Button
-                  className="mt-8 w-full"
-                  loading={payBusy}
-                  disabled={availablePaymentMethods.length === 0}
-                  onClick={() => void onProceedToPayment()}
-                >
-                  {t.checkoutProceedToPayment}
-                </Button>
+        {pendingPayment ? (
+          <section className={CARD}>
+            <div className={CARD_BODY}>
+              <h2 className={CARD_TITLE}>{t.checkoutPayment}</h2>
+              <div className="mt-5 space-y-3">
+                {paymentMethods.map((method) => (
+                  <PaymentMethodRow
+                    key={method.id}
+                    name="order-payment-method"
+                    value={method.id}
+                    label={t[method.labelKey] || method.id}
+                    iconSrc={method.iconSrc}
+                    iconSrcs={method.iconSrcs}
+                    iconPhosphor={method.iconPhosphor}
+                    checked={paymentMethod === method.id}
+                    degraded={method.degraded}
+                    disabled={!method.available}
+                    onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
+                  />
+                ))}
               </div>
+              <Button
+                className="mt-5 w-full"
+                loading={payBusy}
+                disabled={availablePaymentMethods.length === 0}
+                onClick={() => void onProceedToPayment()}
+              >
+                {t.checkoutProceedToPayment}
+              </Button>
             </div>
           </section>
-        </>
-      ) : null}
+        ) : null}
 
-      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-
-      <section className="flex flex-1 flex-col overflow-hidden rounded-t-card bg-cream">
-        <div className="px-6 py-10">
-          <div className="mx-auto w-full max-w-[48rem]">
-            <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-              {t.checkoutYourOrder}
-            </h2>
-            <div className="mt-8 space-y-5">
+        <section className={CARD}>
+          <div className={CARD_BODY}>
+            <h2 className={CARD_TITLE}>{t.checkoutYourOrder}</h2>
+            <div className="mt-5 space-y-3">
               <SummaryRow
                 label={t.subtotal}
                 value={formatMoney(order.subtotal || "0", order.currency, null, locale)}
@@ -428,16 +387,17 @@ export function OrderDetailView({ order }: { order: Order }) {
                 }
               />
             </div>
-            <div className="mt-8 border-t border-ink/10 pt-6">
+            <div className="mt-5 h-px bg-ink/[0.07]" aria-hidden />
+            <div className="mt-5">
               <SummaryRow
-                large
+                emphasis
                 label={t.total}
                 value={formatMoney(order.total, order.currency, null, locale)}
               />
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <PickupCodeSheet open={pickupOpen} onClose={() => setPickupOpen(false)} order={liveOrder} />
     </div>
@@ -447,26 +407,35 @@ export function OrderDetailView({ order }: { order: Order }) {
 function AddressFieldRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span className="shrink-0 font-sans text-[13px] font-normal tracking-wide text-muted">{label}</span>
-      <span className="min-w-0 text-right font-sans text-[13px] font-normal leading-relaxed tracking-wide text-ink">
+      <span className="shrink-0 font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">{label}</span>
+      <span className="min-w-0 text-right font-sans text-[13px] font-medium leading-relaxed tracking-body text-ink sm:text-[14px]">
         {value}
       </span>
     </div>
   );
 }
 
-function SummaryRow({ label, value, large }: { label: string; value: string; large?: boolean }) {
+function SummaryRow({ label, value, emphasis = false }: { label: string; value: string; emphasis?: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
       <span
-        className={cn(
-          "font-sans font-normal",
-          large ? "text-[15px] tracking-wide text-ink" : "text-[13px] tracking-wide text-muted",
-        )}
+        className={
+          emphasis
+            ? "font-display text-[15px] font-bold tracking-price text-ink"
+            : "font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]"
+        }
       >
         {label}
       </span>
-      <span className="font-sans text-[13px] font-normal tracking-wide text-ink">{value}</span>
+      <span
+        className={
+          emphasis
+            ? "font-display text-[15px] font-bold tracking-price text-ink"
+            : "font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]"
+        }
+      >
+        {value}
+      </span>
     </div>
   );
 }

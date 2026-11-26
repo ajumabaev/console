@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/market/lib/cn";
 
-const PRODUCT_GRID = "grid grid-cols-2 gap-x-3 gap-y-8";
+const PRODUCT_GRID = "grid grid-cols-2 gap-x-3 gap-y-3";
 
 /** Premium shimmer bone — soft accent-tinted sweep (market tokens). */
 export function Skeleton({ className }: { className?: string }) {
@@ -35,7 +35,7 @@ export function CatalogChipsSkeleton({ count = 5 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <Skeleton
           key={i}
-          className={cn("h-8 shrink-0 rounded-full", i % 2 === 0 ? "w-16" : "w-24")}
+          className={cn("h-10 shrink-0 rounded-full", i % 2 === 0 ? "w-16" : "w-24")}
         />
       ))}
     </div>
@@ -46,7 +46,7 @@ export function CatalogChipsSkeleton({ count = 5 }: { count?: number }) {
 export function ProductCardSkeleton() {
   return (
     <div className="min-w-0" aria-hidden>
-      <Skeleton className="aspect-square w-full overflow-hidden rounded-card" />
+      <Skeleton className="aspect-square w-full overflow-hidden rounded-[clamp(1rem,12%,1.4rem)]" />
       <div className="mt-3 space-y-1">
         <Skeleton className="h-3.5 w-1/3" />
         <Skeleton className="h-3 w-3/4" />
@@ -58,20 +58,20 @@ export function ProductCardSkeleton() {
 /** Orders list card matching OrderCard. */
 export function OrderCardSkeleton() {
   return (
-    <div className="site-wrap" aria-hidden>
-      <div className="flex items-center justify-between gap-4 pt-6 pb-3">
+    <div className="px-3 sm:px-4" aria-hidden>
+      <div className="flex items-center justify-between gap-4 pt-3 pb-3 sm:pt-4">
         <div className="min-w-0 space-y-2">
           <Skeleton className="h-4 w-32" />
           <Skeleton className="h-3 w-44" />
         </div>
         <Skeleton className="h-6 w-20 shrink-0 rounded-control" />
       </div>
-      <div className="flex gap-2 overflow-x-auto border-b border-ink/10 py-4">
-        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
-        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
-        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
+      <div className="flex gap-2 overflow-x-auto py-3">
+        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-[clamp(1rem,12%,1.4rem)]" />
+        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-[clamp(1rem,12%,1.4rem)]" />
+        <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-[clamp(1rem,12%,1.4rem)]" />
       </div>
-      <div className="flex items-center justify-between gap-6 pt-5 pb-[25px]">
+      <div className="flex items-center justify-between gap-6 pt-3 pb-3 sm:pb-4">
         <div className="space-y-2">
           <Skeleton className="h-3 w-14" />
           <Skeleton className="h-4 w-24" />
@@ -84,23 +84,10 @@ export function OrderCardSkeleton() {
 
 export function OrdersListSkeleton({ count = 3 }: { count?: number }) {
   return (
-    <SkeletonBlock className="flex flex-1 flex-col bg-stone" label="Loading orders">
+    <SkeletonBlock className="site-wrap flex flex-col gap-3 pt-3 pb-10" label="Loading orders">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="contents">
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <div
-            className={cn(
-              "overflow-hidden bg-cream",
-              count <= 1
-                ? "rounded-t-card"
-                : i === 0 || i < count - 1
-                  ? "rounded-card"
-                  : "rounded-t-card",
-              i === count - 1 && "flex-1",
-            )}
-          >
-            <OrderCardSkeleton />
-          </div>
+        <div key={i} className="min-w-0 rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+          <OrderCardSkeleton />
         </div>
       ))}
     </SkeletonBlock>
@@ -108,12 +95,12 @@ export function OrdersListSkeleton({ count = 3 }: { count?: number }) {
 }
 
 /** Cart line matching CartItemCard (checkbox thumb + trash + stepper). */
-export function CartItemRowSkeleton({ showDivider = true }: { showDivider?: boolean }) {
+export function CartItemRowSkeleton() {
   return (
-    <div className={cn("py-5", showDivider && "border-b border-ink/10")} aria-hidden>
+    <div className="rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card" aria-hidden>
       <div className="flex gap-3.5">
         <div className="relative w-[5.25rem] shrink-0">
-          <Skeleton className="aspect-square w-full rounded-card" />
+          <Skeleton className="aspect-square w-full rounded-[clamp(1rem,12%,1.4rem)]" />
           <Skeleton className="absolute left-1.5 top-1.5 h-5 w-5 rounded-control" />
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
@@ -188,10 +175,10 @@ export function HomePageSkeleton() {
 export function CartPageSkeleton() {
   return (
     <main className="flex min-h-dvh flex-col bg-stone ">
-      <section className="flex-1 rounded-b-card bg-cream pb-[var(--bottom-nav-h)]">
+      <section className="flex-1 rounded-b-card pb-[var(--bottom-nav-h)]">
         <div className="px-4 py-6">
           <div className="mx-auto w-full max-w-[48rem]">
-            <SkeletonBlock className="space-y-0" label="Loading cart">
+            <SkeletonBlock className="space-y-3" label="Loading cart">
               <div className="mb-3 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
                   <Skeleton className="h-5 w-5 rounded-control" />
@@ -200,7 +187,7 @@ export function CartPageSkeleton() {
                 <Skeleton className="h-3.5 w-16" />
               </div>
               <CartItemRowSkeleton />
-              <CartItemRowSkeleton showDivider={false} />
+              <CartItemRowSkeleton />
             </SkeletonBlock>
           </div>
         </div>
@@ -267,8 +254,8 @@ export function CheckoutPageSkeleton() {
           <div className="px-4 py-6">
             <Skeleton className="h-4 w-48" />
             <div className="mt-5 flex gap-2">
-              <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
-              <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-card" />
+              <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-[clamp(1rem,12%,1.4rem)]" />
+              <Skeleton className="aspect-square w-[3.75rem] shrink-0 rounded-[clamp(1rem,12%,1.4rem)]" />
             </div>
           </div>
         </div>
@@ -499,7 +486,7 @@ export function OrderDetailPageSkeleton() {
                 i === 1 && "pb-0",
               )}
             >
-              <Skeleton className="aspect-square w-[4.25rem] shrink-0 rounded-card" />
+              <Skeleton className="aspect-square w-[4.25rem] shrink-0 rounded-[clamp(1rem,12%,1.4rem)]" />
               <div className="min-w-0 flex-1 space-y-1.5 py-0.5">
                 <Skeleton className="h-4 w-3/4" />
                 <Skeleton className="h-3 w-2/3" />
@@ -550,7 +537,7 @@ export function OrderDetailPageSkeleton() {
 export function OrderSuccessPageSkeleton() {
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
-      <section className="overflow-hidden rounded-b-card bg-cream">
+      <section className="overflow-hidden rounded-b-card">
         <div className="flex flex-col items-center px-6 py-14">
           <Skeleton className="h-16 w-16 rounded-full" />
           <Skeleton className="mt-6 h-6 w-48" />
@@ -559,7 +546,7 @@ export function OrderSuccessPageSkeleton() {
         </div>
       </section>
       <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-      <section className="overflow-hidden rounded-card bg-cream">
+      <section className="overflow-hidden rounded-card">
         <div className="mx-auto w-full max-w-[48rem] space-y-5 px-4 py-6">
           <div className="flex justify-between gap-4">
             <Skeleton className="h-3 w-24" />
@@ -572,7 +559,7 @@ export function OrderSuccessPageSkeleton() {
         </div>
       </section>
       <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-      <section className="flex flex-1 flex-col overflow-hidden rounded-t-card bg-cream pb-10">
+      <section className="flex flex-1 flex-col overflow-hidden rounded-t-card pb-10">
         <div className="mx-auto flex w-full max-w-[48rem] flex-col gap-3 px-4 py-8">
           <Skeleton className="h-12 w-full rounded-control" />
           <Skeleton className="h-12 w-full rounded-control" />

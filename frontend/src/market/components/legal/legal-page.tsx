@@ -28,17 +28,17 @@ export function LegalPage({
       <article>
         <div className="site-wrap py-8">
           <header>
-            <p className="font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-ink/45">
+            <p className="font-sans text-[11px] font-normal uppercase tracking-caps text-ink/45">
               {eyebrow}
             </p>
-            <h1 className="mt-3 text-balance font-display text-[1.35rem] font-extrabold leading-tight tracking-tight text-ink">
+            <h1 className="mt-3 text-balance font-display text-[1.35rem] font-extrabold leading-tight tracking-display text-ink">
               {title}
             </h1>
-            <p className="mt-4 font-sans text-[13px] font-normal leading-relaxed tracking-wide text-muted">
+            <p className="mt-4 font-sans text-[13px] font-normal leading-relaxed tracking-body text-muted">
               {intro}
             </p>
             {updated ? (
-              <p className="mt-4 font-sans text-[11px] font-normal uppercase tracking-[0.16em] text-ink/40">
+              <p className="mt-4 font-sans text-[11px] font-normal uppercase tracking-caps text-ink/40">
                 {t.lastUpdated} {updated}
               </p>
             ) : null}
@@ -48,7 +48,7 @@ export function LegalPage({
 
           {related && related.length > 0 ? (
             <nav className="mt-10 border-t border-ink/10 pt-6">
-              <p className="font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-ink/40">
+              <p className="font-sans text-[11px] font-normal uppercase tracking-caps text-ink/40">
                 {t.legalNotice}
               </p>
               <ul className="mt-4 flex flex-col gap-3">
@@ -56,7 +56,7 @@ export function LegalPage({
                   <li key={item.href}>
                     <LocalizedLink
                       href={item.href}
-                      className="font-sans text-[13px] font-normal tracking-wide text-ink underline decoration-ink/25 underline-offset-4"
+                      className="font-sans text-[13px] font-normal tracking-body text-ink underline decoration-ink/25 underline-offset-4"
                     >
                       {item.label}
                     </LocalizedLink>

@@ -125,7 +125,6 @@ export function CatalogView({
           >
             {chips.map((chip) => {
               const href = chip.slug ? `/catalog/${chip.slug}` : "/";
-              const isAll = chip.slug === null;
               const active = chip.slug === categorySlug;
               return (
                 <LocalizedLink
@@ -136,16 +135,12 @@ export function CatalogView({
                   onPointerEnter={() => warmRouteData(href, { locale })}
                   onFocus={() => warmRouteData(href, { locale })}
                   className={cn(
-                    "inline-flex shrink-0 items-center justify-center rounded-full border px-3.5 py-2.5",
-                    "font-sans text-[11px] font-medium tracking-wide whitespace-nowrap no-underline transition-colors",
+                    "inline-flex h-10 shrink-0 items-center justify-center rounded-full px-5",
+                    "font-sans text-[13px] font-medium tracking-cta whitespace-nowrap no-underline transition-colors sm:text-[14px]",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
-                    isAll
-                      ? active
-                        ? "border-ink bg-ink text-[var(--on-cta)] hover:bg-ink"
-                        : "border-ink/25 bg-transparent font-semibold text-ink hover:border-ink/40 hover:bg-stone"
-                      : active
-                        ? "border-gold/35 bg-gold-muted text-ink"
-                        : "border-ink/10 bg-surface text-muted hover:border-ink/20 hover:bg-stone hover:text-ink",
+                    active
+                      ? "bg-gold text-[var(--on-gold)] sb-elev-chip-active"
+                      : "bg-[var(--chip-bg)] text-muted sb-elev-chip ",
                   )}
                 >
                   {chip.name}
@@ -156,9 +151,9 @@ export function CatalogView({
         </div>
       ) : null}
 
-      <div className="site-wrap relative flex min-h-0 flex-1 flex-col pt-6 pb-10">
+      <div className="site-wrap relative flex min-h-0 flex-1 flex-col pt-2 pb-10">
         {showSkeleton ? (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-8">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <ProductCardSkeleton key={i} />
             ))}
@@ -166,7 +161,7 @@ export function CatalogView({
         ) : items.length === 0 ? (
           <EmptyState fill icon={<Package size={34} weight="duotone" />} description={t.catalogEmpty} />
         ) : (
-          <div className="grid grid-cols-2 gap-x-3 gap-y-8">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             {items.map((product) => (
               <ProductCard key={product.slug} product={product} currency={currency} />
             ))}

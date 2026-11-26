@@ -25,6 +25,8 @@ export type BottomCtaState = {
   onClick: () => void;
   /** Primary button style; defaults to filled primary. */
   variant?: "primary" | "secondary";
+  /** Fill the primary button with the market accent instead of ink (PDP). */
+  accent?: boolean;
   secondary?: BottomCtaSecondary;
   /** Render labeled secondary before primary (e.g. withdraw left, sell right). */
   secondaryFirst?: boolean;

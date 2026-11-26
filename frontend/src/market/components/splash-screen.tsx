@@ -27,7 +27,7 @@ export function SplashScreen() {
   return (
     <main
       className="app-shell fixed inset-0 z-[60] flex min-h-dvh flex-col items-center justify-center gap-5 bg-cream p-6 text-center text-ink"
-      style={{ backgroundColor: "#ffffff" }}
+      style={{ backgroundColor: "#ebeff9" }}
     >
       <Spinner className="text-gold" label={spinnerLabel} />
       {label ? (

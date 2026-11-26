@@ -14,10 +14,10 @@ import { useClientLocale } from "@/market/lib/use-client-locale";
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4">
-      <span className="shrink-0 font-sans text-[13px] font-normal tracking-wide text-muted">
+      <span className="shrink-0 font-sans text-[13px] font-normal tracking-body text-muted">
         {label}
       </span>
-      <span className="min-w-0 text-right font-sans text-[13px] font-normal leading-relaxed tracking-wide text-ink">
+      <span className="min-w-0 text-right font-sans text-[13px] font-normal leading-relaxed tracking-body text-ink">
         {value}
       </span>
     </div>
@@ -52,7 +52,7 @@ export function PickupBranchConfirmSheet({
             {address ? <DetailRow label={t.addressLabel} value={address} /> : null}
             {hoursRows.length > 0 ? (
               <div className="space-y-3">
-                <p className="font-sans text-[13px] font-medium tracking-wide text-ink">
+                <p className="font-sans text-[13px] font-medium tracking-body text-ink">
                   {t.orderBranchHours}
                 </p>
                 <div className="space-y-3">
@@ -68,7 +68,7 @@ export function PickupBranchConfirmSheet({
             ) : null}
             {restDays ? <DetailRow label={t.orderBranchRestDays} value={restDays} /> : null}
             {!address && hoursRows.length === 0 ? (
-              <p className="font-sans text-[13px] font-normal tracking-wide text-muted">
+              <p className="font-sans text-[13px] font-normal tracking-body text-muted">
                 {branch.name}
               </p>
             ) : null}

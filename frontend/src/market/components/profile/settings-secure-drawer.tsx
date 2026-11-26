@@ -438,7 +438,7 @@ export function SettingsSecureDrawer({
                           void sendPasswordCode(item.id).catch(() => undefined);
                         }}
                       >
-                        <span className="font-sans text-[13px] font-normal tracking-wide">{item.label}</span>
+                        <span className="font-sans text-[13px] font-normal tracking-body">{item.label}</span>
                         {loading ? (
                           <Spinner size={16} className="shrink-0 text-current" />
                         ) : (
@@ -449,12 +449,12 @@ export function SettingsSecureDrawer({
                   })}
                 </div>
                 {open && !hasEmail && !hasPhone ? (
-                  <p className="mt-6 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">
+                  <p className="mt-6 font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">
                     {t.emailRequired}
                   </p>
                 ) : null}
                 {open && error ? (
-                  <p className="mt-6 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+                  <p className="mt-6 font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">{error}</p>
                 ) : null}
               </div>
             );
@@ -463,7 +463,7 @@ export function SettingsSecureDrawer({
 
         {isPassword && pwStep === "otp" ? (
           <div key={`${viewIntent}-pw-otp`}>
-            <p className="mb-10 max-w-[28rem] font-sans text-[14px] font-normal leading-[1.75] tracking-wide text-muted md:mb-12 md:text-[15px]">
+            <p className="mb-10 max-w-[28rem] font-sans text-[14px] font-normal leading-[1.75] tracking-body text-muted md:mb-12 md:text-[15px]">
               {channel === "phone"
                 ? translate(t, "otpPhoneIntro", { phone: maskPhone(formatUzPhone(phone)) })
                 : translate(t, "otpIntro", { email: maskEmail(email) })}
@@ -482,7 +482,7 @@ export function SettingsSecureDrawer({
               disabled={busy}
             />
             {error && !fields.includes("otp") ? (
-              <p className="mt-6 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+              <p className="mt-6 font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">{error}</p>
             ) : null}
             <Button
               type="button"
@@ -530,7 +530,7 @@ export function SettingsSecureDrawer({
               }}
             />
             {error ? (
-              <p className="font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+              <p className="font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">{error}</p>
             ) : null}
             <Button type="submit" className="w-full" loading={busy}>
               {t.resetSubmit}
@@ -577,7 +577,7 @@ export function SettingsSecureDrawer({
               />
             ) : null}
             {error ? (
-              <p className="font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+              <p className="font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">{error}</p>
             ) : null}
             <Button type="submit" className="w-full" loading={busy}>
               {viewIntent === "add_phone" ? t.sendSms : t.sendCode}
@@ -587,7 +587,7 @@ export function SettingsSecureDrawer({
 
         {!isPassword && idStep === "otp" ? (
           <div key={`${viewIntent}-id-otp`}>
-            <p className="mb-10 max-w-[28rem] font-sans text-[14px] font-normal leading-[1.75] tracking-wide text-muted md:mb-12 md:text-[15px]">
+            <p className="mb-10 max-w-[28rem] font-sans text-[14px] font-normal leading-[1.75] tracking-body text-muted md:mb-12 md:text-[15px]">
               {viewIntent === "add_phone" || viewIntent === "verify_phone"
                 ? translate(t, "otpPhoneIntro", {
                     phone: maskPhone(formatUzPhone(phone || user?.phone || "")),
@@ -608,7 +608,7 @@ export function SettingsSecureDrawer({
               disabled={busy}
             />
             {error && !fields.includes("otp") ? (
-              <p className="mt-6 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+              <p className="mt-6 font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">{error}</p>
             ) : null}
             <Button
               type="button"

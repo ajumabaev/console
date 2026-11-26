@@ -110,7 +110,7 @@ function CheckoutLegalConsent({ t }: { t: Record<string, string> }) {
   const [between, afterTerms = ""] = afterPrivacy.split("{terms}");
 
   return (
-    <p className="mt-5 font-sans text-[12px] font-normal leading-relaxed tracking-wide text-muted">
+    <p className="mt-5 font-sans text-[12px] font-normal leading-relaxed tracking-meta text-muted">
       {beforePrivacy}
       <LocalizedLink
         href="/privacy"
@@ -782,6 +782,7 @@ export function CheckoutView() {
     detail: t.amountDue,
     detailValue: formatPrice(total, currency),
     stack: true,
+    accent: true,
   });
 
   if ((authLoading || ((cartLoading || !cartReady) && !hasCheckoutLines)) && !holdCheckoutChrome) {
@@ -805,15 +806,13 @@ export function CheckoutView() {
   return (
     <>
       <main className="flex min-h-dvh flex-col bg-stone">
-        <section className="overflow-hidden rounded-b-card bg-cream">
-          <div className="px-4 py-6">
-            <div className="mx-auto w-full max-w-[48rem]">
-              <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                {t.fulfillmentMethod}
-              </h2>
+        <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-6">
+          <section className={CHECKOUT_CARD}>
+            <div className={CHECKOUT_CARD_BODY}>
+              <h2 className={CHECKOUT_CARD_TITLE}>{t.fulfillmentMethod}</h2>
               <div
                 role="tablist"
-                className="mt-4 grid grid-cols-2 gap-1.5 rounded-full bg-stone p-1"
+                className="mt-5 grid grid-cols-2 gap-1.5 rounded-full bg-cream p-0.5"
               >
                 <FulfillmentTab
                   label={t.fulfillmentCourier}
@@ -831,7 +830,7 @@ export function CheckoutView() {
               </div>
 
               {method === "courier" ? (
-                <div className="mt-6 space-y-4">
+                <div className="mt-5 space-y-5">
                   <CheckoutDetailCard
                     icon={<MapPin weight="fill" size={20} />}
                     label={t.deliveryAddressLabel}
@@ -841,7 +840,7 @@ export function CheckoutView() {
                     footer={
                       <button
                         type="button"
-                        className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--stone)_62%,var(--ink)_16%)] font-sans text-[13px] font-semibold tracking-cta text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--stone)_55%,var(--ink)_22%)]"
+                        className={CHECKOUT_FOOTER_BUTTON}
                         onClick={openDelivery}
                       >
                         {deliveryAddress?.line1
@@ -850,6 +849,7 @@ export function CheckoutView() {
                       </button>
                     }
                   />
+                  <div className="h-px bg-ink/[0.07]" aria-hidden />
                   <CheckoutDetailCard
                     icon={<User weight="fill" size={20} />}
                     label={t.recipientLabel}
@@ -863,7 +863,7 @@ export function CheckoutView() {
               ) : null}
 
               {method === "pickup_point" ? (
-                <div className="mt-6 space-y-4">
+                <div className="mt-5 space-y-5">
                   <CheckoutDetailCard
                     icon={<MapPin weight="fill" size={20} />}
                     label={t.pickupPointLabel}
@@ -877,13 +877,14 @@ export function CheckoutView() {
                     footer={
                       <button
                         type="button"
-                        className="mt-4 flex h-12 w-full items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--stone)_62%,var(--ink)_16%)] font-sans text-[13px] font-semibold tracking-cta text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--stone)_55%,var(--ink)_22%)]"
+                        className={CHECKOUT_FOOTER_BUTTON}
                         onClick={openPickup}
                       >
                         {pickup?.branch_code ? t.chooseAnotherPickup : t.choosePickup}
                       </button>
                     }
                   />
+                  <div className="h-px bg-ink/[0.07]" aria-hidden />
                   <CheckoutDetailCard
                     icon={<User weight="fill" size={20} />}
                     label={t.recipientLabel}
@@ -904,22 +905,16 @@ export function CheckoutView() {
                 errorFields.includes("branch") ||
                 errorFields.includes("address") ||
                 errorFields.includes("method")) ? (
-                <p className="mt-4 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">
+                <p className="mt-5 font-sans text-[13px] font-medium tracking-body text-[var(--danger)] sm:text-[14px]">
                   {error}
                 </p>
               ) : null}
             </div>
-          </div>
-        </section>
+          </section>
 
-        <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-
-        <section className="overflow-hidden rounded-card bg-cream">
-          <div className="px-4 py-6">
-            <div className="mx-auto w-full max-w-[48rem]">
-              <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                {t.checkoutSelectedProducts}
-              </h2>
+          <section className={CHECKOUT_CARD}>
+            <div className={CHECKOUT_CARD_BODY}>
+              <h2 className={CHECKOUT_CARD_TITLE}>{t.checkoutSelectedProducts}</h2>
               <div className="mt-5 flex gap-2 overflow-x-auto">
                 {availableItems.map((item, index) => {
                   const cover = cartItemDisplayCover(item);
@@ -931,79 +926,70 @@ export function CheckoutView() {
                       preset="cart"
                       sizes="60px"
                       priority
-                      className="w-[3.75rem] shrink-0 rounded-card"
+                      className="w-[3.75rem] shrink-0"
                     />
                   );
                 })}
               </div>
             </div>
-          </div>
-        </section>
+          </section>
 
-        <>
-          <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-          <section className="overflow-hidden rounded-card bg-cream">
-            <div className="px-4 py-6">
-              <div className="mx-auto w-full max-w-[48rem]">
-                <h2 className="font-sans text-[15px] font-medium tracking-wide text-ink">
-                  {t.paymentMethodSection}
-                </h2>
-                <div
-                  className={cn(
-                    "mt-4 space-y-3",
-                    !canShop && COMMERCE_LOCKED_CLASS,
-                  )}
-                >
-                  {checkoutPaymentMethods.map((row) => (
-                    <PaymentMethodRow
-                      key={row.id}
-                      name="payment-method"
-                      value={row.id}
-                      label={t[row.labelKey] || row.id}
-                      iconSrc={row.iconSrc}
-                      iconSrcs={row.iconSrcs}
-                      iconPhosphor={row.iconPhosphor}
-                      checked={paymentMethod === row.id}
-                      degraded={row.degraded}
-                      disabled={
-                        !row.available || row.id === "click" || row.id === "payme"
-                      }
-                      onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
-                    />
-                  ))}
-                </div>
+          <section className={CHECKOUT_CARD}>
+            <div className={CHECKOUT_CARD_BODY}>
+              <h2 className={CHECKOUT_CARD_TITLE}>{t.paymentMethodSection}</h2>
+              <div
+                className={cn(
+                  "mt-5 space-y-3",
+                  !canShop && COMMERCE_LOCKED_CLASS,
+                )}
+              >
+                {checkoutPaymentMethods.map((row) => (
+                  <PaymentMethodRow
+                    key={row.id}
+                    name="payment-method"
+                    value={row.id}
+                    label={t[row.labelKey] || row.id}
+                    iconSrc={row.iconSrc}
+                    iconSrcs={row.iconSrcs}
+                    iconPhosphor={row.iconPhosphor}
+                    checked={paymentMethod === row.id}
+                    degraded={row.degraded}
+                    disabled={
+                      !row.available || row.id === "click" || row.id === "payme"
+                    }
+                    onChange={(value) => setPaymentMethod(value as PaymentMethodId)}
+                  />
+                ))}
               </div>
             </div>
           </section>
-        </>
 
-        <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-
-        <section className="flex flex-1 flex-col overflow-hidden rounded-t-card bg-cream">
-          <div className="px-6 py-12">
-            <CartSummary
-              itemCount={itemCount}
-              subtotal={subtotal}
-              shipping={shipping}
-              shippingFree={shippingFree}
-              total={total}
-              totalLabel={t.amountDue}
-            />
-            <CheckoutLegalConsent t={t} />
-            {error &&
-            !errorFields.includes("firstName") &&
-            !errorFields.includes("email") &&
-            !errorFields.includes("phone") &&
-            !errorFields.includes("region") &&
-            !errorFields.includes("city") &&
-            !errorFields.includes("branch") &&
-            !errorFields.includes("method") ? (
-              <p className="mt-6 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">
-                {error}
-              </p>
-            ) : null}
-          </div>
-        </section>
+          <section className={CHECKOUT_CARD}>
+            <div className={CHECKOUT_CARD_BODY}>
+              <CartSummary
+                itemCount={itemCount}
+                subtotal={subtotal}
+                shipping={shipping}
+                shippingFree={shippingFree}
+                total={total}
+                totalLabel={t.amountDue}
+              />
+              <CheckoutLegalConsent t={t} />
+              {error &&
+              !errorFields.includes("firstName") &&
+              !errorFields.includes("email") &&
+              !errorFields.includes("phone") &&
+              !errorFields.includes("region") &&
+              !errorFields.includes("city") &&
+              !errorFields.includes("branch") &&
+              !errorFields.includes("method") ? (
+                <p className="mt-5 font-sans text-[13px] font-medium tracking-body text-[var(--danger)] sm:text-[14px]">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          </section>
+        </div>
       </main>
 
       <ActionSheet
@@ -1019,7 +1005,7 @@ export function CheckoutView() {
         footer={
           <Button
             type="button"
-            className="w-full"
+            className="w-full !bg-gold !text-[var(--on-gold)] sb-elev-card"
             disabled={!recipientCanSave}
             loading={recipientSaving}
             onClick={() => void saveRecipient()}
@@ -1028,10 +1014,11 @@ export function CheckoutView() {
           </Button>
         }
       >
-        <div className="space-y-8 pb-2">
-          <div className="flex gap-6">
+        <div className="space-y-5 pb-2">
+          <div className="flex gap-3">
             <TextField
               id="chk-first"
+              variant="card"
               label={t.firstName}
               autoComplete="given-name"
               value={draftFirst}
@@ -1045,6 +1032,7 @@ export function CheckoutView() {
             />
             <TextField
               id="chk-last"
+              variant="card"
               label={t.lastName}
               autoComplete="family-name"
               value={draftLast}
@@ -1056,6 +1044,7 @@ export function CheckoutView() {
           <div>
             <PhoneField
               id="chk-phone"
+              variant="card"
               label={t.phoneLabel}
               value={draftPhone}
               invalid={errorFields.includes("phone")}
@@ -1065,13 +1054,13 @@ export function CheckoutView() {
                 if (error || errorFields.length) clearErrors();
               }}
             />
-            <p className="mt-3 font-sans text-[12px] font-normal leading-relaxed tracking-wide text-muted">
+            <p className="mt-3 px-1 font-sans text-[12px] font-normal leading-relaxed tracking-meta text-muted">
               {t.recipientPhoneHelp}
             </p>
           </div>
           {error &&
           (errorFields.includes("firstName") || errorFields.includes("phone")) ? (
-            <p className="font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+            <p className="px-1 font-sans text-[13px] font-medium tracking-body text-[var(--danger)] sm:text-[14px]">{error}</p>
           ) : null}
         </div>
       </ActionSheet>
@@ -1079,6 +1068,12 @@ export function CheckoutView() {
   );
 }
 
+/** Same card language as the cart page. */
+const CHECKOUT_CARD = "rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card";
+const CHECKOUT_CARD_BODY = "px-3 py-5 sm:px-4 sm:py-6";
+const CHECKOUT_CARD_TITLE = "font-display text-[16px] font-bold tracking-price text-ink";
+const CHECKOUT_FOOTER_BUTTON =
+  "mt-4 flex h-12 w-full items-center justify-center rounded-full bg-cream font-sans text-[13px] font-medium tracking-cta text-ink transition-colors sm:text-[14px]";
 function CheckoutDetailCard({
   icon,
   label,
@@ -1100,21 +1095,21 @@ function CheckoutDetailCard({
 }) {
   const body = (
     <span className="flex items-center gap-3">
-      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-stone text-ink">
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream text-ink">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-sans text-[11px] font-normal tracking-wide text-muted">{label}</span>
+        <span className="block font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">{label}</span>
         <span
           className={cn(
-            "mt-1 block truncate font-sans text-[13px] font-medium tracking-wide",
+            "mt-1 block truncate font-sans text-[13px] font-medium tracking-body sm:text-[14px]",
             invalid ? "text-[var(--danger)]" : "text-ink",
           )}
         >
           {value}
         </span>
         {detail ? (
-          <span className="mt-1 block font-sans text-[12px] font-normal tracking-wide text-muted">
+          <span className="mt-1 block font-sans text-[12px] font-normal tracking-meta text-muted">
             {detail}
           </span>
         ) : null}
@@ -1157,14 +1152,14 @@ function FulfillmentTab({
       aria-selected={active}
       disabled={disabled}
       className={cn(
-        "flex flex-col items-center justify-center rounded-full px-2 py-2 text-center transition-colors",
-        active ? "bg-cream text-ink" : "bg-transparent text-muted",
+        "flex flex-col items-center justify-center rounded-full px-2 py-2.5 text-center transition-colors",
+        active ? "bg-gold text-[var(--on-gold)] sb-elev-chip-active" : "bg-transparent text-muted",
         disabled && "cursor-not-allowed opacity-40",
       )}
       onClick={onClick}
     >
-      <span className="font-sans text-[13px] font-medium tracking-wide">{label}</span>
-      <span className="font-sans text-[11px] font-normal tracking-wide text-muted">{detail}</span>
+      <span className="font-sans text-[13px] font-medium tracking-cta sm:text-[14px]">{label}</span>
+      <span className="font-sans text-[11px] font-normal tracking-meta opacity-80">{detail}</span>
     </button>
   );
 }

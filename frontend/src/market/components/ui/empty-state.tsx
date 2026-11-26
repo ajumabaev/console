@@ -36,7 +36,7 @@ export function EmptyState({
       >
         {icon}
       </span>
-      <p className="max-w-[18rem] font-sans text-sm font-normal leading-snug tracking-wide text-muted">
+      <p className="max-w-[18rem] font-sans text-sm font-normal leading-snug tracking-body text-muted">
         {description}
       </p>
       {action ? <div className="mt-5 w-full max-w-xs">{action}</div> : null}

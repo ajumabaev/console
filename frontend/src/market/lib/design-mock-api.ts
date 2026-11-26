@@ -94,7 +94,7 @@ const MOCK_ORDERS: Order[] = [
           product_slug: "silk-blouse",
           size: "M",
           color: "Gold",
-          cover: { url: "/logo.svg" },
+          cover: { url: "/media/mock/carbonara.svg" },
         },
       },
       {
@@ -106,7 +106,7 @@ const MOCK_ORDERS: Order[] = [
         snapshot: {
           product_slug: "gold-hoops",
           size: "One size",
-          cover: { url: "/logo.svg" },
+          cover: { url: "/media/mock/cappuccino.svg" },
         },
       },
     ],
@@ -135,7 +135,7 @@ const MOCK_ORDERS: Order[] = [
         line_total: uzs(3_000_000),
         snapshot: {
           product_slug: "leather-tote",
-          cover: { url: "/logo.svg" },
+          cover: { url: "/media/mock/tiramisu.svg" },
         },
       },
     ],
@@ -147,8 +147,29 @@ const ACTIVE_STATUSES = new Set(["paid", "fulfilling", "shipped"]);
 type MockLine = CartItem & { variant_id: number };
 
 let mockCartCurrency = "UZS";
-let mockCartLines: MockLine[] = [];
-let mockLineSeq = 1;
+/** Demo bag so cart / PDP "view bag" states are visible in design mode. */
+function seedMockCartLines(): MockLine[] {
+  const rows: Array<[number, string, string, number, number, string]> = [
+    [1, "cappuccino", "Капучино", 29_000, 2, "cappuccino.svg"],
+    [2, "tiramisu", "Тирамису", 49_000, 1, "tiramisu.svg"],
+    [4, "carbonara", "Carbonara", 89_000, 1, "carbonara.svg"],
+  ];
+  return rows.map(([variantId, slug, name, unit, quantity, file], index) => ({
+    id: index + 1,
+    variant_id: variantId,
+    quantity,
+    sku: `SKU-${slug}`,
+    available: 99,
+    name,
+    product_slug: slug,
+    unit_price_usd: money(unit),
+    line_total_usd: money(unit * quantity),
+    cover: { url: `/media/mock/${file}`, kind: "image", alt: "" },
+  }));
+}
+
+let mockCartLines: MockLine[] = seedMockCartLines();
+let mockLineSeq = mockCartLines.length + 1;
 let mockOrderSeq = 2000;
 let mockPaymentSeq = 1;
 const MOCK_PAYMENTS: Record<
@@ -326,7 +347,7 @@ export function designMockFetch<T>(
         product_slug: productSlug,
         unit_price_usd: money(unit),
         line_total_usd: money(unit * quantity),
-        cover: { url: "/logo.svg" },
+        cover: { url: "/media/mock/carbonara.svg" },
       });
     }
     return serializeMockCart() as T;

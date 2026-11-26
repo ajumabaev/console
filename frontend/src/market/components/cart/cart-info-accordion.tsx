@@ -46,8 +46,8 @@ function CartInfoAccordion({
           {icon}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-sans text-[13px] font-semibold tracking-wide text-ink">{title}</span>
-          <span className="mt-0.5 block font-sans text-[12px] font-normal leading-snug tracking-wide text-muted">
+          <span className="block font-sans text-[13px] font-semibold tracking-body text-ink">{title}</span>
+          <span className="mt-0.5 block font-sans text-[12px] font-normal leading-snug tracking-meta text-muted">
             {help}
           </span>
         </span>

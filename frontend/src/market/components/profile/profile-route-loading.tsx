@@ -22,7 +22,7 @@ export function OrdersPageLoading() {
           <span
             className={cn(
               "flex h-11 flex-1 items-center justify-center border-b-2 border-ink px-2",
-              "font-sans text-[13px] font-normal tracking-wide text-ink",
+              "font-sans text-[13px] font-normal tracking-body text-ink",
             )}
           >
             {t.ordersActive}
@@ -30,7 +30,7 @@ export function OrdersPageLoading() {
           <span
             className={cn(
               "flex h-11 flex-1 items-center justify-center border-b-2 border-transparent px-2",
-              "font-sans text-[13px] font-normal tracking-wide text-muted",
+              "font-sans text-[13px] font-normal tracking-body text-muted",
             )}
           >
             {t.ordersAll}

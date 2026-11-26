@@ -74,7 +74,7 @@ function CopyIconButton({
       type="button"
       aria-label={label}
       title={copied ? copiedLabel : label}
-      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface text-ink transition-opacity hover:opacity-80"
+      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cream text-ink transition-opacity"
       onClick={() => {
         onCopy();
         setCopied(true);
@@ -102,8 +102,8 @@ function TransferRow({
   return (
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0 flex-1">
-        <p className="font-sans text-[12px] font-normal tracking-wide text-muted">{label}</p>
-        <p className="mt-1.5 break-all font-display text-[17px] font-bold tracking-tight text-ink">
+        <p className="font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">{label}</p>
+        <p className="mt-1.5 break-all font-display text-[16px] font-bold tracking-price text-ink">
           {value}
         </p>
       </div>
@@ -225,6 +225,7 @@ export function CardTransferView() {
     stack: true,
     detail: t.cardTransferAmount,
     detailValue: amountDisplay,
+    accent: true,
   });
 
   if (loading && !session) {
@@ -238,9 +239,9 @@ export function CardTransferView() {
   return (
     <>
       <main className="flex min-h-dvh flex-col bg-stone">
-        <section className="overflow-hidden rounded-b-card bg-cream">
-          <div className="px-4 py-8 sm:px-6">
-            <div className="mx-auto w-full max-w-[48rem] space-y-8">
+        <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-6">
+          <section className="mx-auto w-full max-w-[48rem] rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+            <div className="space-y-5 px-3 py-5 sm:px-4 sm:py-6">
               <TransferRow
                 label={t.cardTransferAmount}
                 value={amountDisplay}
@@ -248,7 +249,7 @@ export function CardTransferView() {
                 copyLabel={t.cardTransferCopy}
                 copiedLabel={t.cardTransferCopied}
               />
-              <div className="h-px bg-ink/10" aria-hidden />
+              <div className="h-px bg-ink/[0.07]" aria-hidden />
               <TransferRow
                 label={t.cardTransferCardNumber}
                 value={cardDisplay}
@@ -258,7 +259,7 @@ export function CardTransferView() {
               />
               {holderName ? (
                 <>
-                  <div className="h-px bg-ink/10" aria-hidden />
+                  <div className="h-px bg-ink/[0.07]" aria-hidden />
                   <TransferRow
                     label={t.cardTransferHolder}
                     value={holderName}
@@ -269,9 +270,8 @@ export function CardTransferView() {
                 </>
               ) : null}
             </div>
-          </div>
-        </section>
-        <div className="h-2.5 shrink-0 flex-1 bg-stone" aria-hidden />
+          </section>
+        </div>
       </main>
 
       <ActionSheet
@@ -281,12 +281,11 @@ export function CardTransferView() {
           if (confirming) return;
           setConfirmOpen(false);
         }}
-        fill
         maxHeight="min(88dvh, var(--app-height, 100dvh))"
         footer={
           <Button
             type="button"
-            className="w-full"
+            className="w-full !bg-gold !text-[var(--on-gold)] sb-elev-card"
             loading={confirming}
             disabled={!receiptFile || confirming}
             onClick={() => void onConfirm()}
@@ -295,7 +294,7 @@ export function CardTransferView() {
           </Button>
         }
       >
-        <div className="space-y-4 pb-4">
+        <div className="space-y-4 pb-1">
           <input
             ref={fileRef}
             type="file"
@@ -308,8 +307,8 @@ export function CardTransferView() {
             type="button"
             disabled={confirming}
             className={cn(
-              "relative mx-auto flex aspect-square w-full max-w-[min(100%,18rem)] min-h-[12.5rem] flex-col items-center justify-center gap-2.5 overflow-hidden rounded-card border border-dashed border-ink/20 bg-surface transition-colors",
-              "hover:border-ink/30",
+              "relative mx-auto flex aspect-square w-full max-w-[min(100%,18rem)] min-h-[12.5rem] flex-col items-center justify-center gap-2.5 overflow-hidden rounded-[1.4rem] bg-[var(--card-bg)] sb-elev-card transition-colors",
+              "",
             )}
             onClick={() => fileRef.current?.click()}
           >
@@ -323,14 +322,14 @@ export function CardTransferView() {
             ) : receiptLabel ? (
               <div className="flex flex-col items-center gap-2 px-4 text-center">
                 <FileText className="h-8 w-8 text-ink" strokeWidth={1.75} />
-                <span className="line-clamp-2 font-sans text-[14px] font-medium tracking-wide text-ink">
+                <span className="line-clamp-2 font-sans text-[14px] font-medium tracking-body text-ink">
                   {receiptLabel}
                 </span>
               </div>
             ) : (
               <>
-                <ImagePlus className="h-8 w-8 text-ink" strokeWidth={1.75} />
-                <span className="font-sans text-[14px] font-medium tracking-wide text-ink">
+                <ImagePlus className="h-8 w-8 text-gold" strokeWidth={1.75} />
+                <span className="font-sans text-[14px] font-medium tracking-body text-ink">
                   {t.cardTransferReceiptAdd}
                 </span>
               </>

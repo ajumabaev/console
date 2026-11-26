@@ -32,19 +32,21 @@ export function PaymentMethodRow({
   return (
     <label
       className={cn(
-        "flex items-center gap-4 rounded-full border px-4 py-5 transition-colors",
+        "flex items-center gap-4 rounded-full bg-cream px-4 py-5 transition-colors",
         disabled || forcedUnavailable ? "cursor-not-allowed" : "cursor-pointer",
-        checked && !disabled && !forcedUnavailable ? "border-ink" : "border-ink/10",
         muted && "opacity-40",
       )}
     >
       <span
         className={cn(
-          "inline-flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full border border-ink",
-          checked && !disabled ? "border-ink" : "border-ink/40",
+          "inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+          checked && !disabled
+            ? "border-gold bg-gold"
+            : "border-ink/20 bg-[var(--card-bg)]",
         )}
+        aria-hidden
       >
-        {checked && !disabled ? <span className="h-2 w-2 rounded-full bg-ink" /> : null}
+        {checked && !disabled ? <span className="h-2 w-2 rounded-full bg-[var(--on-gold)]" /> : null}
       </span>
       <input
         type="radio"
@@ -58,7 +60,7 @@ export function PaymentMethodRow({
           onChange(value);
         }}
       />
-      <span className="min-w-0 flex-1 font-sans text-[13px] font-normal tracking-wide text-ink">{label}</span>
+      <span className="min-w-0 flex-1 font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]">{label}</span>
       <span className="flex shrink-0 items-center justify-end gap-2">
         {iconPhosphor === "credit-card" ? (
           <CreditCard weight="duotone" size={24} className="text-ink" aria-hidden />

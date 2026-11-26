@@ -26,7 +26,7 @@ export function CheckRow({
         className="sr-only"
         onChange={(event) => onChange(event.target.checked)}
       />
-      <span className="min-w-0 flex-1 font-sans text-[13px] font-normal tracking-wide text-ink">{children}</span>
+      <span className="min-w-0 flex-1 font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]">{children}</span>
     </label>
   );
 }
@@ -55,11 +55,12 @@ export function RadioRow({
     >
       <span
         className={cn(
-          "inline-flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full border border-ink",
-          checked ? "border-ink" : "border-ink/40",
+          "inline-flex h-[1.125rem] w-[1.125rem] shrink-0 items-center justify-center rounded-full border transition-colors",
+          checked ? "border-gold bg-gold" : "border-ink/20 bg-surface",
         )}
+        aria-hidden
       >
-        {checked ? <span className="h-2 w-2 rounded-full bg-ink" /> : null}
+        {checked ? <span className="h-2 w-2 rounded-full bg-[var(--on-gold)]" /> : null}
       </span>
       <input
         type="radio"
@@ -72,7 +73,7 @@ export function RadioRow({
           if (!disabled) onChange(value);
         }}
       />
-      <span className="min-w-0 flex-1 font-sans text-[13px] font-normal tracking-wide text-ink">
+      <span className="min-w-0 flex-1 font-sans text-[13px] font-medium tracking-body text-ink sm:text-[14px]">
         {children}
       </span>
     </label>

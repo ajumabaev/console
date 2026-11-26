@@ -1,6 +1,6 @@
 "use client";
 
-import { Faders, MagnifyingGlass, Package, X } from "@phosphor-icons/react";
+import { MagnifyingGlass, Package, X } from "@phosphor-icons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { ProductCard } from "@/market/components/catalog/product-card";
@@ -191,8 +191,8 @@ export function SearchView({
               spellCheck={false}
               aria-label={t.searchPlaceholder}
               className={cn(
-                "h-12 w-full appearance-none rounded-full border-0 bg-stone px-11 py-0",
-                "font-sans text-[14px] font-normal tracking-wide text-ink outline-none",
+                "h-12 w-full appearance-none rounded-full border-0 bg-[var(--card-bg)] px-11 py-0 sb-elev-card",
+                "font-sans text-[14px] font-normal tracking-body text-ink outline-none",
                 "placeholder:text-muted",
                 "focus-visible:ring-2 focus-visible:ring-gold/35",
                 filled ? "pr-11" : "pr-4",
@@ -203,7 +203,7 @@ export function SearchView({
               <button
                 type="button"
                 aria-label={t.closeDrawer}
-                className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted hover:bg-cream hover:text-ink"
+                className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-muted  "
                 onClick={() => {
                   commitQuery("");
                   inputRef.current?.focus();
@@ -220,21 +220,31 @@ export function SearchView({
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
             {searching ? (
-              <div className="site-wrap mt-8 flex shrink-0 items-end justify-between gap-6">
-                <p className="min-w-0 font-sans text-[13px] font-normal leading-relaxed tracking-wide text-ink">
-                  {cartItemsLabel(t, locale, total)}
+              <div className="site-wrap mt-8 flex shrink-0 items-center justify-between gap-6">
+                <p className="min-w-0 font-sans text-[15px] font-medium leading-relaxed tracking-cta text-muted sm:text-[15px]">
+                  {(() => {
+                    const label = cartItemsLabel(t, locale, total);
+                    const match = label.match(/^(\S+)([\s\S]*)$/);
+                    if (!match) return label;
+                    return (
+                      <>
+                        <span className="font-display font-bold text-ink">{match[1]}</span>
+                        {match[2]}
+                      </>
+                    );
+                  })()}
                 </p>
                 <button
                   type="button"
-                  className="inline-flex shrink-0 items-center gap-2 font-sans text-[11px] font-normal uppercase tracking-cta text-ink hover:text-gold"
+                  className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[var(--card-bg)] px-4 py-2.5 font-sans text-[13px] font-medium tracking-cta text-muted transition-colors sm:text-[14px] sb-elev-card"
                   onClick={() => setRefineOpen(true)}
                 >
-                  <Faders weight="thin" size={18} />
+                  <FilterSlidersIcon />
                   {t.filter}
                 </button>
               </div>
             ) : (
-              <h1 className="site-wrap mt-10 shrink-0 font-display text-[1.1rem] font-bold leading-tight tracking-tight text-ink">
+              <h1 className="site-wrap mt-10 shrink-0 font-display text-[1.1rem] font-bold leading-tight tracking-display text-ink">
                 {t.mostDesired}
               </h1>
             )}
@@ -252,7 +262,7 @@ export function SearchView({
                   description={searching ? t.searchEmpty : t.catalogEmpty}
                 />
               ) : (
-                <div className="grid grid-cols-2 gap-x-3 gap-y-8">
+                <div className="grid grid-cols-2 gap-x-3 gap-y-3">
                   {desiredItems.map((product) => (
                     <ProductCard key={product.slug} product={product} currency={currency} />
                   ))}
@@ -286,5 +296,19 @@ export function SearchView({
         }}
       />
     </>
+  );
+}
+
+/** Three horizontal tracks with knobs — stroke icon so every track stays visible at 18px. */
+function FilterSlidersIcon() {
+  return (
+    <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" aria-hidden>
+      <path d="M3 6h10M17 6h4" />
+      <circle cx="15" cy="6" r="2" />
+      <path d="M3 12h4M11 12h10" />
+      <circle cx="9" cy="12" r="2" />
+      <path d="M3 18h12M19 18h2" />
+      <circle cx="17" cy="18" r="2" />
+    </svg>
   );
 }

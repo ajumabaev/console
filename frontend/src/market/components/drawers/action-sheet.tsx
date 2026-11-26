@@ -197,17 +197,9 @@ export function ActionSheet({
           className,
         )}
       >
-        <div
-          className="flex shrink-0 touch-none flex-col items-center px-4 pb-1 pt-2.5"
-          onTouchStart={onHandleTouchStart}
-          onTouchMove={onHandleTouchMove}
-          onTouchEnd={onHandleTouchEnd}
-          onTouchCancel={onHandleTouchEnd}
-        >
-          <span className="h-1 w-10 rounded-full bg-ink/20" aria-hidden />
-        </div>
+
         <header
-          className="relative flex shrink-0 touch-none items-center justify-center border-b border-ink/10 px-12 pb-3 pt-2"
+          className="relative flex h-[3.75rem] shrink-0 touch-none items-center justify-center px-14"
           onTouchStart={onHandleTouchStart}
           onTouchMove={onHandleTouchMove}
           onTouchEnd={onHandleTouchEnd}
@@ -225,7 +217,7 @@ export function ActionSheet({
           ) : null}
           <h2
             id={titleId}
-            className="min-w-0 truncate text-center font-display text-[1.05rem] font-extrabold tracking-tight text-ink"
+            className="min-w-0 truncate text-center font-display text-[1.05rem] font-extrabold tracking-display text-ink"
           >
             {title}
           </h2>
@@ -252,7 +244,7 @@ export function ActionSheet({
         {footer ? (
           <div
             className={cn(
-              "shrink-0 border-t border-ink/10 bg-cream px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]",
+              "shrink-0 bg-cream px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]",
               footerClassName,
             )}
           >

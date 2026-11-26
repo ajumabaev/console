@@ -88,7 +88,7 @@ export function CenterModal({
               <button
                 type="button"
                 aria-label={t.goBack}
-                className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink hover:text-gold"
+                className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink "
                 onClick={onBack}
               >
                 <CaretLeft weight="thin" size={22} />
@@ -96,7 +96,7 @@ export function CenterModal({
             ) : null}
             <h2
               id={titleId}
-              className="min-w-0 truncate font-display text-[1.25rem] font-normal tracking-[0.04em] text-ink md:text-[1.4rem]"
+              className="min-w-0 truncate font-display text-[1.25rem] font-normal tracking-display text-ink md:text-[1.4rem]"
             >
               {title}
             </h2>
@@ -104,7 +104,7 @@ export function CenterModal({
           <button
             type="button"
             aria-label={t.closeDrawer}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink hover:text-gold"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center text-ink "
             onClick={onClose}
           >
             <X weight="thin" size={22} />

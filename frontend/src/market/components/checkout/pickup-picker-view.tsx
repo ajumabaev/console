@@ -203,7 +203,7 @@ export function PickupPickerView() {
           type="button"
           className={cn(
             "flex h-12 w-full items-center gap-3 rounded-full bg-cream/95 px-4 shadow-[0_8px_28px_rgba(18,18,18,0.14)] backdrop-blur-md",
-            "font-sans text-[14px] font-normal tracking-wide text-muted",
+            "font-sans text-[14px] font-normal tracking-body text-muted",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
           )}
           onClick={() => router.push("/checkout/pickup/search")}

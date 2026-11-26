@@ -67,9 +67,12 @@ export function ProductSuggestions({
   const emptyText = rail === "viewed" ? t.recentlyViewedEmpty : t.catalogEmpty;
 
   return (
-    <section className="flex flex-1 flex-col rounded-t-card bg-cream pb-8">
-      <nav role="tablist" aria-label={t.recommendedForYou}>
-        <div className="flex w-full items-stretch border-b border-ink/10">
+    <section className="flex flex-1 flex-col rounded-t-card pb-8">
+      <nav className="site-wrap py-2" aria-label={t.recommendedForYou}>
+        <div
+          role="tablist"
+          className="grid grid-cols-2 gap-1.5 rounded-full bg-[var(--nav-bg)] p-0.5 sb-elev-chip"
+        >
           {chips.map((chip) => {
             const active = chip.id === rail;
             return (
@@ -79,8 +82,8 @@ export function ProductSuggestions({
                 role="tab"
                 aria-selected={active}
                 className={cn(
-                  "flex h-11 flex-1 items-center justify-center border-b-2 bg-transparent px-2 font-sans text-[13px] font-normal tracking-wide",
-                  active ? "border-ink text-ink" : "border-transparent text-muted",
+                  "flex items-center justify-center rounded-full px-2 py-3 text-center font-sans text-[13px] font-medium tracking-cta transition-colors sm:text-[14px]",
+                  active ? "bg-gold text-[var(--on-gold)] sb-elev-chip-active" : "bg-transparent text-muted",
                 )}
                 onClick={() => setRail(chip.id)}
               >

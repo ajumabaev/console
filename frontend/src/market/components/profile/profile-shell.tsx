@@ -45,8 +45,8 @@ function AccountMenu({ ready }: { ready: boolean }) {
     <div className="site-wrap py-8">
       {hasName ? (
         <>
-          <p className="font-sans text-[10px] font-normal uppercase tracking-[0.28em] text-ink/40">{t.accountTitle}</p>
-          <p className="mt-4 font-display text-xl font-extrabold tracking-tight text-ink">{user?.display_name}</p>
+          <p className="font-sans text-[10px] font-normal uppercase tracking-caps text-ink/40">{t.accountTitle}</p>
+          <p className="mt-4 font-display text-xl font-extrabold tracking-display text-ink">{user?.display_name}</p>
         </>
       ) : null}
 
@@ -131,10 +131,10 @@ function NavLink({ href, label, active }: { href: string; label: string; active:
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex items-center justify-between gap-6 border-b border-ink/10 py-5 no-underline transition-colors",
-        active ? "text-ink" : "text-muted hover:text-ink",
+        active ? "text-ink" : "text-muted ",
       )}
     >
-      <span className="font-sans text-[11px] font-normal uppercase tracking-[0.2em]">{label}</span>
+      <span className="font-sans text-[11px] font-normal uppercase tracking-caps">{label}</span>
       <CaretRight weight="thin" size={16} className={cn("shrink-0", active ? "text-ink" : "text-ink/35")} />
     </LocalizedLink>
   );

@@ -12,7 +12,7 @@ function NoticeBody({ paragraphs }: { paragraphs: string[] }) {
       {paragraphs.map((paragraph) => (
         <p
           key={paragraph}
-          className="font-sans text-[13px] font-normal leading-[1.8] tracking-wide text-muted md:text-[14px]"
+          className="font-sans text-[13px] font-normal leading-[1.8] tracking-body text-muted md:text-[14px]"
         >
           {paragraph}
         </p>

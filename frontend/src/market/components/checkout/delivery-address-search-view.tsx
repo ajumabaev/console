@@ -198,7 +198,7 @@ export function DeliveryAddressSearchView({ initialQuery = "" }: { initialQuery?
             <MagnifyingGlass
               weight="regular"
               size={18}
-              className="pointer-events-none absolute left-3 text-muted"
+              className="pointer-events-none absolute left-4 text-muted"
               aria-hidden
             />
             <input
@@ -211,9 +211,9 @@ export function DeliveryAddressSearchView({ initialQuery = "" }: { initialQuery?
               value={draft}
               placeholder={t.deliverySearchPlaceholder}
               className={cn(
-                "h-12 w-full rounded-full border border-ink/10 bg-surface pl-10 pr-10",
-                "font-sans text-[14px] font-normal tracking-wide text-ink outline-none",
-                "placeholder:text-muted focus:border-gold/40",
+                "h-12 w-full rounded-full border-0 bg-[var(--card-bg)] pl-11 pr-11 sb-elev-card",
+                "font-sans text-[14px] font-medium tracking-body text-ink outline-none",
+                "placeholder:font-normal placeholder:text-muted focus-visible:ring-2 focus-visible:ring-gold/35",
               )}
               onChange={(event) => setDraft(event.target.value)}
               onKeyDown={(event) => {
@@ -226,7 +226,7 @@ export function DeliveryAddressSearchView({ initialQuery = "" }: { initialQuery?
             {filled ? (
               <button
                 type="button"
-                className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-stone hover:text-ink"
+                className="absolute right-2 inline-flex h-8 w-8 items-center justify-center rounded-full text-muted  "
                 aria-label={t.closeSearch}
                 onClick={clearSearch}
               >
@@ -236,7 +236,7 @@ export function DeliveryAddressSearchView({ initialQuery = "" }: { initialQuery?
           </div>
         </div>
         {!placesDead ? (
-          <p className="mx-auto mt-2 max-w-[48rem] font-sans text-[12px] font-normal tracking-wide text-muted">
+          <p className="mx-auto mt-2 max-w-[48rem] px-1 font-sans text-[12px] font-normal tracking-meta text-muted">
             {t.deliverySearchHint}
           </p>
         ) : null}
@@ -255,30 +255,35 @@ export function DeliveryAddressSearchView({ initialQuery = "" }: { initialQuery?
             />
           </div>
         ) : (
-          <ul className="space-y-1">
-            {placeItems.map((item) => (
-              <li key={`${item.uri || item.value}-${item.title}`}>
-                <button
-                  type="button"
-                  disabled={picking}
-                  className="flex w-full items-start gap-3 rounded-control px-3 py-3 text-left transition-colors hover:bg-stone/70 disabled:opacity-60"
-                  onClick={() => void pickPlace(item)}
-                >
-                  <MapPin weight="fill" size={18} className="mt-0.5 shrink-0 text-gold" />
-                  <span className="min-w-0">
-                    <span className="block truncate font-sans text-[14px] font-medium tracking-wide text-ink">
-                      {item.title}
+          <div className="rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+            <ul>
+              {placeItems.map((item, index) => (
+                <li key={`${item.uri || item.value}-${item.title}`}>
+                  {index > 0 ? <div className="mx-3 h-px bg-ink/[0.07]" aria-hidden /> : null}
+                  <button
+                    type="button"
+                    disabled={picking}
+                    className="flex w-full items-center gap-3 rounded-full px-3 py-3 text-left transition-colors disabled:opacity-60"
+                    onClick={() => void pickPlace(item)}
+                  >
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cream text-gold">
+                      <MapPin weight="fill" size={18} />
                     </span>
-                    {item.subtitle ? (
-                      <span className="mt-0.5 block truncate font-sans text-[12px] font-normal tracking-wide text-muted">
-                        {item.subtitle}
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-sans text-[14px] font-medium tracking-body text-ink">
+                        {item.title}
                       </span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+                      {item.subtitle ? (
+                        <span className="mt-0.5 block truncate font-sans text-[12px] font-medium tracking-meta text-muted sm:text-[13px]">
+                          {item.subtitle}
+                        </span>
+                      ) : null}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </main>

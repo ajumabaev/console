@@ -41,7 +41,7 @@ function SettingsSection({ title, children }: { title: string; children: ReactNo
   return (
     <div className="bg-cream">
       <div className="border-b border-ink/10 px-8 py-8 text-ink md:px-10 md:py-9">
-        <span className="font-sans text-[11px] font-normal uppercase tracking-[0.2em] md:tracking-[0.22em]">
+        <span className="font-sans text-[11px] font-normal uppercase tracking-caps ">
           {title}
         </span>
       </div>
@@ -70,11 +70,11 @@ function PrefRow({
       )}
       onClick={onClick}
     >
-      <span className="min-w-0 font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-ink/45">
+      <span className="min-w-0 font-sans text-[11px] font-normal uppercase tracking-caps text-ink/45">
         {label}
       </span>
       <span className="flex shrink-0 items-center gap-3">
-        <span className="font-sans text-[13px] font-normal tracking-wide text-ink">{value}</span>
+        <span className="font-sans text-[13px] font-normal tracking-body text-ink">{value}</span>
         <CaretRight weight="thin" size={16} className="text-ink" />
       </span>
     </button>
@@ -240,10 +240,10 @@ function ProfileDetailsForm({
             className="niko-field relative min-w-0 flex-1 bg-transparent pt-6 text-left"
             onClick={() => onSecure(emailAction)}
           >
-            <span className="pointer-events-none absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-ink">
+            <span className="pointer-events-none absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-caps text-ink">
               {t.emailLabel}
             </span>
-            <span className="flex h-12 items-center border-b border-ink/25 font-sans text-[13px] font-normal tracking-wide transition-colors duration-300 hover:border-ink">
+            <span className="flex h-12 items-center border-b border-ink/25 font-sans text-[13px] font-normal tracking-body transition-colors duration-300 ">
               <span className={hasRealEmail ? "text-ink" : "text-muted"}>
                 {hasRealEmail ? maskEmail(user.email) : ""}
               </span>
@@ -251,10 +251,10 @@ function ProfileDetailsForm({
           </button>
         ) : (
           <div className="niko-field relative min-w-0 flex-1 pt-6">
-            <p className="absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-ink">
+            <p className="absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-caps text-ink">
               {t.emailLabel}
             </p>
-            <p className="flex h-12 items-center border-b border-ink/15 font-sans text-[13px] font-normal tracking-wide text-muted">
+            <p className="flex h-12 items-center border-b border-ink/15 font-sans text-[13px] font-normal tracking-body text-muted">
               {maskEmail(user.email)}
             </p>
           </div>
@@ -265,20 +265,20 @@ function ProfileDetailsForm({
             className="niko-field relative min-w-0 flex-1 bg-transparent pt-6 text-left"
             onClick={() => onSecure(phoneAction)}
           >
-            <span className="pointer-events-none absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-ink">
+            <span className="pointer-events-none absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-caps text-ink">
               {t.phoneLabel}
             </span>
-            <span className="flex h-12 items-center border-b border-ink/25 font-sans text-[13px] font-normal tracking-wide text-ink transition-colors duration-300 hover:border-ink">
+            <span className="flex h-12 items-center border-b border-ink/25 font-sans text-[13px] font-normal tracking-body text-ink transition-colors duration-300 ">
               <span className="shrink-0 select-none pr-2">+998</span>
               <span className={phoneLocked ? "text-ink" : "text-muted"}>{formatUzLocal(phone)}</span>
             </span>
           </button>
         ) : (
           <div className="niko-field relative min-w-0 flex-1 pt-6">
-            <p className="absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-[0.2em] text-ink">
+            <p className="absolute left-0 top-0 font-sans text-[11px] font-normal uppercase tracking-caps text-ink">
               {t.phoneLabel}
             </p>
-            <p className="flex h-12 items-center border-b border-ink/15 font-sans text-[13px] font-normal tracking-wide text-muted">
+            <p className="flex h-12 items-center border-b border-ink/15 font-sans text-[13px] font-normal tracking-body text-muted">
               <span className="shrink-0 select-none pr-2 text-ink">+998</span>
               <span>{formatUzLocal(phone)}</span>
             </p>
@@ -293,12 +293,12 @@ function ProfileDetailsForm({
       </div>
 
       {error ? (
-        <p className="pt-2 font-sans text-[13px] font-normal tracking-wide text-[var(--danger)]">{error}</p>
+        <p className="pt-2 font-sans text-[13px] font-normal tracking-body text-[var(--danger)]">{error}</p>
       ) : null}
       {notice && !error ? (
-        <p className="pt-2 font-sans text-[13px] font-normal tracking-wide text-muted">{notice}</p>
+        <p className="pt-2 font-sans text-[13px] font-normal tracking-body text-muted">{notice}</p>
       ) : null}
-      {saved ? <p className="pt-2 font-sans text-[13px] font-normal tracking-wide text-muted">{t.profileSaved}</p> : null}
+      {saved ? <p className="pt-2 font-sans text-[13px] font-normal tracking-body text-muted">{t.profileSaved}</p> : null}
       <div className="flex justify-end gap-3 pt-8">
         <Button type="button" variant="secondary" disabled={locked} onClick={reset}>
           {t.cancel}

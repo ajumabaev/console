@@ -38,7 +38,7 @@ export function AppHeader() {
     >
       <div className="flex h-full items-center justify-center px-4">
         <h1
-          className="max-w-[80%] truncate text-center font-display text-base font-extrabold tracking-tight text-ink"
+          className="max-w-[80%] truncate text-center font-display text-base font-extrabold tracking-display text-ink"
           aria-busy={titleLoading}
         >
           {titleLoading ? (

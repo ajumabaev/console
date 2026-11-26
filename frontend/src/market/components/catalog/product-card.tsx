@@ -56,7 +56,7 @@ export function ProductCard({
   return (
     <article
       ref={rootRef}
-      className="min-w-0"
+      className="min-w-0 rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card"
       onPointerEnter={() => warmIntent(true)}
       onFocus={() => warmIntent(true)}
       onTouchStart={() => warmIntent(true)}
@@ -71,16 +71,14 @@ export function ProductCard({
           preset="card"
           sizes="(min-width: 768px) 30vw, 50vw"
           quality={75}
-          className="rounded-card"
-          emptyClassName="bg-surface"
         />
-        <div className="mt-3 space-y-1 text-left sm:mt-4 sm:space-y-1.5">
+        <div className="space-y-1 px-3 pb-3 pt-3 text-left sm:space-y-1.5 sm:px-4 sm:pb-4 sm:pt-4">
           {amount !== "0" ? (
-            <p className="font-display text-[15px] font-bold leading-snug tracking-tight text-ink sm:text-[16px]">
+            <p className="font-display text-[15px] font-bold leading-snug tracking-price text-ink sm:text-[16px]">
               {formatPrice(amount, priceCurrency)}
             </p>
           ) : null}
-          <h3 className="font-sans text-[13px] font-medium tracking-wide text-muted sm:text-[14px]">
+          <h3 className="font-sans text-[13px] font-medium tracking-body text-muted sm:text-[14px]">
             {product.name}
           </h3>
         </div>

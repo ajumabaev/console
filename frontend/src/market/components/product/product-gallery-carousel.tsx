@@ -218,18 +218,20 @@ export function ProductGalleryCarousel({
 
       {count > 1 ? (
         <div
-          className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex items-center justify-center gap-1.5"
+          className="pointer-events-none absolute inset-x-0 bottom-4 z-10 flex justify-center"
           aria-hidden
         >
-          {shots.map((shot, i) => (
-            <span
-              key={shot.url}
-              className={cn(
-                "h-1.5 w-1.5 rounded-full transition-[background-color,transform] duration-200",
-                i === index ? "scale-125 bg-ink" : "bg-ink/30",
-              )}
-            />
-          ))}
+          <div className="flex items-center gap-1.5 rounded-full bg-[var(--card-bg)] p-1 sb-elev-card">
+            {shots.map((shot, i) => (
+              <span
+                key={shot.url}
+                className={cn(
+                  "h-2 shrink-0 rounded-full transition-[width,background-color] duration-300",
+                  i === index ? "w-5 bg-gold" : "aspect-square w-2 bg-ink/20",
+                )}
+              />
+            ))}
+          </div>
         </div>
       ) : null}
     </div>

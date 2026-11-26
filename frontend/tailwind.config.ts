@@ -48,6 +48,15 @@ const config: Config = {
       boxShadow: {
         soft: "var(--shadow-soft, 0 12px 32px rgba(10, 10, 10, 0.06))",
       },
+      // Market typography scale — values live on `.market-root` in shop.css.
+      letterSpacing: {
+        display: "var(--tracking-display, -0.025em)",
+        price: "var(--tracking-price, -0.025em)",
+        body: "var(--tracking-body, 0.025em)",
+        meta: "var(--tracking-meta, 0.025em)",
+        cta: "var(--tracking-cta, 0.025em)",
+        caps: "var(--tracking-caps, 0.2em)",
+      },
     },
   },
   plugins: [],

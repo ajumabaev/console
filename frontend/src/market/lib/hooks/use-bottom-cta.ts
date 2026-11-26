@@ -31,6 +31,7 @@ export function useBottomCta(opts: {
   loading?: boolean;
   onClick: () => void;
   variant?: "primary" | "secondary";
+  accent?: boolean;
   secondary?: BottomCtaSecondary;
   secondaryFirst?: boolean;
   quantity?: BottomCtaQuantity;
@@ -47,6 +48,7 @@ export function useBottomCta(opts: {
     loading = false,
     onClick,
     variant = "primary",
+    accent = false,
     secondary,
     secondaryFirst = false,
     quantity,
@@ -80,6 +82,7 @@ export function useBottomCta(opts: {
       loading,
       onClick: () => onClickRef.current(),
       variant,
+      accent,
       secondary: secondaryState
         ? {
             ...secondaryState,
@@ -105,6 +108,7 @@ export function useBottomCta(opts: {
     disabled,
     loading,
     variant,
+    accent,
     secondaryFirst,
     // Identity of secondary/quantity objects — content synced via refs above.
     secondary,

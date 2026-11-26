@@ -32,12 +32,12 @@ export function PickupCodeSheet({
             </p>
           </div>
         ) : (
-          <p className="font-sans text-[13px] font-normal tracking-wide text-muted">
+          <p className="font-sans text-[13px] font-normal tracking-body text-muted">
             {t.orderPickupEmpty}
           </p>
         )}
         {note ? (
-          <div className="mt-6 whitespace-pre-wrap font-sans text-[13px] font-normal leading-relaxed tracking-wide text-ink">
+          <div className="mt-6 whitespace-pre-wrap font-sans text-[13px] font-normal leading-relaxed tracking-body text-ink">
             {note}
           </div>
         ) : null}
