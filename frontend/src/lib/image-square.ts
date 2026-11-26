@@ -3,6 +3,14 @@
 /** Catalog grid / PDP — enough detail without multi‑MB uploads. */
 export const PRODUCT_COVER_MAX_EDGE = 1200;
 
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mime: string,
+  quality?: number,
+): Promise<Blob | null> {
+  return new Promise((resolve) => canvas.toBlob(resolve, mime, quality));
+}
+
 function canvasToFile(
   canvas: HTMLCanvasElement,
   fileName: string,
@@ -72,14 +80,22 @@ export async function cropImageFileToSquare(
     if (!ctx) throw new Error("crop_failed");
     ctx.drawImage(img, sx, sy, side, side, 0, 0, out, out);
 
-    const mime =
-      file.type === "image/png" || file.type === "image/webp"
-        ? file.type
-        : "image/jpeg";
     const base = file.name.replace(/\.[^.]+$/, "") || "product";
-    const ext =
-      mime === "image/png" ? ".png" : mime === "image/webp" ? ".webp" : ".jpg";
-    return canvasToFile(canvas, `${base}${ext}`, mime);
+    // WebP keeps alpha and is ~10x smaller than a 1200px PNG master.
+    const webp = await canvasToBlob(canvas, "image/webp", 0.88);
+    if (webp && webp.type === "image/webp") {
+      return new File([webp], `${base}.webp`, { type: "image/webp" });
+    }
+    // Old WebViews can't encode WebP — JPEG on white (no black box for transparent PNGs).
+    const flat = document.createElement("canvas");
+    flat.width = out;
+    flat.height = out;
+    const flatCtx = flat.getContext("2d");
+    if (!flatCtx) throw new Error("crop_failed");
+    flatCtx.fillStyle = "#fff";
+    flatCtx.fillRect(0, 0, out, out);
+    flatCtx.drawImage(canvas, 0, 0);
+    return canvasToFile(flat, `${base}.jpg`, "image/jpeg");
   } finally {
     URL.revokeObjectURL(url);
   }

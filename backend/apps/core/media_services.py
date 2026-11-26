@@ -142,6 +142,8 @@ def serialize_media_asset(asset: MediaAsset | None, *, absolute: bool = False) -
         return {}
     url = media_asset_url(asset, absolute=absolute)
     variants = media_asset_variant_urls(asset, absolute=absolute)
+    if not variants:
+        _schedule_missing_derivatives(asset)
     payload: dict[str, Any] = {
         "id": str(asset.id),
         "url": url,
@@ -149,6 +151,27 @@ def serialize_media_asset(asset: MediaAsset | None, *, absolute: bool = False) -
     if variants:
         payload["variants"] = variants
     return payload
+
+
+_DERIVATIVE_RETRY_SECONDS = 600
+
+
+def _schedule_missing_derivatives(asset: MediaAsset) -> None:
+    """Self-heal legacy library images: the first catalog read queues WebP variants (throttled)."""
+    from django.core.cache import cache
+
+    from .models import MediaKind
+
+    if asset.kind != MediaKind.IMAGE or not asset.file:
+        return
+    try:
+        if not cache.add(f"media:deriv:queued:{asset.pk}", 1, _DERIVATIVE_RETRY_SECONDS):
+            return
+        from .tasks import build_media_derivatives_task
+
+        build_media_derivatives_task.delay(str(asset.pk))
+    except Exception:  # noqa: BLE001 — never break a read because the broker/cache is down
+        logger.warning("schedule_media_derivatives_failed asset_id=%s", asset.pk, exc_info=True)
 
 
 def _sha256_upload(upload: UploadedFile) -> str:
