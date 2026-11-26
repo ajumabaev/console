@@ -238,7 +238,7 @@ export function CardTransferView() {
 
   return (
     <>
-      <main className="flex min-h-dvh flex-col bg-stone">
+      <main className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
         <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-6">
           <section className="mx-auto w-full max-w-[48rem] rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
             <div className="space-y-5 px-3 py-5 sm:px-4 sm:py-6">
@@ -294,7 +294,7 @@ export function CardTransferView() {
           </Button>
         }
       >
-        <div className="space-y-4 pb-1">
+        <div className="space-y-4 pb-5">
           <input
             ref={fileRef}
             type="file"
@@ -320,9 +320,9 @@ export function CardTransferView() {
                 className="absolute inset-0 h-full w-full object-cover"
               />
             ) : receiptLabel ? (
-              <div className="flex flex-col items-center gap-2 px-4 text-center">
+              <div className="flex w-full min-w-0 flex-col items-center gap-2 px-5 text-center">
                 <FileText className="h-8 w-8 text-ink" strokeWidth={1.75} />
-                <span className="line-clamp-2 font-sans text-[14px] font-medium tracking-body text-ink">
+                <span className="line-clamp-2 block w-full min-w-0 break-all font-sans text-[14px] font-medium tracking-body text-ink">
                   {receiptLabel}
                 </span>
               </div>

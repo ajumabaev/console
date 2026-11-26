@@ -267,11 +267,12 @@ export function DeliveryYandexMap({
       >
         <button
           type="button"
+          // Portaled to <body> (outside .market-root) — literal colours, not market tokens.
           className={cn(
             "pointer-events-auto absolute right-3 bottom-0",
-            "inline-flex h-11 w-11 items-center justify-center rounded-full bg-white text-ink",
-            "shadow-[0_6px_20px_rgba(18,18,18,0.16)]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/35",
+            "inline-flex h-12 w-12 items-center justify-center rounded-full border-0 bg-white text-[#0a5af1]",
+            "shadow-[0_4px_12px_rgba(30,50,90,0.035),0_12px_32px_rgba(30,50,90,0.1)]",
+            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0a5af1]/35",
             locating && "opacity-60",
           )}
           aria-label={t.pickupLocateMe}
@@ -279,9 +280,9 @@ export function DeliveryYandexMap({
           onClick={() => void locateMe()}
         >
           {locating ? (
-            <Spinner size={18} className="text-black" />
+            <Spinner size={18} className="text-current" />
           ) : (
-            <NavigationArrow weight="fill" size={20} className="text-black" />
+            <NavigationArrow weight="fill" size={20} className="text-current" />
           )}
         </button>
       </div>

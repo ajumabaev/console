@@ -251,7 +251,7 @@ export function OrderDetailView({ order }: { order: Order }) {
     Boolean(address?.branch_address?.trim());
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
-      <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-2">
+      <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-10">
         <section className="rounded-full bg-[var(--card-bg)] p-2 sb-elev-card">
           <div className="flex items-center justify-between gap-4 px-3 py-2 sm:px-4">
             <p className="min-w-0 font-sans text-[15px] font-medium tracking-cta text-muted">

@@ -6,7 +6,7 @@ import { CartItemCard } from "@/market/components/cart/cart-item-card";
 import { useCart } from "@/market/components/cart/cart-provider";
 import { CartSummary } from "@/market/components/cart/cart-summary";
 import { EmptyState } from "@/market/components/ui/empty-state";
-import { LocalizedLink, useLocalizedRouter } from "@/market/components/ui/localized-link";
+import { useLocalizedRouter } from "@/market/components/ui/localized-link";
 import { CheckboxMark } from "@/market/components/ui/checkbox";
 import { Skeleton, SkeletonBlock, CartItemRowSkeleton } from "@/market/components/ui/skeleton";
 import {
@@ -20,8 +20,10 @@ import { usePageHeaderTitle } from "@/market/lib/hooks/use-page-header-title";
 import { cartItemsLabel, dictionaries, t } from "@/market/lib/i18n";
 import { setCheckoutFlowLock } from "@/market/lib/checkout-flow";
 import {
+  readCartKnownIds,
   readCartSelectionIds,
   readCartSelectionTouched,
+  writeCartKnownIds,
   writeCartSelectionIds,
   writeCartSelectionTouched,
 } from "@/market/lib/cart-selection-store";
@@ -50,6 +52,13 @@ export function CartView() {
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const selectionTouchedRef = useRef(readCartSelectionTouched());
+  // Lines the page has already shown; a line outside this set was just added → selected by default.
+  const knownIdsRef = useRef<Set<number> | null>(
+    (() => {
+      const stored = readCartKnownIds();
+      return stored ? new Set(stored) : null;
+    })(),
+  );
 
   const selectableIds = useMemo(
     () => cart.items.filter((item) => !item.unavailable).map((item) => item.id),
@@ -59,9 +68,16 @@ export function CartView() {
   const selectableKey = selectableIds.join(",");
 
   useLayoutEffect(() => {
+    const known = knownIdsRef.current;
+    const added = known ? selectableIds.filter((id) => !known.has(id)) : [];
+    if (selectableIds.length > 0) {
+      knownIdsRef.current = new Set(selectableIds);
+      writeCartKnownIds(selectableIds);
+    }
     setSelected((current) => {
+      const withAdded = (ids: number[]) => (added.length ? [...ids, ...added.filter((id) => !ids.includes(id))] : ids);
       const still = current.filter((id) => selectableIds.includes(id));
-      if (still.length > 0) return still;
+      if (still.length > 0) return withAdded(still);
       // Temp→server id remap: previous ids all vanished, same count → keep selection coverage.
       if (current.length > 0 && current.length === selectableIds.length) {
         return selectableIds;
@@ -72,9 +88,9 @@ export function CartView() {
       const stored = readCartSelectionIds();
       if (stored?.length) {
         const fromStore = stored.filter((id) => selectableIds.includes(id));
-        if (fromStore.length) return fromStore;
+        if (fromStore.length) return withAdded(fromStore);
       }
-      return still;
+      return withAdded(still);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- selectableKey encodes id set
   }, [selectableKey]);
@@ -156,7 +172,7 @@ export function CartView() {
   });
 
   return (
-    <main className="flex min-h-dvh flex-col bg-stone">
+    <main className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
       <section
         className={cn(
           "rounded-b-card",
@@ -165,7 +181,7 @@ export function CartView() {
       >
         <div className={cn("flex flex-1 flex-col px-4 pt-6", !showCartLoading && count > 0 && selectedItems.length > 0 ? "pb-0" : "pb-6", count === 0 && !showCartLoading && "min-h-0")}>
           <div className="mx-auto flex w-full max-w-[48rem] flex-1 flex-col">
-            {hasCachedLines || !showCartLoading ? (
+            {(hasCachedLines || !showCartLoading) && count > 0 ? (
               <div className={cn(commerceLocked && COMMERCE_LOCKED_CLASS)}>
                 <div className="rounded-full bg-[var(--card-bg)] p-2 sb-elev-card">
                 <div className="flex items-center justify-between gap-4 px-3 py-2 sm:px-4">
@@ -199,7 +215,7 @@ export function CartView() {
 
             <div
               className={cn(
-                !showCartLoading ? "mt-5" : null,
+                !showCartLoading && count > 0 ? "mt-5" : null,
                 count === 0 && !showCartLoading ? "flex flex-1 flex-col" : "space-y-3",
               )}
             >
@@ -220,14 +236,6 @@ export function CartView() {
                   fill
                   icon={<BagSimple size={34} weight="duotone" />}
                   description={copy.cartEmpty}
-                  action={
-                    <LocalizedLink
-                      href="/"
-                      className="inline-flex h-12 w-full items-center justify-center rounded-full bg-cta px-8 font-sans text-[13px] font-semibold tracking-cta text-[var(--on-cta)] no-underline "
-                    >
-                      {copy.continueShopping}
-                    </LocalizedLink>
-                  }
                 />
               ) : (
                 <div className="rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">

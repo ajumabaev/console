@@ -32,7 +32,7 @@ export function PaymentMethodRow({
   return (
     <label
       className={cn(
-        "flex items-center gap-4 rounded-full bg-cream px-4 py-5 transition-colors",
+        "flex items-center gap-4 rounded-full bg-cream px-5 py-5 transition-colors",
         disabled || forcedUnavailable ? "cursor-not-allowed" : "cursor-pointer",
         muted && "opacity-40",
       )}

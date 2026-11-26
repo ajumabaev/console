@@ -24,9 +24,9 @@ export function EmptyState({
     <div
       className={cn(
         "flex w-full flex-col items-center justify-center gap-3 px-4 text-center",
-        fill
-          ? "min-h-[min(40dvh,calc(100dvh-var(--bottom-nav-h,0px)-8rem))] flex-1 self-stretch"
-          : "py-16",
+        // Fill = take only the leftover space of a flex parent. No own min-height: the page
+        // chrome (min-h-dvh, header, chips) already fills the screen, so extra height overflowed it.
+        fill ? "min-h-0 flex-1 self-stretch py-10" : "py-16",
         className,
       )}
     >
@@ -36,7 +36,7 @@ export function EmptyState({
       >
         {icon}
       </span>
-      <p className="max-w-[18rem] font-sans text-sm font-normal leading-snug tracking-body text-muted">
+      <p className="max-w-[18rem] font-sans text-[14px] font-medium leading-snug tracking-body text-muted sm:text-[15px]">
         {description}
       </p>
       {action ? <div className="mt-5 w-full max-w-xs">{action}</div> : null}

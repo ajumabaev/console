@@ -24,7 +24,7 @@ export function LegalPage({
   const t = dictionaries[locale];
 
   return (
-    <main className="min-h-dvh bg-cream pb-10">
+    <main className="min-h-[calc(100dvh-var(--header-h))] bg-cream pb-10">
       <article>
         <div className="site-wrap py-8">
           <header>

@@ -92,7 +92,7 @@ export function AccountFrame({ children }: { children: ReactNode }) {
     <ProfileBackContext.Provider value={backHref}>
       <main
         className={cn(
-          isOrderDetail || isOrderSuccess ? "min-h-dvh bg-stone" : "bg-cream",
+          isOrderDetail || isOrderSuccess ? "min-h-[calc(100dvh-var(--header-h))] bg-stone" : "bg-cream",
         )}
       >
         {isHub ? (

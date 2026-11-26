@@ -122,8 +122,9 @@ export function DeliveryAddressPickerView() {
   const canConfirm = Boolean(center && addressLabel.trim() && !resolving);
 
   const openDeliverySearch = useCallback(() => {
-    router.push("/checkout/delivery/search");
-  }, [router]);
+    const q = addressLabel.trim();
+    router.push(q ? `/checkout/delivery/search?q=${encodeURIComponent(q)}` : "/checkout/delivery/search");
+  }, [addressLabel, router]);
 
   return (
     <>
@@ -153,7 +154,7 @@ export function DeliveryAddressPickerView() {
           </>
         ) : (
           <div
-            className="flex h-full items-center justify-center px-4"
+            className="flex h-full flex-col px-4"
             style={{
               paddingTop: "calc(var(--header-h) + env(safe-area-inset-top, 0px))",
               paddingBottom:
@@ -161,7 +162,8 @@ export function DeliveryAddressPickerView() {
             }}
           >
             <EmptyState
-              icon={<MapPin weight="duotone" size={40} className="text-muted" />}
+              fill
+              icon={<MapPin weight="duotone" size={34} />}
               description={t.deliveryMapFallbackHint}
             />
           </div>
@@ -191,24 +193,34 @@ export function DeliveryAddressPickerView() {
             }
           }}
         >
-          <MagnifyingGlass
-            weight="regular"
-            size={18}
-            className="shrink-0 text-muted"
-            aria-hidden
-          />
-          <input
-            readOnly
-            tabIndex={-1}
-            value={addressLabel}
-            placeholder={t.deliverySearchPlaceholder}
-            aria-label={t.deliverySearchPlaceholder}
-            className={cn(
-              "pointer-events-none min-w-0 flex-1 truncate border-0 bg-transparent font-sans text-[14px] font-medium tracking-body outline-none",
-              addressLabel.trim() ? "text-ink" : "text-muted",
-              resolving && "opacity-70",
-            )}
-          />
+          {addressLabel.trim() ? (
+            <div
+              className={cn(
+                "min-w-0 flex-1 overflow-x-auto whitespace-nowrap font-sans text-[14px] font-medium tracking-body text-ink",
+                "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+                resolving && "opacity-70",
+              )}
+            >
+              {addressLabel}
+            </div>
+          ) : (
+            <>
+              <MagnifyingGlass
+                weight="regular"
+                size={18}
+                className="shrink-0 text-muted"
+                aria-hidden
+              />
+              <input
+                readOnly
+                tabIndex={-1}
+                value=""
+                placeholder={t.deliverySearchPlaceholder}
+                aria-label={t.deliverySearchPlaceholder}
+                className="pointer-events-none min-w-0 flex-1 truncate border-0 bg-transparent font-sans text-[14px] font-medium tracking-body text-muted outline-none"
+              />
+            </>
+          )}
         </div>
 
         {showMap ? (

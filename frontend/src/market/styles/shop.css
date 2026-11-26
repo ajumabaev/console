@@ -1093,6 +1093,15 @@
 .sb-elev-card {
   box-shadow: var(--card-shadow);
 }
+/* Photo edges that do not reach the screen dissolve into the page background. */
+.sb-fade-bottom {
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 62%, transparent 100%);
+}
+.sb-fade-y {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
 .sb-elev-chip {
   box-shadow: var(--chip-shadow);
 }

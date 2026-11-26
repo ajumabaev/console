@@ -235,26 +235,25 @@ export function DeliveryAddressSearchView({ initialQuery = "" }: { initialQuery?
             ) : null}
           </div>
         </div>
-        {!placesDead ? (
+        {!placesDead && !showEmpty && placeItems.length === 0 ? (
           <p className="mx-auto mt-2 max-w-[48rem] px-1 font-sans text-[12px] font-normal tracking-meta text-muted">
             {t.deliverySearchHint}
           </p>
         ) : null}
       </div>
 
-      <div className="mx-auto w-full max-w-[48rem] flex-1 px-4 py-4">
+      <div className="mx-auto flex w-full max-w-[48rem] flex-1 flex-col px-4 py-4">
         {showBusy ? (
-          <div className="flex justify-center py-16">
-            <Spinner />
+          <div className="flex flex-1 items-center justify-center py-10">
+            <Spinner className="text-gold" />
           </div>
         ) : showEmpty || placesDead ? (
-          <div className="py-10">
-            <EmptyState
-              icon={<MapPin weight="duotone" size={36} className="text-muted" />}
-              description={placesDead ? t.pickupPlacesUnavailable : t.deliverySearchEmpty}
-            />
-          </div>
-        ) : (
+          <EmptyState
+            fill
+            icon={<MapPin weight="duotone" size={34} />}
+            description={placesDead ? t.pickupPlacesUnavailable : t.deliverySearchEmpty}
+          />
+        ) : placeItems.length > 0 ? (
           <div className="rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
             <ul>
               {placeItems.map((item, index) => (
@@ -284,7 +283,7 @@ export function DeliveryAddressSearchView({ initialQuery = "" }: { initialQuery?
               ))}
             </ul>
           </div>
-        )}
+        ) : null}
       </div>
     </main>
   );

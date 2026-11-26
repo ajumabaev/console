@@ -166,7 +166,7 @@ export function ProductGalleryCarousel({
     <div className="relative">
       <div
         ref={viewportRef}
-        className="relative aspect-square w-full overflow-hidden bg-stone touch-pan-y"
+        className="sb-fade-bottom relative aspect-square w-full overflow-hidden bg-stone touch-pan-y"
         role="region"
         aria-roledescription="carousel"
         aria-label={t.viewProductMedia}

@@ -805,7 +805,7 @@ export function CheckoutView() {
 
   return (
     <>
-      <main className="flex min-h-dvh flex-col bg-stone">
+      <main className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
         <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-6">
           <section className={CHECKOUT_CARD}>
             <div className={CHECKOUT_CARD_BODY}>
@@ -999,9 +999,7 @@ export function CheckoutView() {
           if (recipientSaving) return;
           setRecipientOpen(false);
         }}
-        height="min(62dvh, var(--app-height, 100dvh))"
         maxHeight="min(78dvh, var(--app-height, 100dvh))"
-        fill
         footer={
           <Button
             type="button"
@@ -1095,7 +1093,7 @@ function CheckoutDetailCard({
 }) {
   const body = (
     <span className="flex items-center gap-3">
-      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream text-ink">
+      <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-cream text-gold">
         {icon}
       </span>
       <span className="min-w-0 flex-1">

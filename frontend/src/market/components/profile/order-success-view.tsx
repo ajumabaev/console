@@ -111,19 +111,17 @@ export function OrderSuccessView({
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
       <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-6">
-        <section className="mx-auto w-full max-w-[48rem] rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
-          <div className="flex flex-col items-center px-3 py-8 text-center sm:px-4">
-            <span
-              className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-gold text-[var(--on-gold)] sb-elev-chip-active"
-              aria-hidden
-            >
-              <Check size={30} weight="bold" />
-            </span>
-            <h1 className="mt-5 font-display text-[18px] font-bold tracking-price text-ink">
-              {t.orderSuccessOk}
-            </h1>
-          </div>
-        </section>
+        <div className="flex flex-col items-center px-3 pt-4 pb-2 text-center sm:px-4">
+          <span
+            className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-gold text-[var(--on-gold)] sb-elev-chip-active"
+            aria-hidden
+          >
+            <Check size={30} weight="bold" />
+          </span>
+          <h1 className="mt-5 font-display text-[18px] font-bold tracking-price text-ink">
+            {t.orderSuccessOk}
+          </h1>
+        </div>
 
         <section className="mx-auto w-full max-w-[48rem] rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
           <div className="space-y-5 px-3 py-5 sm:px-4 sm:py-6">

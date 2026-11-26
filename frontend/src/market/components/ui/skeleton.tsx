@@ -174,7 +174,7 @@ export function HomePageSkeleton() {
 /** Cart page — cream list only while loading (summary appears after load). */
 export function CartPageSkeleton() {
   return (
-    <main className="flex min-h-dvh flex-col bg-stone ">
+    <main className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
       <section className="flex-1 rounded-b-card pb-[var(--bottom-nav-h)]">
         <div className="px-4 py-6">
           <div className="mx-auto w-full max-w-[48rem]">
@@ -199,7 +199,7 @@ export function CartPageSkeleton() {
 /** Checkout shell — trenches + cards; pay CTA lives in bottom chrome. */
 export function CheckoutPageSkeleton() {
   return (
-    <main className="flex min-h-dvh flex-col bg-stone ">
+    <main className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
       <SkeletonBlock className="flex flex-1 flex-col" label="Loading checkout">
         <div className="px-4 py-5">
           <div className="mx-auto flex w-full max-w-[48rem] items-baseline justify-between gap-4">
@@ -533,46 +533,48 @@ export function OrderDetailPageSkeleton() {
   );
 }
 
-/** Order success — hero + meta + CTAs. */
+/** Order success — hero (no box) + details card. */
 export function OrderSuccessPageSkeleton() {
   return (
     <div className="flex min-h-[calc(100dvh-var(--header-h))] flex-col bg-stone">
-      <section className="overflow-hidden rounded-b-card">
-        <div className="flex flex-col items-center px-6 py-14">
+      <div className="site-wrap flex flex-1 flex-col gap-5 pt-6 pb-6">
+        <div className="flex flex-col items-center px-3 pt-4 pb-2">
           <Skeleton className="h-16 w-16 rounded-full" />
-          <Skeleton className="mt-6 h-6 w-48" />
-          <Skeleton className="mt-3 h-3 w-56" />
-          <Skeleton className="mt-2 h-3 w-40" />
+          <Skeleton className="mt-5 h-5 w-40" />
         </div>
-      </section>
-      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-      <section className="overflow-hidden rounded-card">
-        <div className="mx-auto w-full max-w-[48rem] space-y-5 px-4 py-6">
-          <div className="flex justify-between gap-4">
-            <Skeleton className="h-3 w-24" />
-            <Skeleton className="h-3.5 w-16" />
+        <div className="mx-auto w-full max-w-[48rem] rounded-[1.4rem] bg-[var(--card-bg)] p-2 sb-elev-card">
+          <div className="space-y-5 px-3 py-5 sm:px-4 sm:py-6">
+            <div className="flex justify-between gap-4">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3.5 w-28" />
+            </div>
+            <div className="flex justify-between gap-4">
+              <Skeleton className="h-3.5 w-20" />
+              <Skeleton className="h-3.5 w-24" />
+            </div>
+            <div className="flex justify-between gap-4">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+            <div className="flex justify-between gap-4">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3.5 w-20" />
+            </div>
+            <div className="h-px bg-ink/[0.07]" aria-hidden />
+            <div className="flex justify-between gap-4">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-4 w-28" />
+            </div>
           </div>
-          <div className="flex justify-between gap-4">
-            <Skeleton className="h-3 w-28" />
-            <Skeleton className="h-4 w-24" />
-          </div>
         </div>
-      </section>
-      <div className="h-2.5 shrink-0 bg-stone" aria-hidden />
-      <section className="flex flex-1 flex-col overflow-hidden rounded-t-card pb-10">
-        <div className="mx-auto flex w-full max-w-[48rem] flex-col gap-3 px-4 py-8">
-          <Skeleton className="h-12 w-full rounded-control" />
-          <Skeleton className="h-12 w-full rounded-control" />
-        </div>
-      </section>
+      </div>
     </div>
   );
 }
-
 /** Terms / privacy / cookies / FAQ — matches LegalPage layout. */
 export function LegalPageSkeleton() {
   return (
-    <main className="min-h-dvh bg-cream  pb-10">
+    <main className="min-h-[calc(100dvh-var(--header-h))] bg-cream pb-10">
       <SkeletonBlock label="Loading">
         <div className="site-wrap py-8">
           <Skeleton className="h-3 w-24" />

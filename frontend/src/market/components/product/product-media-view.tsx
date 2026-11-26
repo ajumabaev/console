@@ -79,6 +79,7 @@ export function ProductMediaView({
   const [dragX, setDragX] = useState(0);
   const [dragging, setDragging] = useState(false);
   const [viewportW, setViewportW] = useState(0);
+  const [viewportH, setViewportH] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
   const startXRef = useRef(0);
   const startYRef = useRef(0);
@@ -96,6 +97,9 @@ export function ProductMediaView({
 
   const count = shots.length;
   const width = viewportW || (typeof window !== "undefined" ? window.innerWidth : 390);
+  // The photo is a full-width square, so its left/right edges always touch the screen.
+  // Top/bottom edges are free (and should dissolve) only when the screen is taller than the photo.
+  const fadeY = viewportH > width;
 
   // Keep current ± neighbors mounted-hot; quietly prefetch +2 ahead.
   useEffect(() => {
@@ -167,7 +171,10 @@ export function ProductMediaView({
   }, []);
 
   useEffect(() => {
-    const sync = () => setViewportW(window.innerWidth);
+    const sync = () => {
+      setViewportW(window.innerWidth);
+      setViewportH(window.innerHeight);
+    };
     sync();
     window.addEventListener("resize", sync);
     return () => window.removeEventListener("resize", sync);
@@ -312,7 +319,7 @@ export function ProductMediaView({
                 className="relative flex h-full shrink-0 items-center justify-center"
                 style={{ width }}
               >
-                <div className="relative aspect-square w-full">
+                <div className={cn("relative aspect-square w-full", fadeY && "sb-fade-y")}>
                   {near ? (
                     <Cover
                       src={shot.url}
