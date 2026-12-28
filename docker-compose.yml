@@ -60,6 +60,10 @@ services:
       STOREFRONT_BASE_DOMAIN: ${STOREFRONT_BASE_DOMAIN:-}
       SECRET_KEY: ${SECRET_KEY}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN}
+      STARPAY_INTERNAL_URL: ${STARPAY_INTERNAL_URL:-http://starpay-api:8000}
+      STARPAY_OPS_TOKEN: ${STARPAY_OPS_TOKEN:-}
+      BITZ_INTERNAL_URL: ${BITZ_INTERNAL_URL:-http://bitz-api:8000}
+      BITZ_OPS_TOKEN: ${BITZ_OPS_TOKEN:-}
       FERNET_KEY: ${FERNET_KEY:-}
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -107,6 +111,7 @@ services:
     networks:
       - edge
       - internal
+      - admin_net
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true
@@ -219,6 +224,8 @@ services:
 networks:
   edge:
   internal:
+  admin_net:
+    external: true
 
 volumes:
   postgres_data:

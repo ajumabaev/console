@@ -20,6 +20,20 @@ export function formatUzLocalPhone(value: string): string {
   return parts.join(" ");
 }
 
+/** Shown on cards: `+998 87 ••• •• 48`. Other countries keep the code and the last two digits. */
+export function maskPhone(value: string): string {
+  const digits = value.replace(/\D/g, "");
+  if (digits.startsWith("998") && digits.length >= 12) {
+    const local = digits.slice(3, 12);
+    return `+998 ${local.slice(0, 2)} ••• •• ${local.slice(7)}`;
+  }
+  if (digits.length >= 6) {
+    const head = digits.slice(0, Math.min(3, digits.length - 4));
+    return `+${head} ••• ${digits.slice(-2)}`;
+  }
+  return value.trim();
+}
+
 /** Full E.164-style number: `+998XXXXXXXXX`. */
 export function toE164Uz(value: string): string {
   return `${UZ_PHONE_PREFIX}${extractUzLocalDigits(value)}`;

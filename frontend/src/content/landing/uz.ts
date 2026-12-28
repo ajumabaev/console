@@ -2,13 +2,13 @@ import type { LandingContent } from "@/types/landing";
 
 export const landingUz: LandingContent = {
   meta: {
-    title: "StoreBox: Telegram-do'kon platformasi",
+    title: "Console: Telegram-do'kon platformasi",
     description:
       "Mahsulotlaringizni sotuvga chiqaring va buyurtmalarni avtomatik qabul qiling. O'z Telegram-do'koningizni bir necha daqiqada yarating.",
     siteUrl: "https://storebox.com.uz",
   },
   header: {
-    logoAlt: "StoreBox",
+    logoAlt: "Console",
     nav: [
       { id: "overview", label: "Obzor", href: "#overview" },
       { id: "pricing", label: "Tariflar", href: "#pricing" },
@@ -176,9 +176,9 @@ export const landingUz: LandingContent = {
     items: [
       {
         id: "what-is-storebox",
-        question: "StoreBox nima?",
+        question: "Console nima?",
         answer:
-          "StoreBox: Telegram orqali mahsulot sotish uchun platforma. Siz katalog yaratasiz, bot avtomatik ishlaydi, buyurtmalar panelga tushadi.",
+          "Console: Telegram orqali mahsulot sotish uchun platforma. Siz katalog yaratasiz, bot avtomatik ishlaydi, buyurtmalar panelga tushadi.",
       },
       {
         id: "how-create",
@@ -241,7 +241,7 @@ export const landingUz: LandingContent = {
       ],
     },
     legal: {
-      copyright: "© 2026 StoreBox",
+      copyright: "© 2026 Console",
       termsLabel: "Foydalanish shartlari",
       privacyLabel: "Maxfiylik siyosati",
       cookiesLabel: "Cookie haqida",

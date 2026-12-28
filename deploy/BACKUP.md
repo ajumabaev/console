@@ -1,4 +1,4 @@
-# StoreBox backups
+# Console backups
 
 ## Postgres
 

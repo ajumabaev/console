@@ -18,7 +18,7 @@ if [[ "$(id -u)" -eq 0 ]]; then
   LOG="/var/log/storebox-disk-maintenance.log"
   CRON_FILE="/etc/cron.d/storebox-disk"
   cat >"$CRON_FILE" <<EOF
-# StoreBox: docker log cap + conditional image prune
+# Console: docker log cap + conditional image prune
 SHELL=/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/sbin:/bin:/usr/sbin:/usr/bin
 ${CRON_LINE} >> ${LOG} 2>&1

@@ -9,6 +9,7 @@ export type AuthCopy = {
   lastName: string;
   lastNameOptional: string;
   phone: string;
+  login: string;
   password: string;
   confirmPassword: string;
   newPassword: string;
@@ -78,6 +79,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     lastName: "Last name",
     lastNameOptional: "(optional)",
     phone: "Phone number",
+    login: "Login",
     password: "Password",
     confirmPassword: "Confirm password",
     newPassword: "New password",
@@ -145,6 +147,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     lastName: "Фамилия",
     lastNameOptional: "(необязательно)",
     phone: "Номер телефона",
+    login: "Логин",
     password: "Пароль",
     confirmPassword: "Подтвердите пароль",
     newPassword: "Новый пароль",
@@ -212,6 +215,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     lastName: "Familiya",
     lastNameOptional: "(ixtiyoriy)",
     phone: "Telefon raqami",
+    login: "Login",
     password: "Parol",
     confirmPassword: "Parolni tasdiqlang",
     newPassword: "Yangi parol",

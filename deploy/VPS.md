@@ -1,4 +1,4 @@
-# StoreBox VPS (MVPS)
+# Console VPS (MVPS)
 
 Host: `86.107.197.220` (Ubuntu). App path: `/opt/apps/storebox`.
 Edge proxy: `/opt/caddy-proxy` (multi-app). Docker network: `web-proxy`.
@@ -121,4 +121,4 @@ Example test merchant: phone `+998974888148`, store name `Demo Store` via `store
 
 ## Memory
 
-Prod overlay caps the StoreBox stack ≈ 1.5G (db 256, redis 96, backend 400, celery 280+96, frontend 320, app-caddy 64) so OS + `caddy-proxy` + idle runner fit in 2G.
+Prod overlay caps the Console stack ≈ 1.5G (db 256, redis 96, backend 400, celery 280+96, frontend 320, app-caddy 64) so OS + `caddy-proxy` + idle runner fit in 2G.

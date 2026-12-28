@@ -1,4 +1,10 @@
 import { clearAuthSessionCookie } from "@/lib/auth-session";
+import {
+  dashboardScreenshotMockFetch,
+  DASHBOARD_SCREENSHOT_PASSTHROUGH,
+} from "@/lib/dashboard-screenshot-mock";
+import { isOpsMockClient, opsMockResponse } from "@/lib/ops-mock";
+import { isDashboardScreenshotClient } from "@/lib/dashboard-screenshot";
 import { getStoreboxDeviceId, STOREBOX_DEVICE_HEADER } from "@/lib/device-id";
 import { getReportingTimezone } from "@/lib/reporting-timezone";
 import type { ApiErrorBody } from "@/types/api";
@@ -136,6 +142,18 @@ export async function apiFetch<T>(
   path: string,
   init: ApiFetchOptions = {},
 ): Promise<T> {
+  if (typeof window !== "undefined" && isOpsMockClient()) {
+    const mocked = opsMockResponse<T>(normalizeApiPath(path), (init.method || "GET").toUpperCase());
+    if (mocked !== null) return mocked;
+  }
+
+  if (typeof window !== "undefined" && isDashboardScreenshotClient()) {
+    const mocked = dashboardScreenshotMockFetch<T>(path, init);
+    if (mocked !== DASHBOARD_SCREENSHOT_PASSTHROUGH) {
+      return mocked;
+    }
+  }
+
   const { body, skipAuthRefresh, headers: initHeaders, ...rest } = init;
   const headers = new Headers(initHeaders);
   const isFormData =

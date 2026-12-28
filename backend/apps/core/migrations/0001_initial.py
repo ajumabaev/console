@@ -19,7 +19,7 @@ class Migration(migrations.Migration):
             fields=[
                 ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
                 ("singleton_key", models.CharField(default="default", max_length=32, unique=True)),
-                ("platform_name", models.CharField(default="StoreBox", max_length=128)),
+                ("platform_name", models.CharField(default="Console", max_length=128)),
                 ("maintenance_mode", models.BooleanField(default=False)),
                 ("config_version", models.PositiveIntegerField(default=1)),
                 ("updated_at", models.DateTimeField(auto_now=True)),

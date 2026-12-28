@@ -2,11 +2,17 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import {
   AUTH_SESSION_COOKIE,
+  buildAuthSession,
   isDesignMode,
   parseAuthSession,
   resolveGateDecision,
+  serializeAuthSession,
   type GateDecision,
 } from "@/lib/auth-session";
+import {
+  DASHBOARD_SCREENSHOT_HEADER,
+  isDashboardScreenshotRequest,
+} from "@/lib/dashboard-screenshot";
 import {
   DEFAULT_LOCALE,
   LOCALE_COOKIE,
@@ -51,6 +57,15 @@ function isDashboardPath(pathname: string): boolean {
   );
 }
 
+function isOpsPath(pathname: string): boolean {
+  const segments = pathname.split("/").filter(Boolean);
+  return (
+    segments.length >= 2 &&
+    isLocale(segments[0]) &&
+    (segments[1] === "all" || segments[1] === "p")
+  );
+}
+
 function isStatusPath(pathname: string): boolean {
   const segments = pathname.split("/").filter(Boolean);
   return (
@@ -67,6 +82,35 @@ function isAuthFormPath(pathname: string): boolean {
   );
 }
 
+function isRetiredAuthPath(pathname: string): boolean {
+  const tail = pathname.split("/").filter(Boolean).at(-1);
+  return tail === "login" || tail === "register" || tail === "forgot-password";
+}
+
+function nextForHome(request: NextRequest): NextResponse {
+  const raw = request.cookies.get(AUTH_SESSION_COOKIE)?.value;
+  const sessionOk = resolveGateDecision(parseAuthSession(raw)) === "ok";
+  const mock =
+    process.env.NODE_ENV === "development" &&
+    request.cookies.get("console-ops-mock")?.value === "1";
+  const hasAccess = Boolean(request.cookies.get(ACCESS_COOKIE)?.value);
+  if (sessionOk && (isDesignMode() || mock || hasAccess)) {
+    const preferred = readPreferredLocale(request);
+    const locale = preferred ?? detectFirstVisitLocale(request);
+    const url = request.nextUrl.clone();
+    url.pathname = `/${locale}/all`;
+    url.search = "";
+    const response = NextResponse.redirect(url, 307);
+    if (!preferred) withLocaleCookie(response, locale);
+    return response;
+  }
+  const response = NextResponse.next();
+  if (!readPreferredLocale(request)) {
+    withLocaleCookie(response, detectFirstVisitLocale(request));
+  }
+  return response;
+}
+
 /** Public storefront paths — no locale prefix rewrite. */
 function isStorefrontPath(pathname: string): boolean {
   const segments = pathname.split("/").filter(Boolean);
@@ -75,7 +119,7 @@ function isStorefrontPath(pathname: string): boolean {
 
 /**
  * Market-only first segments that must never live under `/{locale}/…` (platform).
- * Soft-nav / cleared slug can emit `/ru/orders` → StoreBox 404; recover via cookie.
+ * Soft-nav / cleared slug can emit `/ru/orders` → Console 404; recover via cookie.
  */
 const MARKET_ROUTE_ROOTS = new Set([
   "orders",
@@ -202,7 +246,7 @@ function redirectToLogin(
   options?: { wipeCookies?: boolean },
 ): NextResponse {
   const loginUrl = request.nextUrl.clone();
-  loginUrl.pathname = `/${locale}/login`;
+  loginUrl.pathname = "/";
   loginUrl.search = "";
   const returnTo = `${request.nextUrl.pathname}${request.nextUrl.search}`;
   // Never bounce back into a redirect loop via nested next=.
@@ -330,9 +374,26 @@ async function applyDashboardGate(
   request: NextRequest,
   locale: Locale,
 ): Promise<NextResponse | null> {
+  const screenshot = isDashboardScreenshotRequest(
+    request.nextUrl.search,
+    request.headers.get(DASHBOARD_SCREENSHOT_HEADER),
+  );
   const raw = request.cookies.get(AUTH_SESSION_COOKIE)?.value;
   const session = parseAuthSession(raw);
   const decision = resolveGateDecision(session);
+
+  if (screenshot && (decision === "login" || decision === "expired")) {
+    const headers = new Headers(request.headers);
+    headers.set(DASHBOARD_SCREENSHOT_HEADER, "1");
+    const response = NextResponse.next({ request: { headers } });
+    const minted = buildAuthSession({ role: "owner", store_id: 1 });
+    response.cookies.set(AUTH_SESSION_COOKIE, serializeAuthSession(minted), {
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+      sameSite: "lax",
+    });
+    return response;
+  }
 
   switch (decision) {
     case "login":
@@ -348,7 +409,20 @@ async function applyDashboardGate(
       break;
   }
 
+  if (screenshot) {
+    const headers = new Headers(request.headers);
+    headers.set(DASHBOARD_SCREENSHOT_HEADER, "1");
+    return NextResponse.next({ request: { headers } });
+  }
+
   if (isDesignMode()) {
+    return null;
+  }
+
+  if (
+    process.env.NODE_ENV === "development" &&
+    request.cookies.get("console-ops-mock")?.value === "1"
+  ) {
     return null;
   }
 
@@ -416,84 +490,24 @@ export async function proxy(request: NextRequest) {
   const scrubbed = redirectIfSensitiveQuery(request);
   if (scrubbed) return scrubbed;
 
-  // Multi-tenant host: shop.example.com → /s/shop (keep /s|/m|/lang|dashboard intact).
-  const storefrontSlug = resolveStorefrontSlugFromHost(
-    request.headers.get("host") ?? "",
-  );
-  if (storefrontSlug) {
-    const alreadyStorefront = isStorefrontPath(pathname);
-    const localePrefixOnHost = getLocaleFromPathname(pathname);
-    const isDashboardOnHost =
-      localePrefixOnHost !== null && isDashboardPath(pathname);
-    // Rewrite tenant host paths into /s/{slug}/… — including /{lang}/… storefront
-    // routes (do not treat locale-only prefixes as platform marketing pages).
-    if (!alreadyStorefront && !isDashboardOnHost) {
-      const rewriteUrl = request.nextUrl.clone();
-      const suffix = pathname === "/" ? "" : pathname;
-      rewriteUrl.pathname = `/s/${storefrontSlug}${suffix}`;
-      return NextResponse.rewrite(rewriteUrl);
-    }
+  if (isRetiredAuthPath(pathname)) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/";
+    return NextResponse.redirect(url, 307);
   }
 
-  // Public storefront: `/s/{slug}/[lang]/…` — do not inject marketing locale at root.
-  if (isStorefrontPath(pathname)) {
-    if (pathname.startsWith("/m/")) {
-      const parts = pathname.split("/").filter(Boolean);
-      const aliasSlug = parts[1];
-      if (aliasSlug) {
-        const rest = parts.slice(2).join("/");
-        const redirectUrl = request.nextUrl.clone();
-        redirectUrl.pathname = rest
-          ? `/s/${aliasSlug}/${rest}`
-          : `/s/${aliasSlug}`;
-        return NextResponse.redirect(redirectUrl, 308);
-      }
-    }
-
-    const parts = pathname.split("/").filter(Boolean);
-    // parts: s | slug | … — ensure a locale segment after the store slug.
-    if (parts[0] === "s" && parts[1]) {
-      const storeSlug = parts[1];
-      const afterSlug = parts[2];
-      const preferred = readPreferredLocale(request);
-      const locale = preferred ?? detectFirstVisitLocale(request);
-
-      if (!afterSlug) {
-        const url = request.nextUrl.clone();
-        url.pathname = `/s/${storeSlug}/${locale}`;
-        const response = NextResponse.redirect(url, 307);
-        response.cookies.set("storebox-store-slug", storeSlug, {
-          path: "/",
-          maxAge: 60 * 60 * 24 * 365,
-          sameSite: "lax",
-        });
-        if (!preferred) withLocaleCookie(response, locale);
-        return response;
-      }
-
-      if (!isLocale(afterSlug)) {
-        const rest = parts.slice(2).join("/");
-        const url = request.nextUrl.clone();
-        url.pathname = `/s/${storeSlug}/${locale}/${rest}`;
-        const response = NextResponse.redirect(url, 307);
-        response.cookies.set("storebox-store-slug", storeSlug, {
-          path: "/",
-          maxAge: 60 * 60 * 24 * 365,
-          sameSite: "lax",
-        });
-        if (!preferred) withLocaleCookie(response, locale);
-        return response;
-      }
-
-      return nextForStorefront(request, storeSlug);
-    }
-
-    return NextResponse.next();
+  if (pathname === "/") {
+    return nextForHome(request);
   }
 
   const localePrefix = getLocaleFromPathname(pathname);
   if (localePrefix) {
-    // Recover soft-nav that dropped `/s/{slug}` (e.g. `/ru/orders` → StoreBox 404).
+    if (pathname === `/${localePrefix}`) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      return NextResponse.redirect(url, 307);
+    }
+    // Recover soft-nav that dropped `/s/{slug}` (e.g. `/ru/orders` → Console 404).
     if (isStrayMarketPath(pathname)) {
       const storeSlug = readStoreSlugCookie(request);
       if (storeSlug) {
@@ -509,7 +523,7 @@ export async function proxy(request: NextRequest) {
     }
 
     // Dashboard gate order: auth → maintenance → blocked → frozen (+ JWT).
-    if (isDashboardPath(pathname)) {
+    if (isDashboardPath(pathname) || isOpsPath(pathname)) {
       const gated = await applyDashboardGate(request, localePrefix);
       if (gated) return gated;
       return NextResponse.next();
@@ -540,7 +554,7 @@ export async function proxy(request: NextRequest) {
           return response;
         }
         const dash = request.nextUrl.clone();
-        dash.pathname = `/${localePrefix}/dashboard`;
+        dash.pathname = `/${localePrefix}/all`;
         dash.search = "";
         return NextResponse.redirect(dash, 307);
       }

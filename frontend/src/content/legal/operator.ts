@@ -30,7 +30,7 @@ export function platformContactBlock(locale: "ru" | "en" | "uz"): string[] {
         : PLATFORM_OPERATOR.legalStatusEn;
   if (locale === "ru") {
     return [
-      `Оператор сервиса StoreBox: ${name}, ${status}.`,
+      `Оператор сервиса Console: ${name}, ${status}.`,
       `ПИНФЛ: ${PLATFORM_OPERATOR.pinfl}.`,
       `Сайт: ${PLATFORM_OPERATOR.siteUrl}.`,
       `Email: ${PLATFORM_OPERATOR.email}.`,
@@ -39,7 +39,7 @@ export function platformContactBlock(locale: "ru" | "en" | "uz"): string[] {
   }
   if (locale === "uz") {
     return [
-      `StoreBox xizmati operatori: ${name}, ${status}.`,
+      `Console xizmati operatori: ${name}, ${status}.`,
       `JShShIR (PINFL): ${PLATFORM_OPERATOR.pinfl}.`,
       `Sayt: ${PLATFORM_OPERATOR.siteUrl}.`,
       `Email: ${PLATFORM_OPERATOR.email}.`,
@@ -47,7 +47,7 @@ export function platformContactBlock(locale: "ru" | "en" | "uz"): string[] {
     ];
   }
   return [
-    `StoreBox operator: ${name}, ${status}.`,
+    `Console operator: ${name}, ${status}.`,
     `PINFL: ${PLATFORM_OPERATOR.pinfl}.`,
     `Website: ${PLATFORM_OPERATOR.siteUrl}.`,
     `Email: ${PLATFORM_OPERATOR.email}.`,

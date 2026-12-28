@@ -38,6 +38,10 @@ type AccountMenuProps = {
   open: boolean;
   displayName: string;
   onClose: () => void;
+  /** Element that toggles the menu, ignored by the outside click. */
+  triggerId?: string;
+  /** `up` opens above a wide sidebar button. `beside` opens to the right of the icon rail. */
+  placement?: "down" | "up" | "beside";
 };
 
 type MenuView = "root" | "language" | "theme";
@@ -56,8 +60,9 @@ export function AccountMenu({
   copy,
   locale,
   open,
-  displayName,
   onClose,
+  triggerId = "dashboard-account-trigger",
+  placement = "down",
 }: AccountMenuProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
@@ -78,7 +83,7 @@ export function AccountMenu({
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node;
       if (panelRef.current?.contains(target)) return;
-      const trigger = document.getElementById("dashboard-account-trigger");
+      const trigger = document.getElementById(triggerId);
       if (trigger?.contains(target)) return;
       onClose();
     };
@@ -95,7 +100,7 @@ export function AccountMenu({
       document.removeEventListener("mousedown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose, view, isMobile]);
+  }, [open, onClose, view, isMobile, triggerId]);
 
   if (!open) return null;
 
@@ -124,7 +129,7 @@ export function AccountMenu({
       ? copy.sheetLanguage
       : view === "theme"
         ? copy.sheetTheme
-        : displayName;
+        : copy.fallbackName;
 
   const logout = () => {
     void (async () => {
@@ -146,27 +151,7 @@ export function AccountMenu({
 
   const rootBody = (
     <>
-      {!isMobile ? (
-        <div className="border-b border-border px-4 py-3">
-          <p className="truncate text-sm font-semibold text-ink">{displayName}</p>
-        </div>
-      ) : null}
-
       <div className={cn(isMobile ? "py-1" : "p-2")}>
-        <button
-          type="button"
-          className={cn(
-            "flex w-full items-center gap-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-inset",
-            isMobile ? "min-h-12 rounded-xl px-3.5 py-3" : "min-h-10 rounded-full px-3",
-          )}
-          onClick={() => setView("language")}
-        >
-          <Languages className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
-          <span className="min-w-0 flex-1">{copy.language}</span>
-          <span className="truncate text-xs text-muted">{localeNames[locale]}</span>
-          <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
-        </button>
-
         <button
           type="button"
           className={cn(
@@ -178,6 +163,20 @@ export function AccountMenu({
           <SunMoon className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
           <span className="min-w-0 flex-1">{copy.theme}</span>
           <span className="truncate text-xs text-muted">{preferenceLabel}</span>
+          <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
+        </button>
+
+        <button
+          type="button"
+          className={cn(
+            "flex w-full items-center gap-2.5 text-left text-sm font-medium text-ink transition-colors hover:bg-inset",
+            isMobile ? "min-h-12 rounded-xl px-3.5 py-3" : "min-h-10 rounded-full px-3",
+          )}
+          onClick={() => setView("language")}
+        >
+          <Languages className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
+          <span className="min-w-0 flex-1">{copy.language}</span>
+          <span className="truncate text-xs text-muted">{localeNames[locale]}</span>
           <ChevronRight className="h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} aria-hidden />
         </button>
 
@@ -201,7 +200,7 @@ export function AccountMenu({
   const languageBody = (
     <div className={cn(isMobile ? "py-1" : "p-2")}>
       {!isMobile ? (
-        <div className="mb-1 flex items-center gap-1 border-b border-border px-2 py-2">
+        <div className="mb-1 flex items-center gap-1 border-b border-border pb-2 pl-0 pr-2 pt-0">
           <button
             type="button"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
@@ -239,7 +238,7 @@ export function AccountMenu({
   const themeBody = (
     <div className={cn(isMobile ? "py-1" : "p-2")}>
       {!isMobile ? (
-        <div className="mb-1 flex items-center gap-1 border-b border-border px-2 py-2">
+        <div className="mb-1 flex items-center gap-1 border-b border-border pb-2 pl-0 pr-2 pt-0">
           <button
             type="button"
             className="inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-inset hover:text-ink"
@@ -299,7 +298,14 @@ export function AccountMenu({
       role="dialog"
       aria-label={panelLabel}
       data-dashboard-overlay=""
-      className="absolute right-0 top-[calc(100%+0.5rem)] z-50 w-[min(100vw-1.5rem,16rem)] overflow-hidden rounded-2xl bg-surface shadow-[0_12px_40px_rgb(0_0_0/0.14)] dark:shadow-[0_12px_40px_rgb(0_0_0/0.45)]"
+      className={cn(
+        "absolute z-50 overflow-hidden rounded-2xl bg-surface shadow-[0_12px_40px_rgb(0_0_0/0.14)] dark:shadow-[0_12px_40px_rgb(0_0_0/0.45)]",
+        placement === "up"
+          ? "bottom-[calc(100%+0.5rem)] left-3 right-3"
+          : placement === "beside"
+            ? "bottom-0 left-[calc(100%+0.5rem)] w-64"
+            : "right-0 top-[calc(100%+0.5rem)] w-[min(100vw-1.5rem,16rem)]",
+      )}
     >
       {body}
     </div>

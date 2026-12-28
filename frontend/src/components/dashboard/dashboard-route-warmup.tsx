@@ -36,12 +36,23 @@ export function DashboardRouteWarmup({
       }
     };
 
-    // Soft-nav RSC prefetch is fine behind gates; store API warm is not.
-    for (const path of DASHBOARD_PRIMARY_ROUTES) {
-      prefetchPath(path);
+    // Same routes as before. Waves, so they don't land on top of this page's chunks.
+    const prefetchTimers = DASHBOARD_PRIMARY_ROUTES.map((path, index) =>
+      window.setTimeout(() => prefetchPath(path), 800 + index * 350),
+    );
+    if (enabled) {
+      for (const [index, path] of DASHBOARD_SECONDARY_ROUTES.entries()) {
+        prefetchTimers.push(
+          window.setTimeout(() => prefetchPath(path), 3500 + index * 350),
+        );
+      }
     }
 
-    if (!enabled) return;
+    if (!enabled) {
+      return () => {
+        for (const id of prefetchTimers) window.clearTimeout(id);
+      };
+    }
 
     const warmPrimary = () => {
       warmDashboardApp();
@@ -49,9 +60,6 @@ export function DashboardRouteWarmup({
     };
 
     const warmSecondary = () => {
-      for (const path of DASHBOARD_SECONDARY_ROUTES) {
-        prefetchPath(path);
-      }
       warmDashboardSecondary();
     };
 
@@ -66,6 +74,7 @@ export function DashboardRouteWarmup({
     const secondaryTimer = window.setTimeout(warmSecondary, 3500);
 
     return () => {
+      for (const id of prefetchTimers) window.clearTimeout(id);
       if (idleId && window.cancelIdleCallback) {
         window.cancelIdleCallback(idleId);
       }

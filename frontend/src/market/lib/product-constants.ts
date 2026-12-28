@@ -1,1 +1,0 @@
-export const RELATED_PAGE_SIZE = 4;

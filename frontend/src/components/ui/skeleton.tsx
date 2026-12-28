@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/cn";
 
-/** Splash shimmer bone — StoreBox tokens, NikoVella-style sweep. */
+/** Splash shimmer bone — Console tokens, NikoVella-style sweep. */
 export function Skeleton({ className }: { className?: string }) {
   return (
     <div className={cn("storebox-skeleton rounded-lg", className)} aria-hidden />

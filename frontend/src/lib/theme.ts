@@ -3,8 +3,12 @@ import type { ThemeMode, ThemePreference } from "@/types/landing";
 export const THEME_STORAGE_KEY = "storebox-theme";
 
 export function getSystemTheme(): ThemeMode {
-  if (typeof window === "undefined") return "light";
-  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  if (typeof window === "undefined" || typeof window.matchMedia !== "function") return "light";
+  try {
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } catch {
+    return "light";
+  }
 }
 
 export function readStoredPreference(): ThemePreference {

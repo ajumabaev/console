@@ -21,6 +21,9 @@ type FormSelectProps = {
   className?: string;
   triggerClassName?: string;
   error?: string;
+  /** When false, opening this menu does not close the surrounding modal. */
+  manageLayer?: boolean;
+  panelZIndex?: number;
 };
 
 const defaultTriggerClass =
@@ -34,6 +37,8 @@ export function FormSelect({
   className,
   triggerClassName,
   error,
+  manageLayer = true,
+  panelZIndex,
 }: FormSelectProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -45,7 +50,7 @@ export function FormSelect({
     options.find((option) => option.value === value)?.label ?? label;
 
   useCloseOverlayOnPageScroll(open, () => setOpen(false), rootRef);
-  useDashboardLayer(open, () => setOpen(false));
+  useDashboardLayer(manageLayer && open, () => setOpen(false));
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -72,13 +77,16 @@ export function FormSelect({
       setOpen(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      setOpen(false);
     };
     document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
       document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open]);
 
@@ -96,6 +104,7 @@ export function FormSelect({
               top: panelBox.top,
               left: panelBox.left,
               width: panelBox.width,
+              zIndex: panelZIndex,
             }}
           >
             <ul className="max-h-56 overflow-y-auto overscroll-contain">

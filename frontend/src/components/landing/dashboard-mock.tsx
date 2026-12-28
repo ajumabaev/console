@@ -62,7 +62,7 @@ export function DashboardMock({ mock }: DashboardMockProps) {
               <LogoMark size={20} />
             </span>
             <span className="font-display text-sm font-bold tracking-tight text-ink">
-              StoreBox
+              Console
             </span>
           </div>
 

@@ -44,13 +44,13 @@ export function TablePagination({
     >
       <p className="text-xs text-muted sm:text-sm">{showing}</p>
       {showControls ? (
-        <div className="flex items-center gap-1.5">
+        <div className="flex max-w-full shrink-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <button
             type="button"
             disabled={!canPrev}
             onClick={() => onPageChange(page - 1)}
             className={cn(
-              "inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:pointer-events-none disabled:opacity-40",
+              "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink disabled:pointer-events-none disabled:opacity-40",
               controlBg,
             )}
             aria-label={previousLabel}
@@ -59,7 +59,7 @@ export function TablePagination({
           </button>
           {pages.map((token, index) =>
             token === "ellipsis" ? (
-              <span key={`ellipsis-${index}`} className="px-1 text-xs text-muted">
+              <span key={`gap-${String(pages[index + 1])}`} className="w-6 shrink-0 text-center text-xs text-muted">
                 …
               </span>
             ) : (
@@ -69,7 +69,7 @@ export function TablePagination({
                 onClick={() => onPageChange(token)}
                 aria-current={token === page ? "page" : undefined}
                 className={cn(
-                  "inline-flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-sm tabular-nums transition-colors",
+                  "inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2.5 text-sm tabular-nums",
                   token === page
                     ? "bg-accent font-semibold text-on-accent"
                     : cn(controlBg, "font-medium text-muted hover:text-ink"),
@@ -84,7 +84,7 @@ export function TablePagination({
             disabled={!canNext}
             onClick={() => onPageChange(page + 1)}
             className={cn(
-              "inline-flex h-9 w-9 items-center justify-center rounded-full text-muted transition-colors hover:text-ink disabled:pointer-events-none disabled:opacity-40",
+              "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink disabled:pointer-events-none disabled:opacity-40",
               controlBg,
             )}
             aria-label={nextLabel}

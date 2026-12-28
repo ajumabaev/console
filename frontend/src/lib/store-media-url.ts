@@ -2,7 +2,10 @@
  * Store library / R2 CDN URLs with pre-generated variants (backend) or CF Image Resizing fallback.
  */
 
-import { isStoreMediaPath } from "@/market/lib/media-optimizer";
+function isStoreMediaPath(src: string): boolean {
+  const path = src.trim();
+  return path.startsWith("/library/") || path.startsWith("/media/");
+}
 
 const MEDIA_CDN_HOST = (process.env.NEXT_PUBLIC_MEDIA_CDN_HOST || "")
   .trim()

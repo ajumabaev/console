@@ -16,27 +16,27 @@ export const legalEn: LegalBundle = {
       slug: "terms",
       title: "Terms of use",
       intro:
-        "Public offer to use the StoreBox platform. By registering or creating a store you accept these terms.",
+        "Public offer to use the Console platform. By registering or creating a store you accept these terms.",
       updated: UPDATED,
       sections: [
         {
           heading: "Operator and subject",
           paragraphs: [
             ...platformContactBlock("en"),
-            "StoreBox is software (SaaS) for a storefront, catalog, order intake, and related features, including via a Telegram Mini App. The service is provided as available under your selected plan.",
+            "Console is software (SaaS) for a storefront, catalog, order intake, and related features, including via a Telegram Mini App. The service is provided as available under your selected plan.",
           ],
         },
         {
           heading: "Acceptance",
           paragraphs: [
             "Registration, phone verification (SMS), creating a store, or otherwise using the dashboard while this offer is linked constitutes acceptance under the laws of the Republic of Uzbekistan.",
-            "If you do not agree, do not register or use StoreBox.",
+            "If you do not agree, do not register or use Console.",
           ],
         },
         {
           heading: "Roles",
           paragraphs: [
-            "The StoreBox operator is not the seller of goods to your customers and does not arrange delivery (including courier calls).",
+            "The Console operator is not the seller of goods to your customers and does not arrange delivery (including courier calls).",
             "You are the merchant: responsible for goods, prices, descriptions, payment between you and buyers, handover/courier, returns, taxes, and buyer claims.",
             "Address and pickup fields in the storefront pass data to you; you arrange courier or pickup yourself.",
           ],
@@ -51,7 +51,7 @@ export const legalEn: LegalBundle = {
         {
           heading: "Plans and platform billing",
           paragraphs: [
-            "Paid plans are charged at the price shown at checkout. StoreBox fees may be paid via inPAY and related channels.",
+            "Paid plans are charged at the price shown at checkout. Console fees may be paid via inPAY and related channels.",
             "Plan fees are generally non-refundable except where required by law. An unpaid or expired plan may limit features.",
           ],
         },
@@ -72,7 +72,7 @@ export const legalEn: LegalBundle = {
         {
           heading: "Buyer data",
           paragraphs: [
-            "For orders in your store you determine purposes of buyer personal data; StoreBox processes it as a technical processor on your instructions.",
+            "For orders in your store you determine purposes of buyer personal data; Console processes it as a technical processor on your instructions.",
             "You must comply with data protection law and publish a clear policy for buyers in your storefront.",
           ],
         },
@@ -80,7 +80,7 @@ export const legalEn: LegalBundle = {
           heading: "Limitation of liability",
           paragraphs: [
             "The operator is not liable for outages of Telegram, buyer payment systems, map providers, or networks beyond reasonable control.",
-            "Liability to you is limited to fees paid for StoreBox for the last paid period unless mandatory law says otherwise.",
+            "Liability to you is limited to fees paid for Console for the last paid period unless mandatory law says otherwise.",
           ],
         },
         {
@@ -101,7 +101,7 @@ export const legalEn: LegalBundle = {
     privacy: {
       slug: "privacy",
       title: "Privacy policy",
-      intro: "How the StoreBox operator processes merchants’ data and data passing through the platform.",
+      intro: "How the Console operator processes merchants’ data and data passing through the platform.",
       updated: UPDATED,
       sections: [
         {
@@ -114,14 +114,14 @@ export const legalEn: LegalBundle = {
             "Seller account: name, phone, email (if provided), password hash, store settings.",
             "Store content: catalog, prices, media, delivery and payment settings, Telegram bot data.",
             "Buyer orders in your stores: order lines, amounts, payment method, address or pickup point — passed to you as merchant.",
-            "StoreBox billing: plan payment facts and payment references.",
+            "Console billing: plan payment facts and payment references.",
             "Technical data: IP, device type, session cookies, security logs, aggregated dashboard analytics.",
           ],
         },
         {
           heading: "Purposes",
           paragraphs: [
-            "To provide and maintain StoreBox, registration (including SMS codes), billing, abuse prevention, support, product improvement, and legal compliance.",
+            "To provide and maintain Console, registration (including SMS codes), billing, abuse prevention, support, product improvement, and legal compliance.",
           ],
         },
         {

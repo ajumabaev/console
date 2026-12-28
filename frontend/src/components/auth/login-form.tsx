@@ -1,11 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
 import { PasswordField } from "@/components/ui/password-field";
-import { PhoneField } from "@/components/ui/phone-field";
 import { showToast } from "@/components/toast/toast-provider";
 import type { AuthCopy } from "@/content/auth/messages";
 import { ApiError, apiFetch } from "@/lib/api-client";
@@ -25,6 +23,7 @@ import {
 } from "@/lib/auth-session";
 import { clientToastMessage } from "@/lib/client-toast";
 import { localizePath } from "@/lib/locale";
+import { OPS_MOCK_LOGIN, OPS_MOCK_PASSWORD, writeOpsMockCookie } from "@/lib/ops-mock";
 import { isValidUzPhone, toE164Uz } from "@/lib/phone";
 import type { AuthSuccessResponse } from "@/types/api";
 import type { Locale } from "@/types/landing";
@@ -52,10 +51,9 @@ export function LoginForm({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [pending, setPending] = useState(false);
 
-  const registerHref = localizePath("/register", locale);
-  const forgotHref = localizePath("/forgot-password", locale);
-  const dashboardHref = localizePath("/dashboard", locale);
-  const successHref = resolveAuthNextPath(nextPath, locale, dashboardHref);
+  const homeHref = localizePath("/all", locale);
+  const successHref = resolveAuthNextPath(nextPath, locale, homeHref);
+  const devMock = process.env.NODE_ENV === "development";
   const designMode = isDesignMode();
   const demo: DemoStatus | null =
     designMode && isDemoStatus(demoStatus) ? demoStatus : null;
@@ -63,15 +61,20 @@ export function LoginForm({
   const validate = (): FieldErrors => {
     const next: FieldErrors = {};
 
-    if (!phone) {
+    const staffLogin = phone.trim().length > 0 && !isValidUzPhone(phone);
+
+    if (devMock && phone.trim() === OPS_MOCK_LOGIN) {
+      if (password !== OPS_MOCK_PASSWORD) next.password = copy.errors.invalidCredentials;
+      return next;
+    }
+
+    if (!phone.trim()) {
       next.phone = copy.errors.phoneRequired;
-    } else if (!isValidUzPhone(phone)) {
-      next.phone = copy.errors.phoneInvalid;
     }
 
     if (!password.trim()) {
       next.password = copy.errors.passwordRequired;
-    } else if (password.trim().length < 6) {
+    } else if (!staffLogin && password.trim().length < 6) {
       next.password = copy.errors.passwordShort;
     }
 
@@ -87,6 +90,16 @@ export function LoginForm({
     setPending(true);
     clearAuthSessionCookie();
     try {
+      if (devMock && phone.trim() === OPS_MOCK_LOGIN && password === OPS_MOCK_PASSWORD) {
+        writeOpsMockCookie();
+        syncCompanionSession(
+          buildAuthSession({ uid: "admin", phone: "admin", role: "owner" }),
+        );
+        showToast(copy.successLogin, "success");
+        window.location.assign(localizePath("/all", locale));
+        return;
+      }
+
       if (designMode && demo) {
         writeAuthSessionCookie({
           phone: toE164Uz(phone),
@@ -109,7 +122,7 @@ export function LoginForm({
         apiFetch<AuthSuccessResponse>("/api/auth/login", {
           method: "POST",
           body: {
-            phone: toE164Uz(phone),
+            phone: isValidUzPhone(phone) ? toE164Uz(phone) : phone.trim(),
             password,
           },
           skipAuthRefresh: true,
@@ -133,8 +146,15 @@ export function LoginForm({
 
       syncCompanionSession(data.session);
       showToast(copy.successLogin, "success");
+      const role = data.user.ops_role;
+      const opsHome =
+        !nextPath && (role === "starpay" || role === "bitz")
+          ? localizePath(`/p/${role}`, locale)
+          : !nextPath
+            ? localizePath("/all", locale)
+            : successHref;
       window.location.assign(
-        hrefAfterAuthSuccess(data.session, locale, successHref),
+        hrefAfterAuthSuccess(data.session, locale, opsHome),
       );
     } catch (error) {
       showToast(
@@ -161,16 +181,23 @@ export function LoginForm({
       noValidate
       autoComplete="on"
     >
-      <PhoneField
-        label={copy.phone}
-        value={phone}
-        error={errors.phone}
-        errorId="login-phone-error"
-        onChange={(next) => {
-          setPhone(next);
-          if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
-        }}
-      />
+      <label className="block space-y-1.5">
+        <span className="text-sm font-medium text-ink">{copy.login}</span>
+        <input
+          value={phone}
+          autoComplete="username"
+          onChange={(event) => {
+            setPhone(event.target.value);
+            if (errors.phone) setErrors((prev) => ({ ...prev, phone: undefined }));
+          }}
+          className="min-h-11 w-full rounded-full border border-transparent bg-surface px-4 text-sm text-ink outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        />
+        {errors.phone ? (
+          <span id="login-phone-error" className="text-sm text-danger">
+            {errors.phone}
+          </span>
+        ) : null}
+      </label>
 
       <div className="space-y-1.5">
         <PasswordField
@@ -188,14 +215,6 @@ export function LoginForm({
             }
           }}
         />
-        <div className="flex justify-end">
-          <Link
-            href={forgotHref}
-            className="text-sm font-medium text-muted transition-colors hover:text-ink"
-          >
-            {copy.forgotPassword}
-          </Link>
-        </div>
       </div>
 
       <Button
@@ -206,16 +225,6 @@ export function LoginForm({
       >
         {copy.submit}
       </Button>
-
-      <p className="pt-2 text-center text-sm text-muted">
-        {copy.noAccount}{" "}
-        <Link
-          href={registerHref}
-          className="font-semibold text-ink underline decoration-border underline-offset-4 transition-colors hover:text-accent"
-        >
-          {copy.register}
-        </Link>
-      </p>
     </form>
   );
 }

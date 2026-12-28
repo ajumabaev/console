@@ -8,6 +8,7 @@ type CacheEntry = {
 type CacheBucket = {
   store: Map<string, CacheEntry>;
   inflight: Map<string, Promise<unknown>>;
+  epochs?: Map<string, number>;
   hydrated: boolean;
   persistTimer: number;
 };
@@ -107,6 +108,37 @@ export function writeQueryCache<T>(key: string, data: T): void {
   schedulePersist(bucket);
 }
 
+function epochsOf(bucket: CacheBucket): Map<string, number> {
+  if (!bucket.epochs) bucket.epochs = new Map();
+  return bucket.epochs;
+}
+
+/** Mutation generation for a key. Changes whenever `mutateQueryCache` writes it. */
+export function queryCacheEpoch(key: string): number {
+  return epochsOf(getBucket()).get(key) ?? 0;
+}
+
+/** Write a local mutation and supersede any fetch already in flight for the key. */
+export function mutateQueryCache<T>(key: string, data: T): void {
+  const bucket = getBucket();
+  const epochs = epochsOf(bucket);
+  epochs.set(key, (epochs.get(key) ?? 0) + 1);
+  writeQueryCache(key, data);
+}
+
+export function sameQueryPayload(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
+export function pendingQueryCache(key: string): Promise<unknown> | undefined {
+  return getBucket().inflight.get(key);
+}
+
 export function markQueryCacheStale(prefixOrKey?: string): void {
   const bucket = getBucket();
   const { store } = bucket;
@@ -156,13 +188,25 @@ export function isQueryCacheFresh(key: string, staleMs: number): boolean {
 export async function fetchQueryCache<T>(
   key: string,
   fetcher: () => Promise<T>,
+  options?: { keepEqual?: boolean },
 ): Promise<T> {
   const bucket = getBucket();
   const existing = bucket.inflight.get(key);
   if (existing) return existing as Promise<T>;
 
+  const epochs = epochsOf(bucket);
+  const epoch = epochs.get(key) ?? 0;
   const promise = fetcher()
     .then((data) => {
+      const current = bucket.store.get(key);
+      if ((epochs.get(key) ?? 0) !== epoch && current) {
+        return current.data as T;
+      }
+      if (options?.keepEqual && current && sameQueryPayload(current.data, data)) {
+        const kept = current.data as T;
+        writeQueryCache(key, kept);
+        return kept;
+      }
       writeQueryCache(key, data);
       return data;
     })

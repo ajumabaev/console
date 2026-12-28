@@ -12,7 +12,6 @@ type TableEmptyStateProps = {
 export function TableEmptyState({
   icon: Icon,
   title,
-  description,
   className,
 }: TableEmptyStateProps) {
   return (
@@ -26,7 +25,6 @@ export function TableEmptyState({
         <Icon className="h-6 w-6" strokeWidth={1.75} aria-hidden />
       </span>
       <p className="text-sm font-semibold text-ink sm:text-base">{title}</p>
-      <p className="mt-1 max-w-sm text-xs text-muted sm:text-sm">{description}</p>
     </div>
   );
 }

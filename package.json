@@ -1,7 +1,7 @@
 {
   "name": "storebox",
   "private": true,
-  "description": "StoreBox — Telegram store platform",
+  "description": "Console — Telegram store platform",
   "scripts": {
     "dev": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",

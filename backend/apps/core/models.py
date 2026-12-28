@@ -215,6 +215,19 @@ class User(AbstractUser):
         related_name="profile_users",
     )
     is_platform_admin = models.BooleanField(default=False, db_index=True)
+
+    class OpsRole(models.TextChoices):
+        OWNER = "owner", "Owner"
+        STARPAY = "starpay", "StarPay"
+        BITZ = "bitz", "Bitz"
+
+    ops_role = models.CharField(
+        max_length=16,
+        choices=OpsRole.choices,
+        blank=True,
+        default="",
+        db_index=True,
+    )
     account_frozen = models.BooleanField(default=False)
     phone_verified = models.BooleanField(default=False)
     last_seen = models.DateTimeField(null=True, blank=True, db_index=True)
@@ -251,6 +264,37 @@ class User(AbstractUser):
     def __str__(self) -> str:
         name = " ".join(part for part in (self.first_name, self.last_name) if part).strip()
         return name or self.phone or str(self.pk or "—")
+
+
+class AuditLog(models.Model):
+    """Who called an ops mutation. Orders themselves stay in StarPay and Bitz."""
+
+    actor = models.ForeignKey(User, on_delete=models.PROTECT, related_name="audit_logs")
+    project = models.CharField(max_length=16, db_index=True)
+    action = models.CharField(max_length=32)
+    order_id = models.CharField(max_length=64, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["project", "created_at"], name="core_audit_project_created_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.actor_id} {self.project} {self.action}"
+
+
+class OpsSharedState(models.Model):
+    """Phones and roles chosen in the console. Secrets stay in StarPay and Bitz."""
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1)
+    accounts = models.JSONField(default=list, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        self.id = 1
+        super().save(*args, **kwargs)
 
 
 class Store(models.Model):
@@ -320,7 +364,7 @@ class StoreMembership(models.Model):
 
 class AppConfig(models.Model):
     singleton_key = models.CharField(max_length=32, default="default", unique=True)
-    platform_name = models.CharField(max_length=128, default="StoreBox")
+    platform_name = models.CharField(max_length=128, default="Console")
     maintenance_mode = models.BooleanField(default=False)
     config_version = models.PositiveIntegerField(default=1)
     updated_at = models.DateTimeField(auto_now=True)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pull pre-built GHCR images and restart StoreBox on VPS (no docker build on server).
+# Pull pre-built GHCR images and restart Console on VPS (no docker build on server).
 # Always merges proxy overlay (container_name storebox-caddy → web-proxy).
 set -euo pipefail
 

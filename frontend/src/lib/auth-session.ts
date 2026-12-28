@@ -212,6 +212,7 @@ export function syncCompanionSession(session: AuthSession): void {
 export function clearAuthSessionCookie(): void {
   if (typeof document === "undefined") return;
   document.cookie = `${AUTH_SESSION_COOKIE}=; path=/; max-age=0; SameSite=Lax`;
+  document.cookie = `console-ops-mock=; path=/; max-age=0; SameSite=Lax`;
 }
 
 export function isDemoStatus(value: string | null | undefined): value is DemoStatus {
@@ -279,7 +280,7 @@ export function hrefAfterAuthSuccess(
   return successHref;
 }
 
-/** Allow only in-app dashboard return paths: `/{locale}/dashboard...`. */
+/** Allow a return path inside this console: `/{locale}/all`, `/{locale}/p/...`, or the shop dashboard. */
 export function resolveAuthNextPath(
   next: string | null | undefined,
   locale: string,
@@ -289,8 +290,10 @@ export function resolveAuthNextPath(
     return fallbackPath;
   }
   const segments = next.split("/").filter(Boolean);
-  if (segments.length < 2) return fallbackPath;
-  if (!isLocale(segments[0]) || segments[1] !== "dashboard") return fallbackPath;
+  if (segments.length < 2 || !isLocale(segments[0])) return fallbackPath;
+  const root = segments[1];
+  if (root !== "all" && root !== "dashboard" && root !== "p") return fallbackPath;
+  if (root === "p" && segments[2] !== "starpay" && segments[2] !== "bitz") return fallbackPath;
   if (segments[0] !== locale) {
     return `/${locale}/${segments.slice(1).join("/")}`;
   }

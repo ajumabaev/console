@@ -166,9 +166,13 @@ if envcfg.is_production():
     SECURE_SSL_REDIRECT = False
 
 INTERNAL_SERVICE_TOKEN = envcfg.env("INTERNAL_SERVICE_TOKEN")
+STARPAY_INTERNAL_URL = envcfg.env("STARPAY_INTERNAL_URL", "http://starpay-api:8000").rstrip("/")
+BITZ_INTERNAL_URL = envcfg.env("BITZ_INTERNAL_URL", "http://bitz-api:8000").rstrip("/")
+STARPAY_OPS_TOKEN = envcfg.env("STARPAY_OPS_TOKEN")
+BITZ_OPS_TOKEN = envcfg.env("BITZ_OPS_TOKEN")
 FERNET_KEY = envcfg.env("FERNET_KEY")
 ENVIRONMENT = envcfg.environment_name()
-BILLING_PAYEE_NAME = envcfg.env("BILLING_PAYEE_NAME", "StoreBox")
+BILLING_PAYEE_NAME = envcfg.env("BILLING_PAYEE_NAME", "Console")
 BILLING_PAYEE_DETAILS = envcfg.env("BILLING_PAYEE_DETAILS", "")
 
 SENTRY_DSN = envcfg.env("SENTRY_DSN")

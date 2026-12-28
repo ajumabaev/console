@@ -3,25 +3,10 @@ import { notFound } from "next/navigation";
 
 import { StatusPage } from "@/components/status/status-page";
 import { getLandingContent } from "@/content/landing";
-import {
-  getStatusCopy,
-  isStatusKind,
-  type StatusKind,
-} from "@/content/status/messages";
+import { isStatusKind } from "@/content/status/messages";
 import { isLocale } from "@/lib/locale";
 
 type PageParams = { lang: string; kind: string };
-
-function statusTitle(kind: StatusKind, lang: "en" | "ru" | "uz"): string {
-  const copy = getStatusCopy(lang);
-  if (kind === "maintenance") return copy.maintenance.title;
-  if (kind === "blocked") return copy.blocked.title;
-  if (kind === "frozen") return copy.frozen.title;
-  if (kind === "offline") return copy.offline.title;
-  if (kind === "fatal") return copy.fatal.title;
-  if (kind === "not_found") return copy.not_found.title;
-  return copy.session_expired.title;
-}
 
 export async function generateMetadata({
   params,
@@ -33,7 +18,6 @@ export async function generateMetadata({
     return { robots: { index: false, follow: false } };
   }
   return {
-    title: `${statusTitle(kind, lang)} · StoreBox`,
     robots: {
       index: false,
       follow: false,

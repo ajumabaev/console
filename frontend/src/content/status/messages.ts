@@ -39,7 +39,7 @@ export const statusCopy: Record<Locale, StatusCopy> = {
   en: {
     maintenance: {
       title: "Under maintenance",
-      text: "StoreBox is temporarily unavailable. Please try again in a few minutes.",
+      text: "Console is temporarily unavailable. Please try again in a few minutes.",
       retry: "Try again",
     },
     blocked: {
@@ -77,7 +77,7 @@ export const statusCopy: Record<Locale, StatusCopy> = {
   ru: {
     maintenance: {
       title: "Технические работы",
-      text: "StoreBox временно недоступен. Попробуйте снова через несколько минут.",
+      text: "Console временно недоступен. Попробуйте снова через несколько минут.",
       retry: "Повторить",
     },
     blocked: {
@@ -115,7 +115,7 @@ export const statusCopy: Record<Locale, StatusCopy> = {
   uz: {
     maintenance: {
       title: "Texnik ishlar",
-      text: "StoreBox vaqtincha mavjud emas. Bir necha daqiqadan so'ng qayta urinib ko'ring.",
+      text: "Console vaqtincha mavjud emas. Bir necha daqiqadan so'ng qayta urinib ko'ring.",
       retry: "Qayta urinish",
     },
     blocked: {

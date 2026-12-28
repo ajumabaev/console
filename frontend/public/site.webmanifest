@@ -1,6 +1,6 @@
 {
-  "name": "StoreBox",
-  "short_name": "StoreBox",
+  "name": "Console",
+  "short_name": "Console",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",

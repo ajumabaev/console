@@ -6,10 +6,12 @@ export type CustomerEditTabKey = "orders" | "activity" | "sessions";
 
 export type CustomerActivityKindKey =
   | "order_created"
+  | "order_viewed"
   | "product_viewed"
-  | "cart_added"
+  | "checkout"
   | "login"
-  | "category_viewed";
+  | "category_viewed"
+  | "page_viewed";
 
 export type CustomerEditCopy = {
   title: string;
@@ -119,10 +121,12 @@ export type CustomerEditCopy = {
 
 export const CUSTOMER_ACTIVITY_KIND_ORDER: CustomerActivityKindKey[] = [
   "order_created",
+  "order_viewed",
+  "checkout",
   "product_viewed",
-  "cart_added",
-  "login",
   "category_viewed",
+  "page_viewed",
+  "login",
 ];
 
 export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
@@ -130,8 +134,8 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
     title: "Customer",
     titleWithId: "Customer №{id}",
     profile: {
-      title: "Customer",
-      name: "Name",
+      title: "Information",
+      name: "Client",
       username: "Username",
       status: "Status",
     },
@@ -171,17 +175,21 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
       allKinds: "All actions",
       kinds: {
         order_created: "Orders",
+        order_viewed: "Order opens",
         product_viewed: "Product views",
-        cart_added: "Cart",
+        checkout: "Payments",
         login: "Logins",
-        category_viewed: "Categories",
+        category_viewed: "Catalogs",
+        page_viewed: "Pages",
       },
       titles: {
         order_created: "Order created",
+        order_viewed: "Opened order",
         product_viewed: "Product viewed",
-        cart_added: "Added to cart",
+        checkout: "Went to payment",
         login: "Signed in",
-        category_viewed: "Category viewed",
+        category_viewed: "Viewed catalog",
+        page_viewed: "Opened page",
       },
       groups: {
         today: "Today",
@@ -276,8 +284,8 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
     title: "Клиент",
     titleWithId: "Клиент №{id}",
     profile: {
-      title: "Клиент",
-      name: "Имя",
+      title: "Информация",
+      name: "Клиент",
       username: "Юзернейм",
       status: "Статус",
     },
@@ -317,17 +325,21 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
       allKinds: "Все действия",
       kinds: {
         order_created: "Заказы",
+        order_viewed: "Открытия заказов",
         product_viewed: "Просмотры товаров",
-        cart_added: "Корзина",
+        checkout: "Оплата",
         login: "Входы",
-        category_viewed: "Категории",
+        category_viewed: "Каталоги",
+        page_viewed: "Страницы",
       },
       titles: {
         order_created: "Создал заказ",
+        order_viewed: "Открыл заказ",
         product_viewed: "Посмотрел товар",
-        cart_added: "Добавил в корзину",
+        checkout: "Перешёл к оплате",
         login: "Вошёл в аккаунт",
-        category_viewed: "Посмотрел категорию",
+        category_viewed: "Посмотрел каталог",
+        page_viewed: "Открыл страницу",
       },
       groups: {
         today: "Сегодня",
@@ -422,8 +434,8 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
     title: "Mijoz",
     titleWithId: "Mijoz №{id}",
     profile: {
-      title: "Mijoz",
-      name: "Ism",
+      title: "Ma'lumot",
+      name: "Mijoz",
       username: "Username",
       status: "Holat",
     },
@@ -463,17 +475,21 @@ export const customerEditCopy: Record<Locale, CustomerEditCopy> = {
       allKinds: "Barcha amallar",
       kinds: {
         order_created: "Buyurtmalar",
+        order_viewed: "Buyurtma ochish",
         product_viewed: "Mahsulot ko‘rish",
-        cart_added: "Savat",
+        checkout: "To‘lov",
         login: "Kirishlar",
-        category_viewed: "Kategoriyalar",
+        category_viewed: "Kataloglar",
+        page_viewed: "Sahifalar",
       },
       titles: {
         order_created: "Buyurtma yaratdi",
+        order_viewed: "Buyurtmani ochdi",
         product_viewed: "Mahsulotni ko‘rdi",
-        cart_added: "Savatga qo‘shdi",
+        checkout: "To‘lovga o‘tdi",
         login: "Hisobga kirdi",
-        category_viewed: "Kategoriyani ko‘rdi",
+        category_viewed: "Katalogni ko‘rdi",
+        page_viewed: "Sahifani ochdi",
       },
       groups: {
         today: "Bugun",

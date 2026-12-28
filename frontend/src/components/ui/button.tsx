@@ -24,7 +24,7 @@ const variants: Record<Variant, string> = {
   ghost: "bg-transparent text-ink hover:bg-surface",
   accent: "bg-accent text-on-accent hover:opacity-90",
   onAccent: "bg-canvas text-ink hover:opacity-90",
-  danger: "bg-danger text-black hover:opacity-90",
+  danger: "bg-danger text-on-accent hover:opacity-90",
   success: "bg-success text-black hover:opacity-90",
 };
 

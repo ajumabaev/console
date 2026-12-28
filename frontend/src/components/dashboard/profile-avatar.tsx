@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { User } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -13,9 +14,13 @@ type ProfileAvatarProps = {
 export function ProfileAvatar({
   src,
   className,
-  iconClassName,
+  iconClassName = "h-4 w-4",
 }: ProfileAvatarProps) {
-  const hasSrc = Boolean(src);
+  const [broken, setBroken] = useState(false);
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
+  const showImage = Boolean(src) && !broken;
 
   return (
     <span
@@ -30,18 +35,19 @@ export function ProfileAvatar({
       <img
         data-avatar-image=""
         alt=""
-        src={src || undefined}
+        src={showImage ? src || undefined : undefined}
         suppressHydrationWarning
+        onError={() => setBroken(true)}
         className={cn(
           "absolute inset-0 h-full w-full object-cover",
-          !hasSrc && "hidden",
+          !showImage && "hidden",
         )}
       />
       <span
         data-avatar-fallback=""
         className={cn(
           "inline-flex h-full w-full items-center justify-center",
-          hasSrc && "hidden",
+          showImage && "hidden",
         )}
       >
         <User className={iconClassName} strokeWidth={1.75} />

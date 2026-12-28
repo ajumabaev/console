@@ -65,6 +65,7 @@ import {
   useDashboardPageTitleOverride,
 } from "@/lib/dashboard-page-title";
 import { getLocaleFromPathname, localizePath } from "@/lib/locale";
+import { setProfileAvatarUrl } from "@/lib/profile-avatar-store";
 import {
   DASHBOARD_DESKTOP_MQ,
   SIDEBAR_DEFAULT_WIDTH,
@@ -148,6 +149,7 @@ function applyMeShellToState(
   setters.setPermissions(me.permissions ?? null);
   setters.setStoreItems(me.stores ?? []);
   setters.setActiveStoreId(me.current_store?.id ?? null);
+  setProfileAvatarUrl(me.photo_url?.trim() || null);
   setters.setIdentityReady(true);
 }
 
@@ -292,7 +294,7 @@ function DashboardShellInner({
     formatUserDisplayName(userFirstName, userLastName),
   );
   const [permissions, setPermissions] = useState<readonly string[] | null>(
-    () => permissionsProp ?? readCachedMeShell()?.permissions ?? null,
+    () => permissionsProp ?? null,
   );
   const [storeItems, setStoreItems] = useState<readonly MeStoreSummary[]>([
     ...storesProp,
@@ -301,10 +303,8 @@ function DashboardShellInner({
     currentStoreIdProp,
   );
   const [identityReady, setIdentityReady] = useState(() => meShellLoaded);
-  const [isPlatformAdmin, setIsPlatformAdmin] = useState(() =>
-    isPlatformAdminProp
-      ? true
-      : Boolean(readCachedMeShell()?.is_platform_admin),
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(
+    () => isPlatformAdminProp,
   );
 
   const meSetters = useMemo(
@@ -456,12 +456,14 @@ function DashboardShellInner({
   const pathLocale = getLocaleFromPathname(pathname) ?? locale;
   // Do not read session cache during render — hydrates via useLayoutEffect (identityReady).
   const shellHydrated = meShellLoaded || identityReady;
-  const effectivePlan = plan ?? bootMeShell?.plan ?? null;
-  const effectiveMarketSetup = marketSetup ?? bootMeShell?.market_setup ?? EMPTY_MARKET_SETUP;
+  const cachedMe = shellHydrated ? bootMeShell : undefined;
+  const effectivePlan = plan ?? cachedMe?.plan ?? null;
+  const effectiveMarketSetup =
+    marketSetup ?? cachedMe?.market_setup ?? EMPTY_MARKET_SETUP;
   const effectivePermissions =
-    permissions ?? bootMeShell?.permissions ?? null;
+    permissions ?? cachedMe?.permissions ?? null;
   const effectiveAdminFlag =
-    isPlatformAdmin || Boolean(bootMeShell?.is_platform_admin);
+    isPlatformAdmin || Boolean(cachedMe?.is_platform_admin);
   const effectivePlatformAdmin = shellHydrated && effectiveAdminFlag;
 
   const navKeys = useMemo(

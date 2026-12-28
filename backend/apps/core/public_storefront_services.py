@@ -1911,7 +1911,7 @@ def _order_line_cover_variants(item: OrderItem, image_url: str) -> dict[str, str
 
 
 def serialize_market_order(order: Order, *, detail: bool = True) -> dict[str, Any]:
-    """NikoVella-compatible order payload (+ StoreBox extras for existing FE)."""
+    """NikoVella-compatible order payload (+ Console extras for existing FE)."""
     store = order.store if getattr(order, "store_id", None) else None
     if store is None and getattr(order, "store_id", None):
         store = Store.objects.filter(pk=order.store_id).first()

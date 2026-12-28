@@ -96,7 +96,7 @@ export function MobileTableCard({
 
   const body = (
     <>
-      <h2 className="mb-4 text-sm font-semibold text-ink">{title}</h2>
+      <h2 className="mb-4 truncate text-sm font-semibold text-ink">{title}</h2>
       <div className="divide-y divide-border">{children}</div>
     </>
   );
@@ -152,7 +152,7 @@ export function MobileTableDetailRow({
       )}
     >
       <span className="shrink-0 text-xs font-medium text-muted">{label}</span>
-      <div className="max-w-[65%] text-right text-sm text-ink">
+      <div className="min-w-0 max-w-[65%] overflow-hidden text-right text-sm text-ink">
         {empty ? "—" : value}
       </div>
     </div>

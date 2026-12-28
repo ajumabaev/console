@@ -12,6 +12,7 @@ export type MembershipRole = "owner" | "manager" | "customer";
 /** Store brief/current role in API payloads (membership or synthetic platform_admin). */
 export type StoreRole = MembershipRole | "platform_admin";
 export type LocaleCode = "en" | "ru" | "uz";
+export type OpsRole = "" | "owner" | "starpay" | "bitz";
 
 export type AuthSessionPayload = {
   v: 1;
@@ -33,6 +34,7 @@ export type AuthUser = {
   last_name: string;
   locale: string;
   is_platform_admin: boolean;
+  ops_role?: OpsRole;
   account_status: AccountStatus;
   permissions: string[];
 };
@@ -231,6 +233,7 @@ export type MeShellResponse = {
   locale: string;
   timezone: string;
   is_platform_admin: boolean;
+  ops_role?: OpsRole;
   account_status: AccountStatus;
   permissions: string[];
   current_store: MeShellStore | null;
@@ -787,6 +790,7 @@ export type CustomerDetail = {
   /** Empty string when unset (backend never returns null). */
   username: string;
   display_name: string;
+  photo_url?: string;
   phone: string | null;
   telegram_id: number | null;
   orders_count: number;
@@ -828,10 +832,12 @@ export type CustomersListResponse = ListEnvelope<CustomerListItem>;
 
 export type CustomerActivityKind =
   | "order_created"
+  | "order_viewed"
   | "product_viewed"
-  | "cart_added"
+  | "checkout"
   | "login"
-  | "category_viewed";
+  | "category_viewed"
+  | "page_viewed";
 
 export type CustomerActivityItem = {
   id: number;

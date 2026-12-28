@@ -55,6 +55,8 @@ export type BotSettingsCopy = {
     username: string;
     startBotHint: string;
     openBot: string;
+    chooseBot: string;
+    chooseOpen: string;
     check: string;
     checkOk: string;
     checkFail: string;
@@ -79,6 +81,74 @@ export type BotSettingsCopy = {
     saveFailed: string;
     saved: string;
   };
+  wallet: {
+    title: string;
+    mnemonic: string;
+    add: string;
+    empty: string;
+    remove: string;
+    removeTitle: string;
+    removeBody: string;
+    confirm: string;
+    cancel: string;
+    save: string;
+    next: string;
+    back: string;
+    invalid: string;
+    deriveFailed: string;
+    version: string;
+    address: string;
+    words: string;
+  };
+  telegramAccounts: {
+    title: string;
+    add: string;
+    username: string;
+    fragment: string;
+    payment: string;
+    purpose: string;
+    rolesInvalid: string;
+    empty: string;
+    remove: string;
+    removeTitle: string;
+    removeBody: string;
+    confirm: string;
+    authorize: string;
+    check: string;
+    logout: string;
+    logoutTitle: string;
+    logoutBody: string;
+    logoutFailed: string;
+    start: string;
+    stop: string;
+    monitorNeedsAuth: string;
+    authorized: string;
+    unauthorized: string;
+    status: string;
+    active: string;
+    inactive: string;
+    checked: string;
+    fragmentWait: string;
+    fragmentFailed: string;
+    fragmentTimeout: string;
+    cancel: string;
+    phone: string;
+    code: string;
+    password: string;
+    next: string;
+    back: string;
+    resend: string;
+    resendSent: string;
+    phoneInvalid: string;
+    phoneRejected: string;
+    codeInvalid: string;
+    codeRejected: string;
+    codeExpired: string;
+    authFailed: string;
+    passwordInvalid: string;
+    codeHint: string;
+    passwordHint: string;
+  };
   copied: string;
   saved: string;
   save: string;
@@ -98,7 +168,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
     general: {
       title: "General settings",
       name: "Bot name",
-      nameValue: "StoreBox Shop",
+      nameValue: "Console Shop",
       username: "Username",
       usernameValue: "storebox_bot",
       usernameHint: "Synced from Telegram. Not editable here.",
@@ -154,6 +224,8 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       username: "Username",
       startBotHint: "Open the bot and press Start so we can reach you.",
       openBot: "Open bot",
+      chooseBot: "Choose a bot",
+      chooseOpen: "Open",
       check: "Check",
       checkOk: "Username verified",
       checkFail: "Could not verify username",
@@ -178,6 +250,74 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       saveFailed: "Could not save delivery settings",
       saved: "Delivery settings saved",
     },
+    wallet: {
+      title: "TON wallet",
+      mnemonic: "Mnemonic",
+      add: "Add wallet",
+      empty: "No wallets",
+      remove: "Remove",
+      removeTitle: "Remove this wallet?",
+      removeBody: "The wallet will be removed from the list.",
+      confirm: "Confirm",
+      cancel: "Cancel",
+      save: "Save",
+      next: "Next",
+      back: "Back",
+      invalid: "Enter the mnemonic",
+      deriveFailed: "Could not derive addresses from this mnemonic",
+      version: "Choose a version",
+      address: "Choose an address",
+      words: "words",
+    },
+    telegramAccounts: {
+      title: "Telegram account",
+      add: "Add account",
+      username: "Username",
+      fragment: "Fragment account",
+      payment: "Payment monitoring",
+      purpose: "Choose a purpose",
+      rolesInvalid: "Select at least one role",
+      empty: "No accounts",
+      remove: "Remove",
+      removeTitle: "Remove this account?",
+      removeBody: "The account will be removed from the list.",
+      confirm: "Confirm",
+      authorize: "Authorize",
+      check: "Check",
+      logout: "Log out",
+      logoutTitle: "Log out of this account?",
+      logoutBody: "This account session will end.",
+      logoutFailed: "Could not log out of this account",
+      start: "Start",
+      stop: "Stop",
+      monitorNeedsAuth: "Authorize the Telegram account first",
+      authorized: "Authorized",
+      unauthorized: "Not authorized",
+      status: "Status",
+      active: "Active",
+      inactive: "Inactive",
+      checked: "Checked",
+      fragmentWait: "Confirm the Fragment login in Telegram",
+      fragmentFailed: "Fragment did not confirm the login",
+      fragmentTimeout: "Fragment did not get a confirmation in Telegram",
+      cancel: "Cancel",
+      phone: "Phone number",
+      code: "Enter the code",
+      password: "Enter the cloud password",
+      next: "Next",
+      back: "Back",
+      resend: "Send the code again",
+      resendSent: "Code sent again",
+      phoneInvalid: "Enter the phone number",
+      phoneRejected: "Telegram did not accept this number",
+      codeInvalid: "Enter the code from Telegram",
+      codeRejected: "The code was rejected. Check the digits or request a new one",
+      codeExpired: "The code expired. Go back and request a new one",
+      authFailed: "Could not sign in to Telegram. Try again",
+      passwordInvalid: "Enter the password",
+      codeHint: "Code from Telegram",
+      passwordHint: "Cloud password, if it is enabled",
+    },
     copied: "Copied",
     saved: "Saved",
     save: "Save",
@@ -194,7 +334,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
     general: {
       title: "Основные настройки",
       name: "Название бота",
-      nameValue: "StoreBox Shop",
+      nameValue: "Console Shop",
       username: "Юзернейм",
       usernameValue: "storebox_bot",
       usernameHint: "Синхронизируется с Телеграм. Здесь нельзя изменить.",
@@ -246,10 +386,12 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       },
     },
     notificationsModal: {
-      title: "Настроить уведомление",
+      title: "Уведомление",
       username: "Юзернейм",
       startBotHint: "Откройте бота и нажмите «Начать», чтобы мы могли писать вам.",
       openBot: "Открыть бота",
+      chooseBot: "Выберите бота",
+      chooseOpen: "Открыть",
       check: "Проверить",
       checkOk: "Юзернейм найден — бот может присылать уведомления",
       checkFail:
@@ -275,6 +417,74 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       saveFailed: "Не удалось сохранить настройки доставки",
       saved: "Настройки доставки сохранены",
     },
+    wallet: {
+      title: "TON-кошелек",
+      mnemonic: "Мнемоника",
+      add: "Добавить кошелёк",
+      empty: "Кошельков нет",
+      remove: "Удалить",
+      removeTitle: "Удалить кошелёк?",
+      removeBody: "Кошелёк будет убран из списка.",
+      confirm: "Подтвердить",
+      cancel: "Отмена",
+      save: "Сохранить",
+      next: "Далее",
+      back: "Назад",
+      invalid: "Укажите мнемонику",
+      deriveFailed: "Не удалось получить адреса из этой мнемоники",
+      version: "Выберите версию",
+      address: "Выберите адрес",
+      words: "слов",
+    },
+    telegramAccounts: {
+      title: "Telegram-аккаунт",
+      add: "Добавить аккаунт",
+      username: "Юзернейм",
+      fragment: "Fragment-аккаунт",
+      payment: "Мониторинг оплаты",
+      purpose: "Выберите цель",
+      rolesInvalid: "Выберите хотя бы одну роль",
+      empty: "Аккаунтов нет",
+      remove: "Удалить",
+      removeTitle: "Удалить аккаунт?",
+      removeBody: "Аккаунт будет убран из списка.",
+      confirm: "Подтвердить",
+      authorize: "Авторизация",
+      check: "Проверить",
+      logout: "Выйти",
+      logoutTitle: "Выйти из аккаунта?",
+      logoutBody: "Сессия этого аккаунта будет завершена.",
+      logoutFailed: "Не удалось выйти из аккаунта",
+      start: "Начать",
+      stop: "Остановить",
+      monitorNeedsAuth: "Сначала авторизуйте Telegram-аккаунт",
+      authorized: "Авторизован",
+      unauthorized: "Не авторизован",
+      status: "Статус",
+      active: "Активен",
+      inactive: "Неактивен",
+      checked: "Проверено",
+      fragmentWait: "Подтвердите вход Fragment в Telegram",
+      fragmentFailed: "Fragment не подтвердил вход",
+      fragmentTimeout: "Fragment не дождался подтверждения в Telegram",
+      cancel: "Отмена",
+      phone: "Номер телефона",
+      code: "Введите код",
+      password: "Введите облачный пароль",
+      next: "Далее",
+      back: "Назад",
+      resend: "Отправить код снова",
+      resendSent: "Код отправлен снова",
+      phoneInvalid: "Укажите номер телефона",
+      phoneRejected: "Telegram не принял этот номер",
+      codeInvalid: "Введите код из Telegram",
+      codeRejected: "Код не подошёл. Проверьте цифры или запросите новый",
+      codeExpired: "Код истёк. Вернитесь и запросите новый",
+      authFailed: "Не удалось войти в Telegram. Попробуйте ещё раз",
+      passwordInvalid: "Укажите пароль",
+      codeHint: "Код из Telegram",
+      passwordHint: "Облачный пароль, если он включён",
+    },
     copied: "Скопировано",
     saved: "Сохранено",
     save: "Сохранить",
@@ -292,7 +502,7 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
     general: {
       title: "Asosiy sozlamalar",
       name: "Bot nomi",
-      nameValue: "StoreBox Shop",
+      nameValue: "Console Shop",
       username: "Username",
       usernameValue: "storebox_bot",
       usernameHint: "Telegramdan sinxronlanadi. Bu yerda o‘zgartirib bo‘lmaydi.",
@@ -348,6 +558,8 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       username: "Username",
       startBotHint: "Botni ochib «Boshlash» bosing — shunda sizga yozishimiz mumkin.",
       openBot: "Botni ochish",
+      chooseBot: "Botni tanlang",
+      chooseOpen: "Ochish",
       check: "Tekshirish",
       checkOk: "Username tasdiqlandi",
       checkFail: "Usernameni tekshirib bo‘lmadi",
@@ -371,6 +583,74 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       fillData: "Ma’lumotlarni to‘ldiring",
       saveFailed: "Yetkazib berish sozlamalarini saqlab bo‘lmadi",
       saved: "Yetkazib berish sozlamalari saqlandi",
+    },
+    wallet: {
+      title: "TON hamyon",
+      mnemonic: "Mnemonika",
+      add: "Hamyon qo‘shish",
+      empty: "Hamyonlar yo‘q",
+      remove: "O‘chirish",
+      removeTitle: "Hamyon o‘chirilsinmi?",
+      removeBody: "Hamyon ro‘yxatdan olib tashlanadi.",
+      confirm: "Tasdiqlash",
+      cancel: "Bekor qilish",
+      save: "Saqlash",
+      next: "Keyingi",
+      back: "Orqaga",
+      invalid: "Mnemonikani kiriting",
+      deriveFailed: "Bu mnemonikadan manzillar olinmadi",
+      version: "Versiyani tanlang",
+      address: "Manzilni tanlang",
+      words: "so‘z",
+    },
+    telegramAccounts: {
+      title: "Telegram-akkaunt",
+      add: "Akkaunt qo‘shish",
+      username: "Username",
+      fragment: "Fragment-akkaunt",
+      payment: "To‘lov monitoringi",
+      purpose: "Maqsadni tanlang",
+      rolesInvalid: "Kamida bitta rolni tanlang",
+      empty: "Akkauntlar yo‘q",
+      remove: "O‘chirish",
+      removeTitle: "Akkaunt o‘chirilsinmi?",
+      removeBody: "Akkaunt ro‘yxatdan olib tashlanadi.",
+      confirm: "Tasdiqlash",
+      authorize: "Avtorizatsiya",
+      check: "Tekshirish",
+      logout: "Chiqish",
+      logoutTitle: "Akkauntdan chiqilsinmi?",
+      logoutBody: "Bu akkaunt sessiyasi yakunlanadi.",
+      logoutFailed: "Akkauntdan chiqib bo‘lmadi",
+      start: "Boshlash",
+      stop: "To‘xtatish",
+      monitorNeedsAuth: "Avval Telegram akkauntini avtorizatsiya qiling",
+      authorized: "Avtorizatsiya qilingan",
+      unauthorized: "Avtorizatsiya qilinmagan",
+      status: "Holat",
+      active: "Faol",
+      inactive: "Faol emas",
+      checked: "Tekshirildi",
+      fragmentWait: "Fragment kirishini Telegramda tasdiqlang",
+      fragmentFailed: "Fragment kirishni tasdiqlamadi",
+      fragmentTimeout: "Fragment Telegram tasdig‘ini kutmadi",
+      cancel: "Bekor qilish",
+      phone: "Telefon raqami",
+      code: "Kodni kiriting",
+      password: "Bulut parolini kiriting",
+      next: "Keyingi",
+      back: "Orqaga",
+      resend: "Kodni qayta yuborish",
+      resendSent: "Kod qayta yuborildi",
+      phoneInvalid: "Telefon raqamini kiriting",
+      phoneRejected: "Telegram bu raqamni qabul qilmadi",
+      codeInvalid: "Telegramdan kelgan kodni kiriting",
+      codeRejected: "Kod mos kelmadi. Raqamlarni tekshiring yoki yangisini so‘rang",
+      codeExpired: "Kod muddati tugadi. Orqaga qaytib, yangisini so‘rang",
+      authFailed: "Telegramga kirib bo‘lmadi. Qayta urinib ko‘ring",
+      passwordInvalid: "Parolni kiriting",
+      codeHint: "Telegramdagi kod",
+      passwordHint: "Bulut paroli, agar u yoqilgan bo‘lsa",
     },
     copied: "Nusxa olindi",
     saved: "Saqlandi",

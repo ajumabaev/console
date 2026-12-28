@@ -196,6 +196,8 @@ export function DashboardToolbar({
 type DashboardToolbarSearchProps = {
   value: string;
   onChange: (value: string) => void;
+  /** When set, search runs on Enter instead of on each keystroke. */
+  onSubmit?: () => void;
   placeholder: string;
   className?: string;
 };
@@ -204,6 +206,7 @@ type DashboardToolbarSearchProps = {
 export function DashboardToolbarSearch({
   value,
   onChange,
+  onSubmit,
   placeholder,
   className,
 }: DashboardToolbarSearchProps) {
@@ -218,6 +221,11 @@ export function DashboardToolbarSearch({
         type="search"
         value={value}
         onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || !onSubmit) return;
+          event.preventDefault();
+          onSubmit();
+        }}
         placeholder={placeholder}
         className="h-10 w-full rounded-full bg-surface py-2 pl-10 pr-4 text-sm text-ink outline-none ring-0 placeholder:text-muted focus-visible:ring-2 focus-visible:ring-accent/40"
       />

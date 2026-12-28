@@ -69,6 +69,8 @@ def build_permissions(
 def can_access_dashboard(*, user: User, membership: StoreMembership | None) -> bool:
     if user.is_platform_admin:
         return True
+    if user.ops_role:
+        return True
     if membership is None or not membership.is_active:
         return False
     return membership.role in DASHBOARD_ROLES
@@ -82,4 +84,6 @@ def session_role(*, user: User, membership: StoreMembership | None) -> str | Non
         return membership.role
     if user.is_platform_admin:
         return "platform_admin"
+    if user.ops_role:
+        return "manager"
     return None

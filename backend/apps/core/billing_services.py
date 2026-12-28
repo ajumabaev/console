@@ -41,7 +41,7 @@ PLAN_NAMES: dict[str, str] = {
 
 
 def _billing_payee() -> tuple[str, str]:
-    name = (getattr(settings, "BILLING_PAYEE_NAME", "") or "").strip()[:200] or "StoreBox"
+    name = (getattr(settings, "BILLING_PAYEE_NAME", "") or "").strip()[:200] or "Console"
     details = (getattr(settings, "BILLING_PAYEE_DETAILS", "") or "").strip()
     return name, details
 
@@ -270,7 +270,7 @@ def select_plan(
             amount_uzs=_amount_uzs(amount),
             payment_method=method_key,
             callback_url=_callback_url("/api/billing/inpay/webhook"),
-            description=f"StoreBox {PLAN_NAMES.get(code, code)} — {pending.reference}",
+            description=f"Console {PLAN_NAMES.get(code, code)} — {pending.reference}",
             order_id=order_id,
         )
     except ClientError:
@@ -398,7 +398,7 @@ def render_invoice_receipt(store: Store, invoice_id: int) -> HttpResponse:
     if invoice is None:
         raise ClientError("NOT_FOUND", "Invoice not found", 404)
 
-    payee_name = (invoice.payee_name or "").strip() or "StoreBox"
+    payee_name = (invoice.payee_name or "").strip() or "Console"
     payee_details = (invoice.payee_details or "").strip()
     plan_name = (invoice.plan_name or invoice.plan_code or "").strip() or "—"
     status = (invoice.status or "").strip().upper()
@@ -453,7 +453,7 @@ def render_invoice_receipt(store: Store, invoice_id: int) -> HttpResponse:
 <body>
   <div class="card">
     <h1>Payment receipt</h1>
-    <p class="muted">StoreBox subscription invoice</p>
+    <p class="muted">Console subscription invoice</p>
     <table>{body_rows}</table>
     <div class="stamp">{xml_escape(status)}</div>
   </div>

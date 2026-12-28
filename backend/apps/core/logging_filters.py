@@ -11,13 +11,19 @@ import re
 
 
 REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (
+        re.compile(
+            r"(?i)\b(mnemonic|seed)\s*[=:]\s*[a-z]+(?:\s+[a-z]{3,8}){0,23}|\b(session_b64|api_hash|api_id|private_key)\s*[=:]\s*\S+"
+        ),
+        lambda match: f"{match.group(1) or match.group(2)}=[REDACTED]",
+    ),
     (re.compile(r"(?i)\bbearer\s+[a-z0-9._\-+/=]+"), "Bearer [REDACTED]"),
     (
         re.compile(
             r"(?i)("
             r"token|authorization|password|secret|cookie|id[_-]?token|"
             r"api[_-]?key|merchant[_-]?token|webhook[_-]?secret|"
-            r"init[_-]?data|hash|fernet[_-]?key|private[_-]?key|"
+            r"init[_-]?data|(?<![A-Za-z_])hash|fernet[_-]?key|private[_-]?key|"
             r"internal[_-]?service[_-]?token"
             r")\s*[=:]\s*[^\s,&\"']+"
         ),
@@ -66,8 +72,28 @@ REPLACEMENTS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"(storebox:otp:day:(?:register|reset):)\+?\d{7,15}"), r"\1[REDACTED_PHONE]"),
     # Query-string credential leaks in access logs.
     (
-        re.compile(r"(?i)([?&](?:password|phone|phone_e164|token|otp|code)=)[^&\s]+"),
+        re.compile(r"(?i)([?&](?:password|phone|phone_e164|token|otp|code|mnemonic)=)[^&\s]+"),
         r"\1[REDACTED]",
+    ),
+    (re.compile(r"(?i)x-telegram-init-data\s*:\s*[^\s,]+"), "X-Telegram-Init-Data: [REDACTED]"),
+    (
+        re.compile(r"(?i)(starpay_access|starpay_refresh|bitz_access|bitz_refresh)=[^;\s]+"),
+        "[REDACTED_COOKIE]",
+    ),
+    (
+        re.compile(r"https?://(?:www\.)?fragment\.com/[^\s\"']+"),
+        "https://fragment.com/[redacted-path]",
+    ),
+    (
+        re.compile(
+            r'(?i)("(?:mnemonic|seed|session_b64|api_hash|api_id|private_key|password|otp|code)"\s*:\s*")(?:[^"\\]|\\.)*(")'
+        ),
+        r"\1[REDACTED]\2",
+    ),
+    (re.compile(r"(?<!\d)(?:\d{4}[ -]?){3}\d{4}(?!\d)"), "[REDACTED_CARD]"),
+    (
+        re.compile(r"(?<![A-Za-z])(?:[a-z]{3,8} ){11,23}[a-z]{3,8}(?![A-Za-z])"),
+        "[REDACTED_MNEMONIC]",
     ),
 )
 

@@ -56,7 +56,7 @@ _CREATE_ERROR_MAP: dict[str, tuple[str, int]] = {
 
 
 def _alert_inpay(*, kind: str, text: str, ttl_sec: int = 30 * 60) -> None:
-    """Ops ping stub — log a warning (StoreBox / NikoVella share the adapter)."""
+    """Ops ping stub — log a warning (Console / NikoVella share the adapter)."""
     del ttl_sec
     logger.warning("inpay_alert kind=%s text=%s", kind, (text or "")[:500])
 
@@ -217,7 +217,7 @@ def _raise_create_error(resp: httpx.Response) -> None:
                 "🚨 inPAY API rejected VPS egress IP (strict whitelist)\n"
                 f"Code: {error_code}\n"
                 f"Detail: {(details.get('ip') or details.get('client_ip') or message)[:120]}\n"
-                "Add StoreBox VPS outbound IP in inPAY cabinet → IP whitelist "
+                "Add Console VPS outbound IP in inPAY cabinet → IP whitelist "
                 "(deploy/inpay-cabinet-checklist.md), or set IP check to optional."
             ),
             ttl_sec=60 * 60,
@@ -287,7 +287,7 @@ def create_payment(
         "merchant_id": mid,
         "token": token,
         "amount": int(amount_uzs),
-        "description": (description or "StoreBox")[:200],
+        "description": (description or "Console")[:200],
         "payment_method": method,
         "callback_url": callback,
     }

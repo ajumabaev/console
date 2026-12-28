@@ -1,4 +1,4 @@
-# StoreBox
+# Console
 
 Telegram store platform: multi-tenant SaaS dashboard + public storefront Mini App.
 
@@ -42,5 +42,5 @@ storebox/
 
 - Never commit `.env` — only `.env.example`.
 - Django Admin is disabled; platform admin uses the Next.js dashboard.
-- Storefront market lives under `frontend/src/market/` (StoreBox brand).
+- Storefront market lives under `frontend/src/market/` (Console brand).
 - Telegram bot webhook/profile sync needs outbound access to `api.telegram.org`.

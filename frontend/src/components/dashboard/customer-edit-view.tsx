@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Clock3, ShoppingBag, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { ConfirmModal } from "@/components/dashboard/confirm-modal";
 import { CustomerActivityFeed } from "@/components/dashboard/customer-activity-feed";
@@ -14,6 +14,7 @@ import {
   MobileTableCardList,
   MobileTableDetailRow,
 } from "@/components/dashboard/mobile-table-cards";
+import { ProfileAvatar } from "@/components/dashboard/profile-avatar";
 import { QueryError } from "@/components/dashboard/query-error";
 import { TableEmptyState } from "@/components/dashboard/table-empty-state";
 import { TablePagination } from "@/components/dashboard/table-pagination";
@@ -63,7 +64,13 @@ import {
   type PeriodKey,
 } from "@/lib/table-filters";
 import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
-import type { CustomerPatchRequest } from "@/types/api";
+import type {
+  CustomerActivityItem,
+  CustomerDetail,
+  CustomerPatchRequest,
+  CustomerSessionItem,
+  OrderListItem,
+} from "@/types/api";
 import type { Locale } from "@/types/landing";
 
 type CustomerActionKey = "freeze" | "unfreeze" | "block" | "unblock";
@@ -72,13 +79,44 @@ type CustomerEditViewProps = {
   copy: CustomerEditCopy;
   customerId: number;
   locale: Locale;
+  /** When set, the page renders this payload and does not call the shop customer API. */
+  preset?: CustomerDetail | null;
+  presetOrders?: CustomerOrderRow[] | null;
+  presetActivity?: CustomerActivityItem[] | null;
+  presetSessions?: CustomerSessionItem[] | null;
+  opsStatuses?: { value: string; label: string }[] | null;
+  onOpenOrder?: (order: OrderListItem) => void;
+  /** Console clients are view-only: no freeze or block actions, no phone row. */
+  readOnly?: boolean;
+  activityLabel?: string;
+  activityValue?: ReactNode;
+  usernameValue?: ReactNode;
+  renderOrders?: (state: {
+    orders: CustomerOrderRow[];
+    page: number;
+    pageCount: number;
+    total: number;
+    showing: string;
+    onPageChange: (page: number) => void;
+    onOpen: (order: CustomerOrderRow) => void;
+  }) => ReactNode;
+};
+
+type CustomerOrderRow = OrderListItem & {
+  opsStatus?: string;
+  opsStatusLabel?: string;
+  lineLabel?: string;
+  assetSymbol?: string;
+  counterparty?: string;
+  amountFiat?: string;
+  fiatCurrency?: string;
+  rawStatus?: string;
 };
 
 const PAGE_SIZE = 5;
 const ACTIVITY_PAGE_SIZE = 5;
 
 type ActivityKindFilter = "all" | CustomerActivityKindKey;
-type OrdersStatusFilter = "all" | OrderStatusKey;
 type MenuKey = "kind" | "period" | "orderPeriod" | "orderStatus" | null;
 
 const ORDER_STATUS_ORDER: OrderStatusKey[] = [
@@ -92,6 +130,16 @@ const ORDER_STATUS_ORDER: OrderStatusKey[] = [
 
 const orderStatusTone: Record<OrderStatusKey, string> = ORDER_STATUS_BADGE_TONE;
 
+const opsStatusTone: Record<string, string> = {
+  pending_payment: "bg-[color-mix(in_srgb,#3b82f6_16%,transparent)] text-[#2563eb] dark:text-[#60a5fa]",
+  paid: "bg-[color-mix(in_srgb,#6366f1_16%,transparent)] text-[#4f46e5] dark:text-[#a5b4fc]",
+  processing: "bg-[color-mix(in_srgb,#f97316_18%,transparent)] text-[#ea580c] dark:text-[#fb923c]",
+  completed: "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success",
+  failed: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
+  frozen: "bg-[color-mix(in_srgb,#0ea5e9_18%,transparent)] text-[#0284c7] dark:text-[#38bdf8]",
+  cancelled: "bg-[color-mix(in_srgb,var(--danger)_16%,transparent)] text-danger",
+};
+
 const OrderStatusIcon = {
   new: Clock3,
   confirmed: Clock3,
@@ -99,6 +147,12 @@ const OrderStatusIcon = {
   delivering: Clock3,
   completed: Check,
   cancelled: X,
+} as const;
+
+const CustomerStatusIcon = {
+  active: Check,
+  frozen: Clock3,
+  blocked: X,
 } as const;
 
 const statusTone: Record<CustomerStatusKey, string> = {
@@ -131,7 +185,7 @@ function Section({
   );
 }
 
-function InfoRow({ label, value }: { label: string; value: string }) {
+function InfoRow({ label, value }: { label: string; value: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
       <span className="text-xs font-medium text-muted">{label}</span>
@@ -165,41 +219,65 @@ export function CustomerEditView({
   copy,
   customerId,
   locale,
+  preset = null,
+  presetOrders = null,
+  presetActivity = null,
+  presetSessions = null,
+  opsStatuses = null,
+  onOpenOrder,
+  readOnly = false,
+  activityLabel,
+  activityValue,
+  usernameValue,
+  renderOrders,
 }: CustomerEditViewProps) {
   const router = useLocalizedRouter();
   const reportingTz = useUserTimezone();
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
 
   const {
-    data,
-    loading,
-    error,
+    data: remoteData,
+    loading: remoteLoading,
+    error: remoteError,
     reload,
     mutate,
   } = useCachedQuery(
-    QUERY_KEYS.customer(customerId),
+    preset ? null : QUERY_KEYS.customer(customerId),
     () => fetchCustomer(customerId),
     { staleMs: 45_000 },
   );
+  const data = preset ?? remoteData;
+  const loading = preset ? false : remoteLoading;
+  const error = preset ? null : remoteError;
 
   const {
-    data: ordersData,
-    loading: ordersLoading,
-    error: ordersError,
+    data: remoteOrders,
+    loading: remoteOrdersLoading,
+    error: remoteOrdersError,
     reload: reloadOrders,
   } = useCachedQuery(
-    QUERY_KEYS.customerOrders(customerId),
+    presetOrders ? null : QUERY_KEYS.customerOrders(customerId),
     () => fetchOrdersList({ customerId }),
     { staleMs: 45_000 },
   );
+  const ordersData = presetOrders
+    ? {
+        items: presetOrders,
+        total: presetOrders.length,
+        page: 1,
+        page_size: Math.max(presetOrders.length, 1),
+      }
+    : remoteOrders;
+  const ordersLoading = presetOrders ? false : remoteOrdersLoading;
+  const ordersError = presetOrders ? null : remoteOrdersError;
 
   const [tab, setTab] = useState<CustomerEditTabKey>("orders");
   const [page, setPage] = useState(1);
   const [activityPage, setActivityPage] = useState(1);
   const [activityKind, setActivityKind] = useState<ActivityKindFilter>("all");
   const [activityPeriod, setActivityPeriod] = useState<PeriodKey>("all");
-  const [orderPeriod, setOrderPeriod] = useState<PeriodKey>("7d");
-  const [orderStatus, setOrderStatus] = useState<OrdersStatusFilter>("all");
+  const [orderPeriod, setOrderPeriod] = useState<PeriodKey>(presetOrders ? "all" : "7d");
+  const [orderStatus, setOrderStatus] = useState("all");
   const [openMenu, setOpenMenu] = useState<MenuKey>(null);
   const [pendingAction, setPendingAction] = useState<CustomerActionKey | null>(
     null,
@@ -211,8 +289,9 @@ export function CustomerEditView({
     loading: activityLoading,
     error: activityError,
     reload: reloadActivity,
+    queryKey: activityQueryKey,
   } = useCachedQuery(
-    QUERY_KEYS.customerActivity(
+    preset ? null : QUERY_KEYS.customerActivity(
       customerId,
       activityKind,
       activityPeriod,
@@ -228,7 +307,7 @@ export function CustomerEditView({
     { staleMs: 45_000 },
   );
 
-  const orders = ordersData?.items ?? [];
+  const orders = (ordersData?.items ?? []) as CustomerOrderRow[];
   const filteredOrders = useMemo(
     () =>
       orders.filter((order) => {
@@ -238,6 +317,7 @@ export function CustomerEditView({
           return false;
         }
         if (orderStatus === "all") return true;
+        if (order.opsStatus) return order.opsStatus === orderStatus;
         return normalizeOrderStatus(order.status) === orderStatus;
       }),
     [orders, orderPeriod, orderStatus],
@@ -247,16 +327,33 @@ export function CustomerEditView({
     [filteredOrders, page],
   );
 
-  const activities = activityData?.items ?? [];
-  const activityTotal = activityData?.total ?? 0;
-  const activityPageCount = Math.max(
-    1,
-    Math.ceil(activityTotal / ACTIVITY_PAGE_SIZE),
-  );
+  const activityPool = useMemo(() => {
+    if (!presetActivity) return null;
+    return presetActivity.filter((item) => {
+      if (activityKind !== "all" && item.kind !== activityKind) return false;
+      return withinPeriodInTimezone(item.created_at, activityPeriod, reportingTz);
+    });
+  }, [activityKind, activityPeriod, presetActivity, reportingTz]);
+  const activityKey = preset
+    ? null
+    : QUERY_KEYS.customerActivity(customerId, activityKind, activityPeriod, activityPage);
+  const activityShown = activityQueryKey === activityKey ? activityData : undefined;
+  const activityReady = Boolean(activityPool) || Boolean(activityShown);
+  const activityTotal = activityPool ? activityPool.length : (activityShown?.total ?? 0);
+  const activityPageCount = activityReady
+    ? Math.max(1, Math.ceil(activityTotal / ACTIVITY_PAGE_SIZE) || 1)
+    : Math.max(activityPage, 1);
+  const activityCurrent = Math.min(activityPage, activityPageCount);
+  const activities = activityPool
+    ? activityPool.slice(
+        (activityCurrent - 1) * ACTIVITY_PAGE_SIZE,
+        activityCurrent * ACTIVITY_PAGE_SIZE,
+      )
+    : (activityShown?.items ?? []);
   const activityFrom =
-    activityTotal > 0 ? (activityPage - 1) * ACTIVITY_PAGE_SIZE + 1 : 0;
+    activityTotal > 0 ? (activityCurrent - 1) * ACTIVITY_PAGE_SIZE + 1 : 0;
   const activityTo = Math.min(
-    activityPage * ACTIVITY_PAGE_SIZE,
+    activityCurrent * ACTIVITY_PAGE_SIZE,
     activityTotal,
   );
 
@@ -282,27 +379,33 @@ export function CustomerEditView({
       : copy.activity.kinds[activityKind];
 
   const orderStatusOptions = useMemo(
-    () => [
-      { value: "all", label: copy.orders.statusAll },
-      ...ORDER_STATUS_ORDER.map((value) => ({
-        value,
-        label: copy.orderStatuses[value],
-      })),
-    ],
-    [copy.orderStatuses, copy.orders.statusAll],
+    () =>
+      opsStatuses
+        ? [{ value: "all", label: copy.orders.statusAll }, ...opsStatuses]
+        : [
+            { value: "all", label: copy.orders.statusAll },
+            ...ORDER_STATUS_ORDER.map((value) => ({
+              value,
+              label: copy.orderStatuses[value],
+            })),
+          ],
+    [copy.orderStatuses, copy.orders.statusAll, opsStatuses],
   );
 
   const orderStatusButtonLabel =
     orderStatus === "all"
       ? `${filters.statusPrefix}${copy.orders.statusAll}`
-      : `${filters.statusPrefix}${copy.orderStatuses[orderStatus]}`;
+      : `${filters.statusPrefix}${
+          opsStatuses?.find((item) => item.value === orderStatus)?.label ??
+          copy.orderStatuses[orderStatus as OrderStatusKey]
+        }`;
 
   useEffect(() => {
     setPage(1);
     setActivityPage(1);
     setActivityKind("all");
     setActivityPeriod("all");
-    setOrderPeriod("7d");
+    setOrderPeriod(presetOrders ? "all" : "7d");
     setOrderStatus("all");
     setPendingAction(null);
     setSaving(false);
@@ -313,12 +416,17 @@ export function CustomerEditView({
   }, [activityKind, activityPeriod]);
 
   useEffect(() => {
+    if (!activityPool && !activityData) return;
+    if (activityPage > activityPageCount) setActivityPage(activityPageCount);
+  }, [activityData, activityPage, activityPageCount, activityPool]);
+
+  useEffect(() => {
     setPage(1);
   }, [orderPeriod, orderStatus]);
 
   const isBlocked = Boolean(data?.is_blocked);
   const isFrozen = Boolean(data?.is_frozen);
-  const visibleActions: CustomerActionKey[] = !data
+  const visibleActions: CustomerActionKey[] = !data || readOnly
     ? []
     : isBlocked
       ? ["unblock"]
@@ -328,6 +436,10 @@ export function CustomerEditView({
 
   const onConfirmAction = useCallback(async () => {
     if (!pendingAction || saving) return;
+    if (preset) {
+      setPendingAction(null);
+      return;
+    }
     const body: CustomerPatchRequest =
       pendingAction === "freeze"
         ? { is_frozen: true }
@@ -355,6 +467,7 @@ export function CustomerEditView({
     customerId,
     mutate,
     pendingAction,
+    preset,
     saving,
   ]);
 
@@ -367,6 +480,13 @@ export function CustomerEditView({
     ? copy.titleWithId.replace("{id}", String(customerId))
     : null;
   useSetDashboardPageTitle(headerTitle);
+  const openOrder = (order: OrderListItem) => {
+    if (onOpenOrder) {
+      onOpenOrder(order);
+      return;
+    }
+    router.push(`/dashboard/orders/${order.id}`);
+  };
 
   const renderActionButtons = () =>
     data && visibleActions.length > 0 ? (
@@ -428,6 +548,7 @@ export function CustomerEditView({
     : copy.info.locationEmpty;
   const statusLabel =
     copy.statuses[customerStatus] ?? data.status;
+  const StatusIcon = CustomerStatusIcon[customerStatus];
 
   const avg = avgCheck(data.total_spent, data.orders_count);
   const frequency = frequencyDays(
@@ -472,7 +593,8 @@ export function CustomerEditView({
         </DetailPageActions>
       ) : null}
       <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1.55fr)_minmax(0,22rem)] xl:items-start">
-        <div className="order-2 grid grid-cols-2 gap-3 lg:grid-cols-4 xl:order-none xl:col-start-1">
+        <div className="order-2 flex flex-col gap-4 xl:order-none">
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
           {stats.map((stat) => (
             <div
               key={stat.key}
@@ -486,57 +608,7 @@ export function CustomerEditView({
           ))}
         </div>
 
-        <div className="order-1 grid gap-4 sm:grid-cols-2 sm:items-stretch xl:order-none xl:col-start-2 xl:row-span-2 xl:flex xl:flex-col xl:sticky xl:top-0 xl:self-start">
-          <Section title={copy.profile.title} className="h-full">
-            <div className="divide-y divide-border">
-              <InfoRow label={copy.profile.name} value={displayName} />
-              <InfoRow label={copy.profile.username} value={username} />
-              <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
-                <span className="text-xs font-medium text-muted">
-                  {copy.profile.status}
-                </span>
-                <span
-                  className={cn(
-                    "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-                    statusTone[customerStatus],
-                  )}
-                >
-                  {statusLabel}
-                </span>
-              </div>
-            </div>
-          </Section>
-
-          <Section title={copy.info.title} className="h-full">
-            <div className="divide-y divide-border">
-              <InfoRow label={copy.info.phone} value={phone} />
-              <InfoRow label={copy.info.device} value={device} />
-              <div className="flex items-center justify-between gap-3 py-2.5">
-                <span className="text-xs font-medium text-muted">
-                  {copy.info.lastLogin}
-                </span>
-                {isOnline ? (
-                  <span
-                    className={cn(
-                      "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-                      "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
-                    )}
-                  >
-                    {copy.sessions.activeBadge}
-                  </span>
-                ) : (
-                  <span className="text-sm tabular-nums text-ink">
-                    {lastLogin}
-                  </span>
-                )}
-              </div>
-              <InfoRow label={copy.info.joined} value={joinedAt} />
-              <InfoRow label={copy.info.location} value={location} />
-            </div>
-          </Section>
-        </div>
-
-        <section className="order-3 rounded-2xl bg-surface p-4 sm:p-5 xl:order-none xl:col-start-1">
+        <section className="rounded-2xl bg-surface p-4 sm:p-5">
           <div
             className="mb-4 flex gap-1 overflow-x-auto border-b border-border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           role="tablist"
@@ -570,6 +642,7 @@ export function CustomerEditView({
             copy={copy}
             customerId={customerId}
             locale={locale}
+            items={presetSessions}
           />
         ) : tab === "orders" ? (
           <div className="space-y-4">
@@ -600,9 +673,7 @@ export function CustomerEditView({
                   onOpenChange={(next) =>
                     setOpenMenu(next ? "orderStatus" : null)
                   }
-                  onChange={(value) =>
-                    setOrderStatus(value as OrdersStatusFilter)
-                  }
+                  onChange={setOrderStatus}
                   align="end"
                   buttonClassName="bg-inset"
                 />
@@ -627,19 +698,42 @@ export function CustomerEditView({
                 description={copy.orders.emptyDescription}
                 className="bg-transparent px-0 py-10"
               />
+            ) : renderOrders ? (
+              renderOrders({
+                orders: paged.items,
+                page: paged.page,
+                pageCount: paged.pageCount,
+                total: paged.total,
+                showing: formatShowingLabel(copy.orders.showing, copy.orders.showingTotal, paged),
+                onPageChange: setPage,
+                onOpen: openOrder,
+              })
             ) : (
               <>
                 <MobileTableCardList tone="inset">
                   {paged.items.map((order) => {
                     const rowStatus = normalizeOrderStatus(order.status);
-                    const Icon = OrderStatusIcon[rowStatus] ?? Clock3;
-                    const statusLabel =
+                    const Icon = order.opsStatus
+                      ? order.opsStatus === "completed"
+                        ? Check
+                        : order.opsStatus === "cancelled" || order.opsStatus === "failed"
+                          ? X
+                          : Clock3
+                      : (OrderStatusIcon[rowStatus] ?? Clock3);
+                    const statusText =
+                      order.opsStatusLabel ??
                       copy.orderStatuses[rowStatus] ??
                       copy.orderStatuses.assembling;
                     const itemsCount = (order.products ?? []).reduce(
                       (sum, product) => sum + product.qty,
                       0,
                     );
+                    const itemsText =
+                      order.lineLabel ||
+                      copy.orders.columns.itemsCount.replace("{count}", String(itemsCount));
+                    const statusClass = order.opsStatus
+                      ? (opsStatusTone[order.opsStatus] ?? "bg-inset text-ink")
+                      : orderStatusTone[rowStatus];
                     return (
                       <MobileTableCard
                         key={order.id}
@@ -647,9 +741,7 @@ export function CustomerEditView({
                           copy.orders.cardTitle,
                           order.number,
                         )}
-                        onClick={() =>
-                          router.push(`/dashboard/orders/${order.id}`)
-                        }
+                        onClick={() => openOrder(order)}
                       >
                         <MobileTableDetailRow
                           label={copy.orders.columns.number}
@@ -669,10 +761,7 @@ export function CustomerEditView({
                         />
                         <MobileTableDetailRow
                           label={copy.orders.columns.items}
-                          value={copy.orders.columns.itemsCount.replace(
-                            "{count}",
-                            String(itemsCount),
-                          )}
+                          value={itemsText}
                         />
                         <MobileTableDetailRow
                           label={copy.orders.columns.total}
@@ -689,7 +778,7 @@ export function CustomerEditView({
                             <span
                               className={cn(
                                 "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                                orderStatusTone[rowStatus],
+                                statusClass,
                               )}
                             >
                               <Icon
@@ -697,7 +786,7 @@ export function CustomerEditView({
                                 strokeWidth={2.25}
                                 aria-hidden
                               />
-                              {statusLabel}
+                              {statusText}
                             </span>
                           }
                         />
@@ -729,21 +818,32 @@ export function CustomerEditView({
                     <tbody className="divide-y divide-border">
                       {paged.items.map((order) => {
                         const rowStatus = normalizeOrderStatus(order.status);
-                        const Icon = OrderStatusIcon[rowStatus] ?? Clock3;
-                        const statusLabel =
+                        const Icon = order.opsStatus
+                          ? order.opsStatus === "completed"
+                            ? Check
+                            : order.opsStatus === "cancelled" || order.opsStatus === "failed"
+                              ? X
+                              : Clock3
+                          : (OrderStatusIcon[rowStatus] ?? Clock3);
+                        const statusText =
+                          order.opsStatusLabel ??
                           copy.orderStatuses[rowStatus] ??
                           copy.orderStatuses.assembling;
                         const itemsCount = (order.products ?? []).reduce(
                           (sum, product) => sum + product.qty,
                           0,
                         );
+                        const itemsText =
+                          order.lineLabel ||
+                          copy.orders.columns.itemsCount.replace("{count}", String(itemsCount));
+                        const statusClass = order.opsStatus
+                          ? (opsStatusTone[order.opsStatus] ?? "bg-inset text-ink")
+                          : orderStatusTone[rowStatus];
                         return (
                           <tr
                             key={order.id}
                             className="cursor-pointer transition-colors hover:bg-inset/40"
-                            onClick={() =>
-                              router.push(`/dashboard/orders/${order.id}`)
-                            }
+                            onClick={() => openOrder(order)}
                           >
                             <td className="py-3.5 pr-3 text-sm font-semibold tabular-nums text-ink">
                               {formatOrderRef(order.number)}
@@ -755,10 +855,7 @@ export function CustomerEditView({
                                 "—"}
                             </td>
                             <td className="py-3.5 pr-3 text-sm text-muted">
-                              {copy.orders.columns.itemsCount.replace(
-                                "{count}",
-                                String(itemsCount),
-                              )}
+                              {itemsText}
                             </td>
                             <td className="py-3.5 pr-3 text-sm font-semibold tabular-nums text-ink">
                               {formatUzs(order.total)}
@@ -768,7 +865,7 @@ export function CustomerEditView({
                               <span
                                 className={cn(
                                   "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
-                                  orderStatusTone[rowStatus],
+                                  statusClass,
                                 )}
                               >
                                 <Icon
@@ -776,7 +873,7 @@ export function CustomerEditView({
                                   strokeWidth={2.25}
                                   aria-hidden
                                 />
-                                {statusLabel}
+                                {statusText}
                               </span>
                             </td>
                           </tr>
@@ -834,9 +931,9 @@ export function CustomerEditView({
               </div>
             </div>
 
-            {activityLoading && !activityData ? (
+            {!activityPool && activityLoading && !activityShown ? (
               <TableRowsSkeleton rows={5} />
-            ) : activityError && !activityData ? (
+            ) : !activityPool && activityError && !activityShown ? (
               <QueryError
                 error={
                   activityError instanceof Error
@@ -860,7 +957,7 @@ export function CustomerEditView({
                   locale={locale}
                 />
                 <TablePagination
-                  page={activityData?.page ?? activityPage}
+                  page={activityCurrent}
                   pageCount={activityPageCount}
                   total={activityTotal}
                   showing={formatShowingLabel(
@@ -881,6 +978,78 @@ export function CustomerEditView({
           </div>
         )}
         </section>
+        </div>
+
+        <div className="order-1 grid gap-4 sm:grid-cols-2 sm:items-stretch xl:order-none xl:flex xl:flex-col xl:sticky xl:top-0 xl:self-start">
+          <Section title={copy.profile.title} className="h-full">
+            <div className="divide-y divide-border">
+              <InfoRow
+                label={copy.profile.name}
+                value={
+                  <span className="inline-flex min-w-0 items-center justify-end gap-2">
+                    <ProfileAvatar
+                      src={data.photo_url?.trim() || null}
+                      className="h-7 w-7"
+                      iconClassName="h-3.5 w-3.5"
+                    />
+                    <span className="truncate">
+                      {[data.first_name, data.last_name].filter(Boolean).join(" ") || "—"}
+                    </span>
+                  </span>
+                }
+              />
+              <InfoRow label={copy.profile.username} value={usernameValue ?? username} />
+              {activityLabel && activityValue ? (
+                <div className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="text-xs font-medium text-muted">{activityLabel}</span>
+                  {activityValue}
+                </div>
+              ) : null}
+              <div className="flex items-center justify-between gap-3 py-2.5 last:pb-0">
+                <span className="text-xs font-medium text-muted">
+                  {copy.profile.status}
+                </span>
+                <span
+                  className={cn(
+                    "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-semibold",
+                    statusTone[customerStatus],
+                  )}
+                >
+                  <StatusIcon className="h-3.5 w-3.5" strokeWidth={2.25} aria-hidden />
+                  {statusLabel}
+                </span>
+              </div>
+            </div>
+          </Section>
+
+          <Section title={copy.info.title} className="h-full">
+            <div className="divide-y divide-border">
+              {readOnly ? null : <InfoRow label={copy.info.phone} value={phone} />}
+              <InfoRow label={copy.info.device} value={device} />
+              <div className="flex items-center justify-between gap-3 py-2.5">
+                <span className="text-xs font-medium text-muted">
+                  {copy.info.lastLogin}
+                </span>
+                {isOnline ? (
+                  <span
+                    className={cn(
+                      "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
+                      "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-accent",
+                    )}
+                  >
+                    {copy.sessions.activeBadge}
+                  </span>
+                ) : (
+                  <span className="text-sm tabular-nums text-ink">
+                    {lastLogin}
+                  </span>
+                )}
+              </div>
+              <InfoRow label={copy.info.joined} value={joinedAt} />
+              <InfoRow label={copy.info.location} value={location} />
+            </div>
+          </Section>
+        </div>
       </div>
 
       <ConfirmModal

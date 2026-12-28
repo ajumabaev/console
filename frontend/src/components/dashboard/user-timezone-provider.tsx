@@ -4,7 +4,7 @@ import {
   createContext,
   useContext,
   useEffect,
-  useMemo,
+  useState,
   type ReactNode,
 } from "react";
 
@@ -20,12 +20,12 @@ export function UserTimezoneProvider({
   profileTimezone?: string | null;
   children: ReactNode;
 }) {
-  const effectiveTz = useMemo(() => {
-    const profile = (profileTimezone || "").trim();
-    if (profile) return profile;
-    const device = clientTimezone().trim();
-    return device || "UTC";
-  }, [profileTimezone]);
+  const [deviceTz, setDeviceTz] = useState("");
+  useEffect(() => {
+    setDeviceTz(clientTimezone().trim());
+  }, []);
+  const profile = (profileTimezone || "").trim();
+  const effectiveTz = profile || deviceTz || "UTC";
 
   if (typeof window !== "undefined") {
     registerReportingTimezoneProvider(() => effectiveTz);

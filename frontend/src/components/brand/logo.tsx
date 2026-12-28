@@ -33,7 +33,7 @@ export function LogoMark({ size }: { size: number }) {
 }
 
 export function Logo({
-  alt = "StoreBox",
+  alt = "Console",
   href = "/",
   className,
   size = "md",

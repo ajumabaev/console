@@ -1,1 +1,0 @@
-export const MOST_DESIRED_COUNT = 6;

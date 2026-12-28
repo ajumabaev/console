@@ -23,7 +23,7 @@ import { localizePlace } from "@/lib/localize-place";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { formatShowingLabel } from "@/lib/pagination";
 import { QUERY_KEYS } from "@/lib/query-cache";
-import { PERIOD_ORDER, type PeriodKey } from "@/lib/table-filters";
+import { PERIOD_ORDER, type PeriodKey, withinPeriodInTimezone } from "@/lib/table-filters";
 import type { CustomerSessionItem } from "@/types/api";
 import type { Locale } from "@/types/landing";
 
@@ -33,6 +33,10 @@ type CustomerSessionsTableProps = {
   copy: CustomerEditCopy;
   customerId: number;
   locale: Locale;
+  /** Skip the shop sessions API and show the empty state. */
+  suspended?: boolean;
+  /** When set, the table filters and pages these rows instead of calling the shop API. */
+  items?: CustomerSessionItem[] | null;
 };
 
 function formatDuration(
@@ -77,6 +81,8 @@ export function CustomerSessionsTable({
   copy,
   customerId,
   locale,
+  suspended = false,
+  items = null,
 }: CustomerSessionsTableProps) {
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const [page, setPage] = useState(1);
@@ -88,13 +94,15 @@ export function CustomerSessionsTable({
     [filters.periods],
   );
 
+  const sessionsKey = items || suspended ? null : QUERY_KEYS.customerSessions(customerId, page, period);
   const {
     data,
     loading,
     error,
     reload,
+    queryKey,
   } = useCachedQuery(
-    QUERY_KEYS.customerSessions(customerId, page, period),
+    sessionsKey,
     () =>
       fetchCustomerSessions(customerId, {
         page,
@@ -113,12 +121,29 @@ export function CustomerSessionsTable({
     setPage(1);
   }, [period]);
 
-  const sessions = data?.items ?? [];
-  const pageCount = data
-    ? Math.max(1, Math.ceil(data.total / PAGE_SIZE))
+  const localSessions = items
+    ? items.filter((row) => withinPeriodInTimezone(row.started_at, period, "Asia/Tashkent"))
+    : null;
+  const localPage = localSessions
+    ? localSessions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    : null;
+  const resolved = localSessions
+    ? { items: localPage ?? [], total: localSessions.length, page, page_size: PAGE_SIZE }
+    : suspended
+      ? { items: [], total: 0, page: 1, page_size: PAGE_SIZE }
+      : queryKey === sessionsKey
+        ? data
+        : undefined;
+  const sessions = resolved?.items ?? [];
+  const pageCount = resolved
+    ? Math.max(1, Math.ceil(resolved.total / PAGE_SIZE))
     : 1;
-  const from = data && data.total > 0 ? (data.page - 1) * PAGE_SIZE + 1 : 0;
-  const to = data ? Math.min(data.page * PAGE_SIZE, data.total) : 0;
+  const from = resolved && resolved.total > 0 ? (resolved.page - 1) * PAGE_SIZE + 1 : 0;
+  const to = resolved ? Math.min(resolved.page * PAGE_SIZE, resolved.total) : 0;
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
 
   return (
     <section className="space-y-4">
@@ -139,7 +164,7 @@ export function CustomerSessionsTable({
         />
       </div>
 
-      {!data ? (
+      {!resolved ? (
         error ? (
           <QueryError
             error={
@@ -301,17 +326,17 @@ export function CustomerSessionsTable({
               </tbody>
             </table>
           </div>
-          {data ? (
+          {resolved && resolved.total > 0 ? (
             <TablePagination
-              page={data.page}
+              page={Math.min(resolved.page, pageCount)}
               pageCount={pageCount}
-              total={data.total}
+              total={resolved.total}
               showing={formatShowingLabel(
                 copy.sessions.showing,
                 copy.sessions.showingTotal,
                 {
                   pageCount,
-                  total: data.total,
+                  total: resolved.total,
                   from,
                   to,
                 },

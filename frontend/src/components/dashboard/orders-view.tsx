@@ -47,6 +47,7 @@ import type { ExportColumn, ExportRow } from "@/lib/export-download";
 import { formatEmptyCell, formatOrderRef, formatUzs } from "@/lib/format";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { formatShowingLabel, paginateItems } from "@/lib/pagination";
+import { useDashboardScreenshotOrders } from "@/lib/dashboard-screenshot-context";
 import { QUERY_KEYS } from "@/lib/query-cache";
 import {
   PERIOD_ORDER,
@@ -67,12 +68,13 @@ const PAGE_SIZE = 6;
 export function OrdersView({ copy, locale }: OrdersViewProps) {
   const router = useLocalizedRouter();
   const reportingTz = useUserTimezone();
+  const screenshotOrders = useDashboardScreenshotOrders();
   const isPlatformAdmin = useIsPlatformAdmin();
   const { storeId: platformStoreId } = usePlatformStoreScope();
   const ordersKey = isPlatformAdmin
     ? `platform:orders:${platformStoreId ?? "all"}`
     : QUERY_KEYS.orders;
-  const { data, loading, error, reload } = useCachedQuery(
+  const { data: queryData, loading, error, reload } = useCachedQuery(
     ordersKey,
     () =>
       isPlatformAdmin
@@ -84,6 +86,7 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
         : fetchOrdersList(),
     { staleMs: 45_000, platformScope: isPlatformAdmin },
   );
+  const data = screenshotOrders ?? queryData ?? undefined;
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const exportCopy = useMemo(() => getExportModalCopy(locale), [locale]);
   const [status, setStatus] = useState<OrdersStatusFilter>("all");
@@ -390,7 +393,7 @@ export function OrdersView({ copy, locale }: OrdersViewProps) {
                         </td>
                         <td className="py-5 pr-3">
                           <div className="flex min-w-0 items-center gap-2">
-                            {productLines > 0 ? (
+                            {productLines > 0 && !screenshotOrders ? (
                               <div className="flex shrink-0 -space-x-2">
                                 {visibleProducts.map((product, index) => (
                                   <span

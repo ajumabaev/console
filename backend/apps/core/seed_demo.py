@@ -377,7 +377,7 @@ def ensure_demo_billing_and_notifications(
             tax_amount=ZERO,
             discount_amount=ZERO,
             total_amount=ZERO,
-            payee_name="StoreBox",
+            payee_name="Console",
             payee_details="",
             is_latest=False,
         )
@@ -394,7 +394,7 @@ def ensure_demo_billing_and_notifications(
             tax_amount=ZERO,
             discount_amount=ZERO,
             total_amount=Decimal("99000.00"),
-            payee_name="StoreBox",
+            payee_name="Console",
             payee_details="",
             is_latest=True,
         )

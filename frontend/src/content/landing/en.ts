@@ -2,13 +2,13 @@ import type { LandingContent } from "@/types/landing";
 
 export const landingEn: LandingContent = {
   meta: {
-    title: "StoreBox: Telegram store platform",
+    title: "Console: Telegram store platform",
     description:
       "List your products and accept orders automatically. Launch your own Telegram store in minutes.",
     siteUrl: "https://storebox.com.uz",
   },
   header: {
-    logoAlt: "StoreBox",
+    logoAlt: "Console",
     nav: [
       { id: "overview", label: "Overview", href: "#overview" },
       { id: "pricing", label: "Pricing", href: "#pricing" },
@@ -175,9 +175,9 @@ export const landingEn: LandingContent = {
     items: [
       {
         id: "what-is-storebox",
-        question: "What is StoreBox?",
+        question: "What is Console?",
         answer:
-          "StoreBox is a platform for selling products via Telegram. You create a catalog, the bot runs automatically, and orders land in the dashboard.",
+          "Console is a platform for selling products via Telegram. You create a catalog, the bot runs automatically, and orders land in the dashboard.",
       },
       {
         id: "how-create",
@@ -240,7 +240,7 @@ export const landingEn: LandingContent = {
       ],
     },
     legal: {
-      copyright: "© 2026 StoreBox",
+      copyright: "© 2026 Console",
       termsLabel: "Terms of use",
       privacyLabel: "Privacy policy",
       cookiesLabel: "Cookie notice",

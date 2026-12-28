@@ -1,4 +1,4 @@
-# StoreBox reverse proxy — only public entry inside the stack.
+# Console reverse proxy — only public entry inside the stack.
 # Behind central VPS Caddy use docker-compose.proxy.yml (ports reset, expose :80).
 #
 # Cloudflare / tunnel may sit in front: Cache-Control on /media* + /_next/static is respected.

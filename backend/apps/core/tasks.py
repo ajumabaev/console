@@ -1,4 +1,4 @@
-"""Periodic / background Celery tasks for StoreBox SaaS."""
+"""Periodic / background Celery tasks for Console SaaS."""
 
 from __future__ import annotations
 

@@ -16,6 +16,11 @@ export function formatOrderRef(number: string | null | undefined): string {
   return bare || "—";
 }
 
+/** Node and browsers disagree on narrow no-break spaces inside locale dates. */
+function tidyLocaleText(value: string): string {
+  return value.replace(/[\u202f\u00a0]/g, " ");
+}
+
 /** Locale tag for `toLocaleDateString` / `toLocaleString`. */
 export function localeTag(locale: string): string {
   if (locale === "ru") return "ru-RU";
@@ -45,11 +50,11 @@ export function formatLocaleDate(
   const tz = options?.timeZone?.trim();
   if (tz) opts.timeZone = tz;
   try {
-    return date.toLocaleDateString(localeTag(locale), opts);
+    return tidyLocaleText(date.toLocaleDateString(localeTag(locale), opts));
   } catch {
     try {
       delete opts.timeZone;
-      return date.toLocaleDateString(localeTag(locale), opts);
+      return tidyLocaleText(date.toLocaleDateString(localeTag(locale), opts));
     } catch {
       return "";
     }
@@ -74,7 +79,7 @@ export function formatLocaleDateTime(
   };
   const tz = options?.timeZone?.trim();
   if (tz) opts.timeZone = tz;
-  return date.toLocaleString(localeTag(locale), opts);
+  return tidyLocaleText(date.toLocaleString(localeTag(locale), opts));
 }
 
 /** Compact timeline stamp: `17 нояб., 14:32` (no year). */
@@ -106,7 +111,7 @@ export function formatTimelineDateTime(
   const hour = parts.find((p) => p.type === "hour")?.value ?? "";
   const minute = parts.find((p) => p.type === "minute")?.value ?? "";
   if (!day || !month || !hour || !minute) {
-    return date.toLocaleString(localeTag(locale), opts);
+    return tidyLocaleText(date.toLocaleString(localeTag(locale), opts));
   }
   return `${day} ${month}., ${hour}:${minute}`;
 }

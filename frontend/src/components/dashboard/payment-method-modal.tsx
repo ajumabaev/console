@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/toast/toast-provider";
@@ -103,6 +103,7 @@ export function PaymentMethodBody({
   onFirstName,
   onLastName,
   onClearError,
+  hideTabs = false,
 }: {
   copy: PaymentMethodFieldsCopy;
   cardNumber: string;
@@ -114,44 +115,48 @@ export function PaymentMethodBody({
   onFirstName: (value: string) => void;
   onLastName: (value: string) => void;
   onClearError: (key: string) => void;
+  hideTabs?: boolean;
 }) {
   const [tab, setTab] = useState<PaymentTab>("card");
   const formattedCard = formatCardGroups(cardNumber);
   const cardWidthChars = CARD_NUMBER_SAMPLE.length;
+  const showCard = hideTabs || tab === "card";
 
   return (
     <div className="space-y-4">
-      <div
-        role="tablist"
-        aria-label={copy.title}
-        className="flex flex-wrap items-center gap-2"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === "card"}
-          className={cn(
-            "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
-            tab === "card"
-              ? "bg-accent text-on-accent"
-              : "bg-surface text-muted hover:text-ink",
-          )}
-          onClick={() => setTab("card")}
+      {hideTabs ? null : (
+        <div
+          role="tablist"
+          aria-label={copy.title}
+          className="flex flex-wrap items-center gap-2"
         >
-          {copy.tabCard}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={false}
-          disabled
-          className="inline-flex min-h-10 cursor-not-allowed items-center rounded-full bg-inset px-3.5 text-sm font-medium text-muted opacity-45"
-        >
-          {copy.tabProvider}
-        </button>
-      </div>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "card"}
+            className={cn(
+              "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
+              tab === "card"
+                ? "bg-accent text-on-accent"
+                : "bg-surface text-muted hover:text-ink",
+            )}
+            onClick={() => setTab("card")}
+          >
+            {copy.tabCard}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={false}
+            disabled
+            className="inline-flex min-h-10 cursor-not-allowed items-center rounded-full bg-inset px-3.5 text-sm font-medium text-muted opacity-45"
+          >
+            {copy.tabProvider}
+          </button>
+        </div>
+      )}
 
-      {tab === "card" ? (
+      {showCard ? (
         <div className="space-y-3">
           <div
             className="flex aspect-[1.9/1] w-full flex-col overflow-hidden rounded-2xl"
@@ -252,6 +257,14 @@ type PaymentMethodModalProps = {
   submitting?: boolean;
   onSave: (payload: PaymentMethodPayload) => void | Promise<void>;
   onClose: () => void;
+  /** Render the form as a page card instead of a dialog. */
+  embedded?: boolean;
+  /** Hide the card's own save button. Parent saves through `submitSignal`. */
+  hideSave?: boolean;
+  submitSignal?: number;
+  onState?: (state: { dirty: boolean; busy: boolean }) => void;
+  /** Full PAN already loaded by the ops panel. Skips the store reveal call. */
+  knownCard?: string | null;
 };
 
 export function PaymentMethodModal({
@@ -262,8 +275,14 @@ export function PaymentMethodModal({
   submitting = false,
   onSave,
   onClose,
+  embedded = false,
+  hideSave = false,
+  submitSignal = 0,
+  onState,
+  knownCard,
 }: PaymentMethodModalProps) {
   const titleId = useId();
+  const shown = embedded || open;
   const [cardNumber, setCardNumber] = useState("");
   const [cardBaseline, setCardBaseline] = useState("");
   const [cardLoading, setCardLoading] = useState(false);
@@ -271,7 +290,7 @@ export function PaymentMethodModal({
   const [lastName, setLastName] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  useDashboardLayer(open, onClose);
+  useDashboardLayer(shown && !embedded, onClose);
 
   const baseline = useMemo(
     () => ({
@@ -283,7 +302,7 @@ export function PaymentMethodModal({
   );
 
   useEffect(() => {
-    if (!open) return;
+    if (!shown) return;
     let cancelled = false;
 
     setFirstName(baseline.firstName);
@@ -291,6 +310,13 @@ export function PaymentMethodModal({
     setErrors({});
 
     const loadCard = async () => {
+      if (mode === "settings" && knownCard != null) {
+        const digits = digitsOnly(knownCard);
+        setCardNumber(digits);
+        setCardBaseline(digits);
+        setCardLoading(false);
+        return;
+      }
       if (mode === "settings" && baseline.last4) {
         setCardLoading(true);
         try {
@@ -317,10 +343,10 @@ export function PaymentMethodModal({
     return () => {
       cancelled = true;
     };
-  }, [open, mode, baseline.firstName, baseline.lastName, baseline.last4]);
+  }, [shown, mode, baseline.firstName, baseline.lastName, baseline.last4, knownCard]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!shown || embedded) return;
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (event: KeyboardEvent) => {
@@ -331,9 +357,7 @@ export function PaymentMethodModal({
       document.body.style.overflow = previous;
       document.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, submitting, onClose]);
-
-  if (!open) return null;
+  }, [shown, embedded, submitting, onClose]);
 
   const dirty =
     mode === "gate"
@@ -341,6 +365,10 @@ export function PaymentMethodModal({
       : digitsOnly(cardNumber) !== cardBaseline ||
         firstName !== baseline.firstName ||
         lastName !== baseline.lastName;
+  const busy = submitting || cardLoading;
+  const onStateRef = useRef(onState);
+  onStateRef.current = onState;
+  const seenSignal = useRef(submitSignal);
 
   const clearError = (key: string) => {
     setErrors((prev) => {
@@ -352,6 +380,7 @@ export function PaymentMethodModal({
   };
 
   const handleSubmit = () => {
+    if (mode === "settings" && !dirty) return;
     const payload: PaymentMethodPayload = {
       card_number: digitsOnly(cardNumber),
       holder_first_name: firstName.trim(),
@@ -367,6 +396,63 @@ export function PaymentMethodModal({
       /* parent toasts */
     });
   };
+
+  useEffect(() => {
+    onStateRef.current?.({ dirty, busy });
+  }, [dirty, busy]);
+
+  useEffect(() => {
+    if (!hideSave || submitSignal === seenSignal.current) return;
+    seenSignal.current = submitSignal;
+    handleSubmit();
+  }, [hideSave, submitSignal, handleSubmit]);
+
+  if (!shown) return null;
+
+  const fields = (
+    <PaymentMethodBody
+      copy={copy}
+      cardNumber={cardNumber}
+      firstName={firstName}
+      lastName={lastName}
+      errors={errors}
+      disabled={submitting || cardLoading}
+      onCardNumber={setCardNumber}
+      onFirstName={setFirstName}
+      onLastName={setLastName}
+      onClearError={clearError}
+      hideTabs={embedded}
+    />
+  );
+  const saveButton = (
+    <Button
+      type="button"
+      variant="accent"
+      className={cn(
+        "h-11 rounded-full text-sm font-semibold",
+        embedded ? "w-full sm:w-fit" : mode === "gate" ? "w-full" : "sm:min-w-[7rem]",
+      )}
+      loading={submitting}
+      disabled={submitting || cardLoading || (mode === "settings" && !dirty)}
+      onClick={handleSubmit}
+    >
+      {copy.save}
+    </Button>
+  );
+
+  if (embedded) {
+    return (
+      <section className="flex min-w-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
+        <h2 id={titleId} className="mb-4 text-sm font-semibold text-ink sm:text-base">
+          {copy.title}
+        </h2>
+        {fields}
+        {hideSave ? null : (
+          <div className="mt-4 flex justify-end max-sm:block">{saveButton}</div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center sm:items-center sm:p-4">
@@ -404,18 +490,7 @@ export function PaymentMethodModal({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3 sm:px-5">
-          <PaymentMethodBody
-            copy={copy}
-            cardNumber={cardNumber}
-            firstName={firstName}
-            lastName={lastName}
-            errors={errors}
-            disabled={submitting || cardLoading}
-            onCardNumber={setCardNumber}
-            onFirstName={setFirstName}
-            onLastName={setLastName}
-            onClearError={clearError}
-          />
+          {fields}
         </div>
 
         <div
@@ -435,21 +510,7 @@ export function PaymentMethodModal({
               {copy.cancel}
             </Button>
           ) : null}
-          <Button
-            type="button"
-            variant="accent"
-            className={cn(
-              "h-11 rounded-full text-sm font-semibold",
-              mode === "gate" ? "w-full" : "sm:min-w-[7rem]",
-            )}
-            loading={submitting}
-            disabled={
-              submitting || cardLoading || (mode === "settings" && !dirty)
-            }
-            onClick={handleSubmit}
-          >
-            {copy.save}
-          </Button>
+          {saveButton}
         </div>
       </div>
     </div>

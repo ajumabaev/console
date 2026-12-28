@@ -132,7 +132,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
     },
     store: {
       name: "Name",
-      nameValue: "StoreBox",
+      nameValue: "Console",
       description: "Description (optional)",
       descriptionValue: "Online store for electronics and accessories",
       descriptionMax: 200,
@@ -248,7 +248,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
     },
     store: {
       name: "Название",
-      nameValue: "StoreBox",
+      nameValue: "Console",
       description: "Описание (необязательно)",
       descriptionValue: "Интернет-магазин электроники и аксессуаров",
       descriptionMax: 200,
@@ -364,7 +364,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
     },
     store: {
       name: "Nomi",
-      nameValue: "StoreBox",
+      nameValue: "Console",
       description: "Tavsif (ixtiyoriy)",
       descriptionValue: "Elektronika va aksessuarlar onlayn do‘koni",
       descriptionMax: 200,

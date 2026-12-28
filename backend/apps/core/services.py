@@ -53,7 +53,7 @@ MeView = Literal["shell", "settings"]
 def get_or_create_app_config() -> AppConfig:
     cfg, _ = AppConfig.objects.get_or_create(
         singleton_key="default",
-        defaults={"platform_name": "StoreBox"},
+        defaults={"platform_name": "Console"},
     )
     return cfg
 
@@ -161,6 +161,7 @@ def serialize_user_auth(
         "last_name": user.last_name,
         "locale": user.locale,
         "is_platform_admin": user.is_platform_admin,
+        "ops_role": user.ops_role or "",
         "account_status": account_status_for(user),
         "permissions": permissions if permissions is not None else build_permissions(user=user, membership=membership),
     }
@@ -284,10 +285,14 @@ def register_user(
 
 
 def login_user(*, phone: str, password: str) -> tuple[User, Store | None, StoreMembership | None, str, str, dict[str, Any], dict[str, Any]]:
-    phone_e164 = normalize_uz_phone(phone)
-    user = authenticate(username=phone_e164, password=password)
+    raw = (phone or "").strip()
+    try:
+        phone_key = normalize_uz_phone(raw)
+    except ClientError:
+        phone_key = raw
+    user = authenticate(username=phone_key, password=password)
     if user is None:
-        existing = User.objects.filter(phone=phone_e164).first()
+        existing = User.objects.filter(phone=phone_key).first()
         if existing is not None and not existing.is_active:
             raise ClientError("USER_BLOCKED", "User is blocked", 403)
         raise ClientError("INVALID_CREDENTIALS", "Invalid phone or password", 401)
@@ -407,6 +412,7 @@ def _build_me_payload(user: User, *, view: MeView) -> dict[str, Any]:
         "locale": user.locale,
         "timezone": user.timezone or "UTC",
         "is_platform_admin": user.is_platform_admin,
+        "ops_role": user.ops_role or "",
         "account_status": account_status_for(user),
         "permissions": permissions,
         "current_store": current_store,

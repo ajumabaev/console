@@ -1,8 +1,8 @@
-# StoreBox apex + wildcard storefronts → app caddy on web-proxy.
+# Console apex + wildcard storefronts → app caddy on web-proxy.
 # Origin uses internal TLS; set Cloudflare SSL/TLS mode to Full (not Flexible).
 # Clients see Cloudflare certs; CF↔origin uses this cert (Full accepts it).
 
-storebox.com.uz, *.storebox.com.uz {
+console.jumabaev.com, storebox.com.uz, *.storebox.com.uz {
 	tls internal
 	encode zstd gzip
 

@@ -1,4 +1,4 @@
-"""JWT access/refresh cookies for StoreBox dashboard sessions."""
+"""JWT access/refresh cookies for Console dashboard sessions."""
 
 from __future__ import annotations
 

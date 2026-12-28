@@ -270,7 +270,7 @@ export function DashboardSidebar({
                     aria-hidden
                   />
                 ) : (
-                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-semibold tabular-nums text-black">
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-semibold tabular-nums text-on-accent">
                     {badgeCount}
                   </span>
                 )
@@ -372,7 +372,7 @@ export function DashboardSidebar({
           )}
         >
           <Logo
-            alt="StoreBox"
+            alt="Console"
             href={homeHref}
             size="sm"
             className={cn(iconMode && "gap-0 [&_span]:sr-only")}

@@ -24,7 +24,7 @@ _TASHKENT_LAT_MAX = 41.48
 _TASHKENT_LNG_MIN = 69.10
 _TASHKENT_LNG_MAX = 69.48
 _TIMEOUT = 8.0
-_USER_AGENT = "StoreBox/1.0"
+_USER_AGENT = "Console/1.0"
 
 
 def _inside_tashkent(lat: float, lng: float) -> bool:

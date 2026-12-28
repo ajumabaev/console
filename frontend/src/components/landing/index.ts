@@ -6,4 +6,3 @@ export { Pricing } from "./pricing";
 export { Faq } from "./faq";
 export { FinalCtaBanner } from "./final-cta";
 export { Footer } from "./footer";
-export { LandingPage } from "./landing-page";

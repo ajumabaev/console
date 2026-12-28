@@ -11,18 +11,21 @@ import {
 } from "@/lib/query-cache";
 import type {
   MeShellResponse,
+  OrdersListResponse,
   PublicConfigResponse,
   StoresListResponse,
 } from "@/types/api";
 
 type QueryCacheHydrateProps = {
   meShell?: MeShellResponse | null;
+  orders?: OrdersListResponse | null;
   stores?: StoresListResponse | null;
   publicConfig?: PublicConfigResponse | null;
 };
 
 function syncSeedFromProps({
   meShell,
+  orders,
   stores,
   publicConfig,
 }: QueryCacheHydrateProps): void {
@@ -34,7 +37,9 @@ function syncSeedFromProps({
     }
     writeQueryCache(QUERY_KEYS.meShell, meShell);
     if (meShell.photo_url) setProfileAvatarUrl(meShell.photo_url);
+    else setProfileAvatarUrl(null);
   }
+  if (orders) writeQueryCache(QUERY_KEYS.orders, orders);
   if (stores) writeQueryCache(QUERY_KEYS.stores, stores);
   if (publicConfig) writeQueryCache(QUERY_KEYS.publicConfig, publicConfig);
 }

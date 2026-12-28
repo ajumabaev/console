@@ -16,27 +16,27 @@ export const legalUz: LegalBundle = {
       slug: "terms",
       title: "Foydalanish shartlari",
       intro:
-        "StoreBox platformasidan foydalanish boʻyicha ommaviy oferta. Roʻyxatdan oʻtish yoki doʻkon yaratish shartlarni qabul qilish hisoblanadi.",
+        "Console platformasidan foydalanish boʻyicha ommaviy oferta. Roʻyxatdan oʻtish yoki doʻkon yaratish shartlarni qabul qilish hisoblanadi.",
       updated: UPDATED,
       sections: [
         {
           heading: "Operator va mavzu",
           paragraphs: [
             ...platformContactBlock("uz"),
-            "StoreBox — vitrina, katalog, buyurtmalarni qabul qilish va Telegram Mini App orqali ishlaydigan SaaS. Xizmat tanlangan tarif doirasida mavjudligiicha taqdim etiladi.",
+            "Console — vitrina, katalog, buyurtmalarni qabul qilish va Telegram Mini App orqali ishlaydigan SaaS. Xizmat tanlangan tarif doirasida mavjudligiicha taqdim etiladi.",
           ],
         },
         {
           heading: "Oferta qabul qilinishi",
           paragraphs: [
             "Roʻyxatdan oʻtish, telefonni tasdiqlash (SMS), doʻkon yaratish yoki paneldan foydalanish ushbu ofertaga murojaat paytida Oʻzbekiston Respublikasi qonunlariga muvofiq qabul qilish hisoblanadi.",
-            "Agar rozi boʻlmasangiz — StoreBoxdan foydalanmang.",
+            "Agar rozi boʻlmasangiz — Consoledan foydalanmang.",
           ],
         },
         {
           heading: "Tomonlar roli",
           paragraphs: [
-            "StoreBox operatori xaridorlarga sotuvchi va yetkazib beruvchi emas (kuryer chaqirilmaydi).",
+            "Console operatori xaridorlarga sotuvchi va yetkazib beruvchi emas (kuryer chaqirilmaydi).",
             "Siz — sotuvchi: tovar, narx, tavsif, toʻlov, topshirish/kuryer, qaytarish, soliqlar va xaridor daʼvolari javobgarligingizda.",
             "Vitrinadagi manzil yoki olish punkti maʼlumotlari sizga uzatiladi; kuryer yoki olishni oʻzingiz tashkil qilasiz.",
           ],
@@ -51,7 +51,7 @@ export const legalUz: LegalBundle = {
         {
           heading: "Tariflar va platforma toʻlovi",
           paragraphs: [
-            "Pullik tariflar toʻlov paytidagi narx boʻyicha. StoreBox uchun inPAY va boshqalar orqali toʻlash mumkin.",
+            "Pullik tariflar toʻlov paytidagi narx boʻyicha. Console uchun inPAY va boshqalar orqali toʻlash mumkin.",
             "Tarif toʻlovi odatda qaytarilmaydi, qonunda boshqacha nazarda tutilmagan hollar bundan mustasno. Toʻlanmagan yoki tugagan tarif funksiyalarni cheklashi mumkin.",
           ],
         },
@@ -72,7 +72,7 @@ export const legalUz: LegalBundle = {
         {
           heading: "Xaridor maʼlumotlari",
           paragraphs: [
-            "Doʻkoningizdagi buyurtmalar uchun xaridor maʼlumotlarini qayta ishlash maqsadlarini siz belgilaysiz; StoreBox texnik vositachi sifatida qayta ishlaydi.",
+            "Doʻkoningizdagi buyurtmalar uchun xaridor maʼlumotlarini qayta ishlash maqsadlarini siz belgilaysiz; Console texnik vositachi sifatida qayta ishlaydi.",
             "Qonunga muvofiq xaridorlar uchun vitrinada aniq siyosat eʼlon qilishingiz kerak.",
           ],
         },
@@ -101,7 +101,7 @@ export const legalUz: LegalBundle = {
     privacy: {
       slug: "privacy",
       title: "Maxfiylik siyosati",
-      intro: "StoreBox operatori sotuvchilar va platformadan oʻtadigan maʼlumotlarni qanday qayta ishlaydi.",
+      intro: "Console operatori sotuvchilar va platformadan oʻtadigan maʼlumotlarni qanday qayta ishlaydi.",
       updated: UPDATED,
       sections: [
         {
@@ -114,14 +114,14 @@ export const legalUz: LegalBundle = {
             "Sotuvchi akkaunti: ism, telefon, email, parol xeshi, doʻkon sozlamalari.",
             "Katalog, narx, media, yetkazish va toʻlov sozlamalari, Telegram bot.",
             "Doʻkondagi buyurtmalar: tarkib, summalar, toʻlov usuli, manzil yoki olish punkti — sotuvchiga.",
-            "StoreBox billing: tarif toʻlovlari.",
+            "Console billing: tarif toʻlovlari.",
             "Texnik: IP, qurilma, sessiya cookie, xavfsizlik jurnallari.",
           ],
         },
         {
           heading: "Maqsadlar",
           paragraphs: [
-            "StoreBoxni taqdim etish, roʻyxatdan oʻtkazish (SMS), billing, qonuniy talablar, qoʻllab-quvvatlash va mahsulotni yaxshilash.",
+            "Consoleni taqdim etish, roʻyxatdan oʻtkazish (SMS), billing, qonuniy talablar, qoʻllab-quvvatlash va mahsulotni yaxshilash.",
           ],
         },
         {

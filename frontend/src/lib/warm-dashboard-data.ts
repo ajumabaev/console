@@ -274,20 +274,28 @@ export function warmDashboardRoute(href: string): void {
   }
 }
 
+/** Two routes at a time so a dashboard open does not share one jammed connection. */
+function warmHrefWaves(hrefs: readonly string[]): void {
+  const size = 2;
+  const gapMs = 400;
+  for (let index = 0; index < hrefs.length; index += size) {
+    const batch = hrefs.slice(index, index + size);
+    window.setTimeout(() => {
+      for (const href of batch) warmDashboardRoute(href);
+    }, (index / size) * gapMs);
+  }
+}
+
 /** Boot idle layer: warm primary dashboard APIs in the background. */
 export function warmDashboardApp(): void {
   if (typeof window === "undefined") return;
   if (peekPlatformAdmin()) {
     if (!isPlatformDataEnabled()) return;
-    for (const href of DASHBOARD_PRIMARY_ROUTES) {
-      warmDashboardRoute(href);
-    }
+    warmHrefWaves(DASHBOARD_PRIMARY_ROUTES);
     return;
   }
   if (!isStoreDataEnabled()) return;
-  for (const href of DASHBOARD_PRIMARY_ROUTES) {
-    warmDashboardRoute(href);
-  }
+  warmHrefWaves(DASHBOARD_PRIMARY_ROUTES);
 }
 
 /** Secondary idle layer: analytics / bot / settings payloads. */
@@ -297,14 +305,10 @@ export function warmDashboardSecondary(): void {
     if (!isPlatformDataEnabled()) return;
   } else {
     if (!isStoreDataEnabled()) return;
-    for (const href of DASHBOARD_SECONDARY_ROUTES) {
-      warmDashboardRoute(href);
-    }
+    warmHrefWaves(DASHBOARD_SECONDARY_ROUTES);
     return;
   }
-  for (const href of DASHBOARD_SECONDARY_ROUTES) {
-    warmDashboardRoute(href);
-  }
+  warmHrefWaves(DASHBOARD_SECONDARY_ROUTES);
 }
 
 /** Warm routes near the current nav item (prev/next + current). */
