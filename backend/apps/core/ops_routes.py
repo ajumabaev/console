@@ -259,7 +259,12 @@ def events(request):
     if user.ops_role not in {User.OpsRole.OWNER, User.OpsRole.STARPAY}:
         raise ClientError("OPS_FORBIDDEN", "Project is not allowed", 403)
     if not acquire_browser_slot():
-        raise ClientError("OPS_EVENTS_BUSY", "Ops events are busy", 503)
+        raise ClientError(
+            "OPS_EVENTS_BUSY",
+            "Ops events are busy",
+            503,
+            headers={"Retry-After": "5"},
+        )
 
     class _BrowserSseStream:
         def __init__(self):
@@ -277,10 +282,15 @@ def events(request):
             self._released = True
             release_browser_slot()
 
-    response = StreamingHttpResponse(_BrowserSseStream(), content_type="text/event-stream")
-    response["Cache-Control"] = "no-store"
-    response["X-Accel-Buffering"] = "no"
-    return response
+    stream = _BrowserSseStream()
+    try:
+        response = StreamingHttpResponse(stream, content_type="text/event-stream")
+        response["Cache-Control"] = "no-store"
+        response["X-Accel-Buffering"] = "no"
+        return response
+    except Exception:
+        stream.close()
+        raise
 
 
 @router.get("/{project}/bot/photo")

@@ -58,6 +58,11 @@ def release_browser_slot() -> None:
         _browser_streams = max(0, _browser_streams - 1)
 
 
+def browser_stream_count() -> int:
+    with _lock:
+        return _browser_streams
+
+
 def subscribe() -> queue.Queue:
     frames: queue.Queue = queue.Queue(maxsize=QUEUE_MAX)
     with _lock:

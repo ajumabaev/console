@@ -1200,11 +1200,14 @@ api.add_router("/ops", ops_router)
 
 @api.exception_handler(ClientError)
 def client_error_handler(request, exc: ClientError):
-    return api.create_response(
+    response = api.create_response(
         request,
         {"detail": exc.detail, "code": exc.code},
         status=exc.status_code,
     )
+    for header, value in (getattr(exc, "headers", None) or {}).items():
+        response[header] = value
+    return response
 
 
 @api.exception_handler(NinjaValidationError)

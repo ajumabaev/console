@@ -63,6 +63,7 @@ export type OpsCustomer = {
   spent_currency?: string;
   last_order_at?: string | null;
   last_seen_at?: string | null;
+  online: boolean;
   phone?: string | null;
   device?: string | null;
   location?: string | null;

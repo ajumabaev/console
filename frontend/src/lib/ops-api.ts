@@ -15,6 +15,12 @@ export const OPS_EVENTS_PATH = "/api/ops/events";
 export const OPS_EVENTS_FALLBACK_MS = 60_000;
 export const OPS_EVENTS_BUSY = "OPS_EVENTS_BUSY";
 
+/** One SSE leader per browser profile. Channel and lock names are the bus contract. */
+export const OPS_EVENTS_CHANNEL = "console-ops-events";
+export const OPS_EVENTS_LEADER_KEY = "console-ops-events-leader";
+export const OPS_EVENTS_HEARTBEAT_MS = 1_000;
+export const OPS_EVENTS_STALE_MS = 3_000;
+
 export const OPS_ORDER_QUERY_PREFIXES = [
   "ops-orders:",
   "ops-order:",
@@ -23,6 +29,63 @@ export const OPS_ORDER_QUERY_PREFIXES = [
 ] as const;
 
 export const OPS_CUSTOMER_QUERY_PREFIXES = ["ops-customers:", "ops-customer:"] as const;
+
+export type OpsEventsLeaderLock = {
+  tab_id: string;
+  ts: number;
+  live: boolean;
+};
+
+export type OpsEventsInvalidateReason =
+  | "ops.order_changed"
+  | "ops.customer_changed"
+  | "reconnect";
+
+export type OpsEventsHelloMessage = {
+  type: "hello";
+  tab_id: string;
+  ts: number;
+};
+
+export type OpsEventsLeaderMessage = {
+  type: "leader";
+  tab_id: string;
+  ts: number;
+  live: boolean;
+};
+
+export type OpsEventsLiveMessage = {
+  type: "live";
+  tab_id: string;
+  live: boolean;
+};
+
+export type OpsEventsInvalidateMessage = {
+  type: "invalidate";
+  tab_id: string;
+  reason: OpsEventsInvalidateReason;
+  prefixes: string[];
+};
+
+export type OpsEventsByeMessage = {
+  type: "bye";
+  tab_id: string;
+};
+
+export type OpsEventsBusMessage =
+  | OpsEventsHelloMessage
+  | OpsEventsLeaderMessage
+  | OpsEventsLiveMessage
+  | OpsEventsInvalidateMessage
+  | OpsEventsByeMessage;
+
+export function opsEventsPrefixesForReason(
+  reason: OpsEventsInvalidateReason,
+): readonly (readonly string[])[] {
+  if (reason === "ops.order_changed") return [OPS_ORDER_QUERY_PREFIXES];
+  if (reason === "ops.customer_changed") return [OPS_CUSTOMER_QUERY_PREFIXES];
+  return [OPS_ORDER_QUERY_PREFIXES, OPS_CUSTOMER_QUERY_PREFIXES];
+}
 
 export type OpsOrderChangedEvent = {
   event: "ops.order_changed";
@@ -54,6 +117,82 @@ export type OpsSseError = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function isInvalidateReason(value: unknown): value is OpsEventsInvalidateReason {
+  return (
+    value === "ops.order_changed" ||
+    value === "ops.customer_changed" ||
+    value === "reconnect"
+  );
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
+/** Parse the shared leader lock. Unknown shapes are ignored. */
+export function parseOpsEventsLeaderLock(raw: string | null): OpsEventsLeaderLock | null {
+  if (!raw) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  if (typeof parsed.tab_id !== "string" || parsed.tab_id.length === 0) return null;
+  if (typeof parsed.ts !== "number" || !Number.isFinite(parsed.ts)) return null;
+  if (typeof parsed.live !== "boolean") return null;
+  return { tab_id: parsed.tab_id, ts: parsed.ts, live: parsed.live };
+}
+
+/** Parse a same-profile ops bus frame. Tokens, cookies, and payloads are rejected by omission. */
+export function parseOpsEventsBusMessage(raw: unknown): OpsEventsBusMessage | null {
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try {
+      parsed = JSON.parse(raw) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  if (!isRecord(parsed) || typeof parsed.type !== "string" || typeof parsed.tab_id !== "string") {
+    return null;
+  }
+  if (parsed.tab_id.length === 0) return null;
+
+  if (parsed.type === "hello") {
+    if (typeof parsed.ts !== "number" || !Number.isFinite(parsed.ts)) return null;
+    return { type: "hello", tab_id: parsed.tab_id, ts: parsed.ts };
+  }
+
+  if (parsed.type === "leader") {
+    if (typeof parsed.ts !== "number" || !Number.isFinite(parsed.ts)) return null;
+    if (typeof parsed.live !== "boolean") return null;
+    return { type: "leader", tab_id: parsed.tab_id, ts: parsed.ts, live: parsed.live };
+  }
+
+  if (parsed.type === "live") {
+    if (typeof parsed.live !== "boolean") return null;
+    return { type: "live", tab_id: parsed.tab_id, live: parsed.live };
+  }
+
+  if (parsed.type === "invalidate") {
+    if (!isInvalidateReason(parsed.reason) || !isStringArray(parsed.prefixes)) return null;
+    return {
+      type: "invalidate",
+      tab_id: parsed.tab_id,
+      reason: parsed.reason,
+      prefixes: parsed.prefixes,
+    };
+  }
+
+  if (parsed.type === "bye") {
+    return { type: "bye", tab_id: parsed.tab_id };
+  }
+
+  return null;
 }
 
 /** Parse a StarPay/Console unnamed `data:` ops frame. Unknown events are ignored. */

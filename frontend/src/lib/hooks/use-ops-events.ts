@@ -15,13 +15,17 @@ import {
   OPS_EVENTS_FALLBACK_MS,
   OPS_EVENTS_PATH,
   OPS_ORDER_QUERY_PREFIXES,
+  opsEventsPrefixesForReason,
   parseOpsSseData,
+  type OpsEventsInvalidateReason,
 } from "@/lib/ops-api";
+import { startOpsEventsCoordinator } from "@/lib/ops-events-leader";
 import { isOpsMockClient } from "@/lib/ops-mock";
 import { reloadQueryCache } from "@/lib/query-cache";
 
 const RETRY_MIN_MS = 1_000;
 const RETRY_MAX_MS = 30_000;
+const SSE_RELOAD_DEBOUNCE_MS = 400;
 
 const OpsEventsLiveContext = createContext(false);
 
@@ -50,7 +54,8 @@ function reloadActiveOpsQueries(): void {
 }
 
 /**
- * One EventSource for the ops shell. Returns whether the stream is live.
+ * One EventSource for the ops shell. Extra tabs in the same browser share the
+ * leader stream. Returns whether the stream is live.
  * REST payloads stay the source of truth; frames only invalidate query keys.
  */
 export function useOpsEvents(enabled: boolean): boolean {
@@ -77,6 +82,9 @@ export function useOpsEvents(enabled: boolean): boolean {
     let retryTimer: number | undefined;
     let retryMs = RETRY_MIN_MS;
     let dropped = false;
+    let debounceTimer: number | undefined;
+    let holdingStream = false;
+    const pendingPrefixes = new Set<string>();
 
     const closeSource = () => {
       if (!source) return;
@@ -85,8 +93,37 @@ export function useOpsEvents(enabled: boolean): boolean {
       current.close();
     };
 
+    const clearRetry = () => {
+      if (retryTimer === undefined) return;
+      window.clearTimeout(retryTimer);
+      retryTimer = undefined;
+    };
+
+    const flushPendingPrefixes = () => {
+      debounceTimer = undefined;
+      if (disposed || pendingPrefixes.size === 0) {
+        pendingPrefixes.clear();
+        return;
+      }
+      const prefixes = [...pendingPrefixes];
+      pendingPrefixes.clear();
+      reloadPrefixes(prefixes);
+    };
+
+    const queuePrefixes = (prefixes: readonly string[]) => {
+      for (const prefix of prefixes) pendingPrefixes.add(prefix);
+      if (debounceTimer !== undefined) return;
+      debounceTimer = window.setTimeout(flushPendingPrefixes, SSE_RELOAD_DEBOUNCE_MS);
+    };
+
+    const queueReason = (reason: OpsEventsInvalidateReason) => {
+      for (const prefixes of opsEventsPrefixesForReason(reason)) {
+        queuePrefixes(prefixes);
+      }
+    };
+
     const scheduleRetry = () => {
-      if (disposed || retryTimer !== undefined) return;
+      if (disposed || !holdingStream || retryTimer !== undefined) return;
       const delay = retryMs;
       retryMs = Math.min(retryMs * 2, RETRY_MAX_MS);
       retryTimer = window.setTimeout(() => {
@@ -98,10 +135,11 @@ export function useOpsEvents(enabled: boolean): boolean {
     const markDown = () => {
       setLive(false);
       dropped = true;
+      coordinator?.publishLive(false);
     };
 
     const connect = () => {
-      if (disposed) return;
+      if (disposed || !holdingStream) return;
       closeSource();
 
       let next: EventSource;
@@ -120,9 +158,12 @@ export function useOpsEvents(enabled: boolean): boolean {
         if (disposed || source !== next) return;
         retryMs = RETRY_MIN_MS;
         setLive(true);
+        coordinator?.publishLive(true);
         if (!dropped) return;
         dropped = false;
         reloadActiveOpsQueries();
+        coordinator?.publishInvalidate("reconnect", OPS_ORDER_QUERY_PREFIXES);
+        coordinator?.publishInvalidate("reconnect", OPS_CUSTOMER_QUERY_PREFIXES);
       });
 
       next.onmessage = (message: MessageEvent<string>) => {
@@ -130,10 +171,12 @@ export function useOpsEvents(enabled: boolean): boolean {
         const frame = parseOpsSseData(message.data);
         if (!frame) return;
         if (frame.event === "ops.order_changed") {
-          reloadPrefixes(OPS_ORDER_QUERY_PREFIXES);
+          queuePrefixes(OPS_ORDER_QUERY_PREFIXES);
+          coordinator?.publishInvalidate("ops.order_changed", OPS_ORDER_QUERY_PREFIXES);
           return;
         }
-        reloadPrefixes(OPS_CUSTOMER_QUERY_PREFIXES);
+        queuePrefixes(OPS_CUSTOMER_QUERY_PREFIXES);
+        coordinator?.publishInvalidate("ops.customer_changed", OPS_CUSTOMER_QUERY_PREFIXES);
       };
 
       next.addEventListener("reconnect", () => {
@@ -154,12 +197,65 @@ export function useOpsEvents(enabled: boolean): boolean {
       next.onerror = dropAndRetry;
     };
 
-    connect();
+    const startHoldingStream = () => {
+      holdingStream = true;
+      retryMs = RETRY_MIN_MS;
+      connect();
+    };
+
+    const stopHoldingStream = (nextLive: boolean) => {
+      holdingStream = false;
+      closeSource();
+      clearRetry();
+      dropped = false;
+      setLive(nextLive);
+    };
+
+    const reconnectIfDead = () => {
+      if (disposed || !holdingStream) return;
+      if (source && source.readyState === EventSource.OPEN) return;
+      clearRetry();
+      retryMs = RETRY_MIN_MS;
+      connect();
+    };
+
+    let coordinator: ReturnType<typeof startOpsEventsCoordinator> = null;
+    coordinator = startOpsEventsCoordinator({
+      onBecomeLeader: () => {
+        if (disposed) return;
+        startHoldingStream();
+      },
+      onBecomeFollower: (nextLive) => {
+        if (disposed) return;
+        stopHoldingStream(nextLive);
+      },
+      onLive: (nextLive) => {
+        if (disposed || holdingStream) return;
+        setLive(nextLive);
+      },
+      onInvalidate: (reason) => {
+        if (disposed || holdingStream) return;
+        queueReason(reason);
+      },
+      onLeaderVisible: () => {
+        if (disposed) return;
+        reconnectIfDead();
+      },
+    });
+
+    if (!coordinator) {
+      startHoldingStream();
+    }
 
     return () => {
       disposed = true;
+      holdingStream = false;
       closeSource();
-      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+      clearRetry();
+      coordinator?.stop();
+      coordinator = null;
+      if (debounceTimer !== undefined) window.clearTimeout(debounceTimer);
+      pendingPrefixes.clear();
       setLive(false);
     };
   }, [enabled]);

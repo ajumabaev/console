@@ -445,14 +445,6 @@ export function PartyValue({ value, copyLabel }: { value: string; copyLabel?: st
   );
 }
 
-const ONLINE_MS = 5 * 60 * 1000;
-
-function isOnline(value: string | null | undefined): boolean {
-  if (!value) return false;
-  const at = new Date(value).getTime();
-  return Number.isFinite(at) && Date.now() - at < ONLINE_MS;
-}
-
 export function ActivityBadge({ online, copy }: { online: boolean; copy: OpsCopy }) {
   return (
     <span
@@ -1295,7 +1287,7 @@ function opsCustomerToStore(customer: OpsCustomer): CustomerDetail {
     is_frozen: Boolean(customer.is_frozen) && !customer.is_blocked,
     is_blocked: customer.is_blocked,
     presence: {
-      online: isOnline(customer.last_seen_at),
+      online: Boolean(customer.online),
       last_seen_at: customer.last_seen_at ?? null,
     },
     last_session:
@@ -1724,7 +1716,7 @@ export function OpsCustomers() {
                   />
                   <MobileTableDetailRow
                     label={copy.columns.activity}
-                    value={<ActivityBadge online={isOnline(customer.last_seen_at)} copy={copy} />}
+                    value={<ActivityBadge online={Boolean(customer.online)} copy={copy} />}
                   />
                   <MobileTableDetailRow
                     label={copy.columns.status}
@@ -1770,7 +1762,7 @@ export function OpsCustomers() {
                       </td>
                       <td className="py-5 pr-3 text-sm tabular-nums">{customer.orders_count}</td>
                       <td className="py-5 pr-3">
-                        <ActivityBadge online={isOnline(customer.last_seen_at)} copy={copy} />
+                        <ActivityBadge online={Boolean(customer.online)} copy={copy} />
                       </td>
                       <td className="py-5 pr-4">
                         <OpsStatusBadge
@@ -1948,7 +1940,7 @@ export function OpsCustomerDetail({ customerId }: { customerId: string }) {
         )
       }
       activityLabel={copy.columns.activity}
-      activityValue={<ActivityBadge online={isOnline(customer.last_seen_at)} copy={copy} />}
+      activityValue={<ActivityBadge online={Boolean(customer.online)} copy={copy} />}
       renderOrders={(state) => (
         <OpsOrderHistory
           orders={state.orders}

@@ -111,6 +111,7 @@ function withCounts(project: OpsProject, rows: OpsCustomer[]): OpsCustomer[] {
       spent_currency: "UZS",
       last_order_at: last,
       last_seen_at: row.id === 1 ? new Date().toISOString() : "2026-12-20T10:00:00.000Z",
+      online: row.id === 1,
     };
   });
 }
@@ -135,6 +136,7 @@ function customer(
     is_frozen: frozen,
     created_at: "2026-12-20T10:00:00.000Z",
     orders_count: 0,
+    online: id === 1,
     ...traceFor(id),
   };
 }
