@@ -122,6 +122,10 @@ export type BotSettingsCopy = {
     start: string;
     stop: string;
     monitorNeedsAuth: string;
+    humo: string;
+    uzcard: string;
+    brandSaved: string;
+    brandFailed: string;
     authorized: string;
     unauthorized: string;
     status: string;
@@ -291,6 +295,10 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       start: "Start",
       stop: "Stop",
       monitorNeedsAuth: "Authorize the Telegram account first",
+      humo: "HUMO",
+      uzcard: "Uzcard",
+      brandSaved: "Payment monitoring switched",
+      brandFailed: "Could not switch payment monitoring",
       authorized: "Authorized",
       unauthorized: "Not authorized",
       status: "Status",
@@ -458,6 +466,10 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       start: "Начать",
       stop: "Остановить",
       monitorNeedsAuth: "Сначала авторизуйте Telegram-аккаунт",
+      humo: "HUMO",
+      uzcard: "Uzcard",
+      brandSaved: "Мониторинг оплаты переключён",
+      brandFailed: "Не удалось переключить мониторинг оплаты",
       authorized: "Авторизован",
       unauthorized: "Не авторизован",
       status: "Статус",
@@ -625,6 +637,10 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       start: "Boshlash",
       stop: "To‘xtatish",
       monitorNeedsAuth: "Avval Telegram akkauntini avtorizatsiya qiling",
+      humo: "HUMO",
+      uzcard: "Uzcard",
+      brandSaved: "To‘lov monitoringi almashtirildi",
+      brandFailed: "To‘lov monitoringini almashtirib bo‘lmadi",
       authorized: "Avtorizatsiya qilingan",
       unauthorized: "Avtorizatsiya qilinmagan",
       status: "Holat",

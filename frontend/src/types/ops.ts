@@ -103,4 +103,4 @@ export type OpsCustomerList = {
   total: number;
 };
 
-export type OpsAction = "process" | "freeze" | "unfreeze";
+export type OpsAction = "process" | "complete" | "freeze" | "unfreeze";

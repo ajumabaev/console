@@ -27,6 +27,7 @@ from .ops_settings import (
     save_accounts,
     save_notify,
     save_payment,
+    save_payment_brand,
     save_wallet,
     send_code,
     set_monitor,
@@ -53,6 +54,11 @@ class PaymentIn(Schema):
     card_number: str
     holder_first_name: str
     holder_last_name: str
+    brand: str = ""
+
+
+class PaymentBrandIn(Schema):
+    brand: str = "humo"
 
 
 class NotifyIn(Schema):
@@ -115,6 +121,13 @@ def settings_payment(request, payload: PaymentIn):
     user = require_ops_user(request)
     require_owner(user)
     return save_payment(user, payload.model_dump())
+
+
+@router.post("/settings/payment-brand")
+def settings_payment_brand(request, payload: PaymentBrandIn):
+    user = require_ops_user(request)
+    require_owner(user)
+    return save_payment_brand(user, payload.model_dump())
 
 
 @router.post("/settings/notify")

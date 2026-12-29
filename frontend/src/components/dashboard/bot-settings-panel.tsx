@@ -58,6 +58,7 @@ import {
   saveOpsAccounts,
   saveOpsNotify,
   saveOpsPayment,
+  saveOpsPaymentBrand,
   saveOpsWallet,
   type OpsSettings,
 } from "@/lib/ops-api";
@@ -304,6 +305,8 @@ function TelegramAccountsCard({
   onCommit,
   onReload,
   live,
+  paymentBrand,
+  onPaymentBrand,
 }: {
   copy: BotSettingsCopy["telegramAccounts"];
   accounts: TelegramAccount[];
@@ -312,6 +315,8 @@ function TelegramAccountsCard({
   onCommit?: () => Promise<void>;
   onReload?: () => Promise<void>;
   live?: TelegramLive;
+  paymentBrand?: "humo" | "uzcard";
+  onPaymentBrand?: (brand: "humo" | "uzcard") => Promise<void>;
 }) {
   const titleId = useId();
   const actionsTitleId = useId();
@@ -734,6 +739,34 @@ function TelegramAccountsCard({
               (!selected.roles.includes("fragment") || roleTab === "payment")
                 ? (
                   <>
+                    {onPaymentBrand ? (
+                      <div role="radiogroup" aria-label={copy.payment} className="mb-1 flex flex-wrap gap-2">
+                        {(["humo", "uzcard"] as const).map((item) => (
+                          <button
+                            key={item}
+                            type="button"
+                            role="radio"
+                            aria-checked={(paymentBrand || "humo") === item}
+                            className={cn(
+                              "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
+                              (paymentBrand || "humo") === item
+                                ? "bg-accent text-on-accent"
+                                : "bg-inset text-muted hover:text-ink",
+                            )}
+                            disabled={Boolean(actionBusy)}
+                            onClick={() => {
+                              if ((paymentBrand || "humo") === item) return;
+                              setActionBusy("brand");
+                              void onPaymentBrand(item)
+                                .catch((error: unknown) => explain(error, copy.brandFailed))
+                                .finally(() => setActionBusy(""));
+                            }}
+                          >
+                            {item === "humo" ? copy.humo : copy.uzcard}
+                          </button>
+                        ))}
+                      </div>
+                    ) : null}
                     <Button
                       type="button"
                       variant={selected.paymentActive ? "outline" : "accent"}
@@ -1524,11 +1557,13 @@ export function BotSettingsPanel({
   const [accounts, setAccounts] = useState<TelegramAccount[]>([]);
   const [accountsBase, setAccountsBase] = useState("[]");
   const [opsCard, setOpsCard] = useState<string | null>(null);
+  const [paymentBrand, setPaymentBrand] = useState<"humo" | "uzcard">("humo");
   const seenWalletSave = useRef(0);
 
   const applyOpsSettings = (data: OpsSettings) => {
     const payment = data.payment;
     setOpsCard(payment?.card_number ?? "");
+    setPaymentBrand(payment?.brand === "uzcard" ? "uzcard" : "humo");
     setMarketSetup((current) => ({
       ...current,
       payment_method: payment
@@ -1742,7 +1777,7 @@ export function BotSettingsPanel({
     setSavingPayment(true);
     try {
       if (opsMode) {
-        rememberOpsSettings(await saveOpsPayment(payload));
+        rememberOpsSettings(await saveOpsPayment({ ...payload, brand: paymentBrand }));
         setOpsCard(payload.card_number);
         setMarketSetup((current) => ({
           ...current,
@@ -1945,6 +1980,17 @@ export function BotSettingsPanel({
           <TelegramAccountsCard
             copy={copy.telegramAccounts}
             accounts={accounts}
+            paymentBrand={opsMode ? paymentBrand : undefined}
+            onPaymentBrand={
+              opsMode
+                ? async (brand) => {
+                    const saved = await saveOpsPaymentBrand(brand);
+                    rememberOpsSettings(saved);
+                    setPaymentBrand(saved.payment?.brand === "uzcard" ? "uzcard" : brand);
+                    showToast(copy.telegramAccounts.brandSaved, "success");
+                  }
+                : undefined
+            }
             onChange={setAccounts}
             onReload={
               opsMode

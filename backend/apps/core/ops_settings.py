@@ -67,6 +67,12 @@ def save_payment(user: User, payload: dict) -> dict:
     return result
 
 
+def save_payment_brand(user: User, payload: dict) -> dict:
+    result = _star("/settings/payment-brand", payload)
+    record_audit(actor=user, project="starpay", action="settings_payment_brand", order_id="")
+    return result
+
+
 def save_notify(user: User, username: str) -> dict:
     result = _star("/settings/notify", {"notify_telegram": username})
     record_audit(actor=user, project="starpay", action="settings_notify", order_id="")

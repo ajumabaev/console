@@ -56,7 +56,7 @@ export type OpsCopy = {
     dismiss: string;
     confirmBody: string;
     modalConfirm: string;
-    prompts: Record<"process" | "freeze" | "unfreeze", { title: string; description: string }>;
+    prompts: Record<"process" | "complete" | "freeze" | "unfreeze", { title: string; description: string }>;
     customer: string;
     payment: string;
   };
@@ -143,6 +143,7 @@ const ru: OpsCopy = {
   order: {
     actions: {
       process: "Обработать",
+      complete: "Отметить выполненным",
       freeze: "Заморозить",
       unfreeze: "Разморозить",
     },
@@ -153,6 +154,7 @@ const ru: OpsCopy = {
     modalConfirm: "Подтвердить",
     prompts: {
       process: { title: "Обработать заказ?", description: "Заказ уйдёт в обработку." },
+      complete: { title: "Отметить заказ выполненным?", description: "Premium на 1 месяц будет закрыт вручную." },
       freeze: { title: "Заморозить заказ?", description: "Обработка остановится, пока заказ не разморозят." },
       unfreeze: { title: "Разморозить заказ?", description: "Заказ вернётся к прежнему статусу." },
     },
@@ -257,6 +259,7 @@ const en: OpsCopy = {
   order: {
     actions: {
       process: "Process",
+      complete: "Mark completed",
       freeze: "Freeze",
       unfreeze: "Unfreeze",
     },
@@ -267,6 +270,7 @@ const en: OpsCopy = {
     modalConfirm: "Confirm",
     prompts: {
       process: { title: "Process this order?", description: "The order will move into processing." },
+      complete: { title: "Mark this order completed?", description: "The 1-month Premium order will be closed by hand." },
       freeze: { title: "Freeze this order?", description: "Processing stops until the order is unfrozen." },
       unfreeze: { title: "Unfreeze this order?", description: "The order returns to its previous status." },
     },
@@ -377,6 +381,7 @@ const uz: OpsCopy = {
   order: {
     actions: {
       process: "O‘tkazish",
+      complete: "Bajarilgan deb belgilash",
       freeze: "Muzlatish",
       unfreeze: "Muzlatishni yechish",
     },
@@ -387,6 +392,7 @@ const uz: OpsCopy = {
     modalConfirm: "Tasdiqlash",
     prompts: {
       process: { title: "Buyurtmani qayta ishlash?", description: "Buyurtma qayta ishlashga o‘tadi." },
+      complete: { title: "Buyurtmani bajarilgan deb belgilash?", description: "1 oylik Premium buyurtmasi qo‘lda yopiladi." },
       freeze: { title: "Buyurtmani muzlatish?", description: "Qayta ishlash muzlatish yechilguncha to‘xtaydi." },
       unfreeze: { title: "Muzlatishni yechish?", description: "Buyurtma avvalgi holatiga qaytadi." },
     },

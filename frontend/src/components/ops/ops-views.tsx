@@ -1417,10 +1417,19 @@ function OrderActionBar({
   const [pending, setPending] = useState<OpsAction | null>(null);
   const [ask, setAsk] = useState<OpsAction | null>(null);
   const frozen = order.status === "frozen";
+  const manualPremium =
+    (order.asset_symbol || "").toUpperCase() === "PREMIUM" && Number(order.amount_crypto) === 1;
+  const fulfillAction: OpsAction = manualPremium ? "complete" : "process";
   const canProcess = PROCESSABLE.has(order.status);
   const canFreeze = !NOT_FREEZABLE.has(order.status);
   const askAllowed =
-    ask === "process" ? canProcess : ask === "freeze" ? canFreeze : ask === "unfreeze" ? frozen : false;
+    ask === "process" || ask === "complete"
+      ? canProcess
+      : ask === "freeze"
+        ? canFreeze
+        : ask === "unfreeze"
+          ? frozen
+          : false;
   if (ask !== null && !askAllowed && pending === null) setAsk(null);
   if (!canProcess && !canFreeze && !frozen) return null;
 
@@ -1447,9 +1456,9 @@ function OrderActionBar({
           variant="accent"
           className="h-10 min-h-10 shrink-0 rounded-full px-4 text-sm"
           disabled={pending != null}
-          onClick={() => setAsk("process")}
+          onClick={() => setAsk(fulfillAction)}
         >
-          {copy.order.actions.process}
+          {copy.order.actions[fulfillAction]}
         </Button>
       ) : null}
       {frozen ? (
@@ -1474,15 +1483,23 @@ function OrderActionBar({
         </Button>
       ) : null}
       <ConfirmModal
-        open={ask === "process" || ask === "freeze" || ask === "unfreeze"}
-        title={ask === "process" || ask === "freeze" || ask === "unfreeze" ? copy.order.prompts[ask].title : ""}
-        description={ask === "process" || ask === "freeze" || ask === "unfreeze" ? copy.order.prompts[ask].description : ""}
+        open={ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze"}
+        title={
+          ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze"
+            ? copy.order.prompts[ask].title
+            : ""
+        }
+        description={
+          ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze"
+            ? copy.order.prompts[ask].description
+            : ""
+        }
         confirmLabel={copy.order.modalConfirm}
         cancelLabel={copy.order.dismiss}
         loading={pending != null}
         danger={false}
         onConfirm={() => {
-          if (ask === "process" || ask === "freeze" || ask === "unfreeze") run(ask);
+          if (ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze") run(ask);
         }}
         onClose={() => {
           if (pending == null) setAsk(null);

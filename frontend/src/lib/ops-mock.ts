@@ -393,12 +393,13 @@ export function opsMockResponse<T>(path: string, method: string): T | null {
     return (found ?? null) as T;
   }
 
-  const action = route.match(/^\/api\/ops\/(starpay|bitz)\/orders\/([^/]+)\/(process|freeze|unfreeze)$/);
+  const action = route.match(/^\/api\/ops\/(starpay|bitz)\/orders\/([^/]+)\/(process|complete|freeze|unfreeze)$/);
   if (action && method === "POST") {
     const row = orders[action[1] as OpsProject].find((item) => item.id === action[2]);
     if (!row) return null;
     const nextStatus: Record<string, string> = {
       process: "fulfilling",
+      complete: "completed",
       freeze: "frozen",
       unfreeze: "paid",
     };

@@ -15,7 +15,7 @@ from .models import AuditLog, User
 logger = logging.getLogger(__name__)
 
 PROJECTS = ("starpay", "bitz")
-ACTIONS = ("process", "freeze", "unfreeze")
+ACTIONS = ("process", "complete", "freeze", "unfreeze")
 
 
 def assert_project(user: User, project: str) -> None:

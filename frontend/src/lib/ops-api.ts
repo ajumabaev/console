@@ -297,6 +297,7 @@ export type OpsSettings = {
     holder_first_name: string;
     holder_last_name: string;
     last4: string;
+    brand?: "humo" | "uzcard";
   } | null;
   notify_telegram: string;
   notify_telegram_id: number | null;
@@ -337,8 +338,13 @@ export function saveOpsPayment(payload: {
   card_number: string;
   holder_first_name: string;
   holder_last_name: string;
+  brand?: "humo" | "uzcard";
 }): Promise<OpsSettings> {
   return apiFetch<OpsSettings>("/api/ops/settings/payment", { method: "POST", body: payload });
+}
+
+export function saveOpsPaymentBrand(brand: "humo" | "uzcard"): Promise<OpsSettings> {
+  return apiFetch<OpsSettings>("/api/ops/settings/payment-brand", { method: "POST", body: { brand } });
 }
 
 export function saveOpsNotify(notify_telegram: string): Promise<{
