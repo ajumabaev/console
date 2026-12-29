@@ -136,7 +136,7 @@ class ApiRateLimitMiddleware:
 
     FAIL_CLOSED_BUCKETS = frozenset({"auth", "money", "mutation"})
 
-    SKIP_PREFIXES = ("/api/health", "/api/webhooks")
+    SKIP_PREFIXES = ("/api/health", "/api/webhooks", "/api/ops/events")
 
     def __init__(self, get_response):
         self.get_response = get_response

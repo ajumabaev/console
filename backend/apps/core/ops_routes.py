@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
-from django.http import HttpResponse
+from django.http import HttpResponse, StreamingHttpResponse
 from ninja import Router, Schema
 
 from .exceptions import ClientError
 from .jwt_auth import extract_access_token
 from .models import User
+from .ops_events import acquire_browser_slot, iter_ops_browser_stream, release_browser_slot
 from .ops_proxy import ACTIONS, combined_stats, fetch_project, fetch_project_raw, record_audit, assert_project
 from .ops_settings import (
     check_account,
@@ -250,6 +251,36 @@ def bots(request):
     with ThreadPoolExecutor(max_workers=2) as pool:
         cards = [card for card in pool.map(one, ("starpay", "bitz")) if card]
     return {"bots": cards}
+
+
+@router.get("/events")
+def events(request):
+    user = require_ops_user(request)
+    if user.ops_role not in {User.OpsRole.OWNER, User.OpsRole.STARPAY}:
+        raise ClientError("OPS_FORBIDDEN", "Project is not allowed", 403)
+    if not acquire_browser_slot():
+        raise ClientError("OPS_EVENTS_BUSY", "Ops events are busy", 503)
+
+    class _BrowserSseStream:
+        def __init__(self):
+            self._released = False
+
+        def __iter__(self):
+            try:
+                yield from iter_ops_browser_stream()
+            finally:
+                self.close()
+
+        def close(self):
+            if self._released:
+                return
+            self._released = True
+            release_browser_slot()
+
+    response = StreamingHttpResponse(_BrowserSseStream(), content_type="text/event-stream")
+    response["Cache-Control"] = "no-store"
+    response["X-Accel-Buffering"] = "no"
+    return response
 
 
 @router.get("/{project}/bot/photo")

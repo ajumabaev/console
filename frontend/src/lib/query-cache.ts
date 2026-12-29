@@ -139,6 +139,49 @@ export function pendingQueryCache(key: string): Promise<unknown> | undefined {
   return getBucket().inflight.get(key);
 }
 
+type QueryReloadListener = (prefix: string) => void;
+
+const queryReloadListeners = new Set<QueryReloadListener>();
+
+export function queryKeyMatchesPrefix(key: string, prefix: string): boolean {
+  return key === prefix || key.startsWith(prefix);
+}
+
+/** Mounted `useCachedQuery` hooks subscribe so SSE can reload matching keys. */
+export function subscribeQueryReload(listener: QueryReloadListener): () => void {
+  queryReloadListeners.add(listener);
+  return () => {
+    queryReloadListeners.delete(listener);
+  };
+}
+
+function bumpEpochsMatching(bucket: CacheBucket, prefix: string): void {
+  const epochs = epochsOf(bucket);
+  const keys = new Set<string>([
+    ...bucket.store.keys(),
+    ...bucket.inflight.keys(),
+    ...epochs.keys(),
+  ]);
+  for (const key of keys) {
+    if (!queryKeyMatchesPrefix(key, prefix)) continue;
+    epochs.set(key, (epochs.get(key) ?? 0) + 1);
+  }
+}
+
+/**
+ * Mark matching keys stale, drop in-flight fetches, and ask mounted queries to reload.
+ * REST remains the source of truth; this is only an invalidation signal.
+ */
+export function reloadQueryCache(prefix: string): void {
+  const bucket = getBucket();
+  bumpEpochsMatching(bucket, prefix);
+  for (const key of [...bucket.inflight.keys()]) {
+    if (queryKeyMatchesPrefix(key, prefix)) bucket.inflight.delete(key);
+  }
+  markQueryCacheStale(prefix);
+  for (const listener of queryReloadListeners) listener(prefix);
+}
+
 export function markQueryCacheStale(prefixOrKey?: string): void {
   const bucket = getBucket();
   const { store } = bucket;
@@ -199,8 +242,8 @@ export async function fetchQueryCache<T>(
   const promise = fetcher()
     .then((data) => {
       const current = bucket.store.get(key);
-      if ((epochs.get(key) ?? 0) !== epoch && current) {
-        return current.data as T;
+      if ((epochs.get(key) ?? 0) !== epoch) {
+        return (current?.data as T) ?? data;
       }
       if (options?.keepEqual && current && sameQueryPayload(current.data, data)) {
         const kept = current.data as T;
@@ -211,7 +254,7 @@ export async function fetchQueryCache<T>(
       return data;
     })
     .finally(() => {
-      bucket.inflight.delete(key);
+      if (bucket.inflight.get(key) === promise) bucket.inflight.delete(key);
     });
 
   bucket.inflight.set(key, promise);

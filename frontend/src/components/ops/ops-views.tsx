@@ -34,6 +34,7 @@ import { getOrderDetailCopy } from "@/content/dashboard/order-detail";
 import { getOpsCopy, type OpsCopy } from "@/content/ops";
 import { cn } from "@/lib/cn";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
+import { useOpsFallbackRefreshMs } from "@/lib/hooks/use-ops-events";
 import { formatOrderRef, formatUzs, localeTag } from "@/lib/format";
 import { DEFAULT_LOCALE, getLocaleFromPathname } from "@/lib/locale";
 import { formatShowingLabel } from "@/lib/pagination";
@@ -519,17 +520,18 @@ export function OpsHome() {
   const [period, setPeriod] = useState<PeriodKey>("7d");
   const [periodOpen, setPeriodOpen] = useState(false);
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
+  const refreshMs = useOpsFallbackRefreshMs();
   const stats = useCachedQuery(
     canLoad ? `ops-stats:v3:${project}` : null,
     () => fetchOpsStats(project),
     concrete
-      ? { bypassStoreGate: true, refreshMs: 15_000, staleMs: 8_000 }
+      ? { bypassStoreGate: true, refreshMs, staleMs: 8_000 }
       : { bypassStoreGate: true },
   );
   const ordersQuery = useCachedQuery(
     concrete && canLoad ? `ops-orders:v2:${concrete}` : null,
     () => fetchOpsOrders(concrete as OpsProject, { limit: LIST_LIMIT, offset: 0, q: "" }),
-    { bypassStoreGate: true, refreshMs: 10_000, staleMs: 5_000 },
+    { bypassStoreGate: true, refreshMs, staleMs: 5_000 },
   );
   const periodOptions = useMemo(
     () => PERIOD_ORDER.map((value) => ({ value, label: filters.periods[value] })),
@@ -884,6 +886,7 @@ export function OpsOrders() {
   const [openMenu, setOpenMenu] = useState<"period" | "status" | null>(null);
   const days = periodMaxDays(period) ?? 0;
   const ordersKey = project ? opsOrdersKey(project, page, list.q, status, period) : null;
+  const refreshMs = useOpsFallbackRefreshMs();
   const query = useCachedQuery(
     ordersKey,
     () =>
@@ -894,7 +897,7 @@ export function OpsOrders() {
         status: status === "all" ? "" : status,
         days,
       }),
-    { bypassStoreGate: true, refreshMs: page === 1 ? 5_000 : 15_000, staleMs: OPS_ORDERS_STALE_MS },
+    { bypassStoreGate: true, refreshMs, staleMs: OPS_ORDERS_STALE_MS },
   );
   const shownOrders = query.queryKey === ordersKey ? query.data : undefined;
 
@@ -1497,20 +1500,15 @@ function OrderActionBar({
   );
 }
 
-function orderDetailRefreshMs(order: OpsOrder | undefined): number {
-  if (!order) return 8_000;
-  const shown = consoleStatus(order.status);
-  return shown === "completed" || shown === "cancelled" ? 30_000 : 8_000;
-}
-
 export function OpsOrderDetail({ orderId }: { orderId: string }) {
   const { locale, copy } = useOpsLocale();
   const scope = useProject();
   const project = scope === "starpay" || scope === "bitz" ? scope : null;
+  const refreshMs = useOpsFallbackRefreshMs();
   const query = useCachedQuery(
     project ? `ops-order:v4:${project}:${orderId}` : null,
     () => fetchOpsOrder(project as OpsProject, orderId),
-    { bypassStoreGate: true, refreshMs: orderDetailRefreshMs, staleMs: 3_000 },
+    { bypassStoreGate: true, refreshMs, staleMs: 3_000 },
   );
   const order = query.data ?? null;
 
@@ -1593,6 +1591,7 @@ export function OpsCustomers() {
   const [openMenu, setOpenMenu] = useState<"period" | "status" | null>(null);
   const days = periodMaxDays(period) ?? 0;
   const customersKey = project ? opsCustomersKey(project, page, list.q, status, period) : null;
+  const refreshMs = useOpsFallbackRefreshMs();
   const query = useCachedQuery(
     customersKey,
     () =>
@@ -1603,7 +1602,7 @@ export function OpsCustomers() {
         status: status === "all" ? "" : status,
         days,
       }),
-    { bypassStoreGate: true, refreshMs: page === 1 ? 8_000 : 20_000, staleMs: OPS_CUSTOMERS_STALE_MS },
+    { bypassStoreGate: true, refreshMs, staleMs: OPS_CUSTOMERS_STALE_MS },
   );
   const shownCustomers = query.queryKey === customersKey ? query.data : undefined;
 
@@ -1905,10 +1904,11 @@ export function OpsCustomerDetail({ customerId }: { customerId: string }) {
   const scope = useProject();
   const router = useLocalizedRouter();
   const project = scope === "starpay" || scope === "bitz" ? scope : null;
+  const refreshMs = useOpsFallbackRefreshMs();
   const query = useCachedQuery(
     project ? `ops-customer:v7:${project}:${customerId}` : null,
     () => fetchOpsCustomer(project as OpsProject, customerId),
-    { bypassStoreGate: true, refreshMs: 30_000, staleMs: 10_000 },
+    { bypassStoreGate: true, refreshMs, staleMs: 10_000 },
   );
   const orders = useCachedQuery(
     project ? `ops-customer-orders:v1:${project}:${customerId}` : null,
@@ -1919,7 +1919,7 @@ export function OpsCustomerDetail({ customerId }: { customerId: string }) {
         q: "",
         clientId: Number(customerId),
       }),
-    { bypassStoreGate: true, refreshMs: 10_000, staleMs: 5_000 },
+    { bypassStoreGate: true, refreshMs, staleMs: 5_000 },
   );
   const customer = query.data ?? null;
   const rows = (orders.data?.items ?? []).filter((item) => String(item.client_id) === customerId);

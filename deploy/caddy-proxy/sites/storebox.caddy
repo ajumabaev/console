@@ -4,7 +4,6 @@
 
 console.jumabaev.com, storebox.com.uz, *.storebox.com.uz {
 	tls internal
-	encode zstd gzip
 
 	header {
 		-Server
@@ -13,6 +12,7 @@ console.jumabaev.com, storebox.com.uz, *.storebox.com.uz {
 	}
 
 	reverse_proxy storebox-caddy:80 {
+		flush_interval -1
 		header_up Host {host}
 		header_up X-Real-IP {http.request.header.CF-Connecting-IP}
 		header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}

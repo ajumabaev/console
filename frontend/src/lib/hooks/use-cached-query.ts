@@ -19,7 +19,9 @@ import {
   peekQueryCache,
   pendingQueryCache,
   queryCacheEpoch,
+  queryKeyMatchesPrefix,
   sameQueryPayload,
+  subscribeQueryReload,
   writeQueryCache,
 } from "@/lib/query-cache";
 
@@ -342,6 +344,16 @@ export function useCachedQuery<T>(
     if (refreshInterval === undefined) return;
     rescheduleRef.current?.();
   }, [refreshInterval]);
+
+  useEffect(() => {
+    if (!key || !enabled) return;
+    return subscribeQueryReload((prefix) => {
+      if (!queryKeyMatchesPrefix(key, prefix)) return;
+      void reload({ silent: true }).catch(() => {
+        /* surfaced via error state */
+      });
+    });
+  }, [enabled, key, reload]);
 
   const mutate = useCallback(
     (next: T | ((prev: T | undefined) => T)) => {

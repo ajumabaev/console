@@ -30,6 +30,7 @@ import { getAccountMenuCopy } from "@/content/dashboard/account-menu";
 import { getOpsCopy } from "@/content/ops";
 import { apiFetch } from "@/lib/api-client";
 import { fetchOpsBots, fetchOpsSettings, OPS_BOTS_KEY, OPS_SETTINGS_KEY } from "@/lib/ops-api";
+import { OpsEventsLiveProvider, useOpsEvents } from "@/lib/hooks/use-ops-events";
 import { refreshOpsListIfStale, warmOpsList, type OpsListSection } from "@/lib/ops-live";
 import { fetchQueryCache, isQueryCacheFresh } from "@/lib/query-cache";
 import { AUTH_SESSION_COOKIE, parseAuthSession } from "@/lib/auth-session";
@@ -154,6 +155,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
     { bypassStoreGate: true, staleMs: 15_000 },
   );
   const role: OpsRole = me.data?.ops_role ?? "";
+  const eventsLive = useOpsEvents(role === "owner" || role === "starpay");
   const showSwitcher = role === "owner";
   const [fallback, setFallback] = useState<OpsProject>("starpay");
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -451,6 +453,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
   const bootOffset = "var(--sidebar-boot-offset, 0px)";
 
   return (
+    <OpsEventsLiveProvider live={eventsLive}>
     <OpsChromeContext.Provider value={chrome}>
     <DashboardPageTitleProvider>
     <OpsDashboardBridge setTitle={setDetailTitle} setActions={setDetailActions} />
@@ -644,5 +647,6 @@ export function OpsShell({ children }: { children: ReactNode }) {
     </div>
     </DashboardPageTitleProvider>
     </OpsChromeContext.Provider>
+    </OpsEventsLiveProvider>
   );
 }

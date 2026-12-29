@@ -10,6 +10,89 @@ import type {
   OpsStats,
 } from "@/types/ops";
 
+/** Browser SSE path. Cookie auth only — no StarPay token in JS. */
+export const OPS_EVENTS_PATH = "/api/ops/events";
+export const OPS_EVENTS_FALLBACK_MS = 60_000;
+export const OPS_EVENTS_BUSY = "OPS_EVENTS_BUSY";
+
+export const OPS_ORDER_QUERY_PREFIXES = [
+  "ops-orders:",
+  "ops-order:",
+  "ops-stats:",
+  "ops-customer-orders:",
+] as const;
+
+export const OPS_CUSTOMER_QUERY_PREFIXES = ["ops-customers:", "ops-customer:"] as const;
+
+export type OpsOrderChangedEvent = {
+  event: "ops.order_changed";
+  data: { order_id: string; status: string };
+  created_at: string;
+};
+
+export type OpsCustomerChangedEvent = {
+  event: "ops.customer_changed";
+  data: { customer_id: number };
+  created_at: string;
+};
+
+export type OpsDomainEvent = OpsOrderChangedEvent | OpsCustomerChangedEvent;
+
+export type OpsSseConnected = {
+  ok: true;
+  retry_ms: number;
+};
+
+export type OpsSseReconnect = {
+  ok: true;
+  reason: string;
+};
+
+export type OpsSseError = {
+  ok: false;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+/** Parse a StarPay/Console unnamed `data:` ops frame. Unknown events are ignored. */
+export function parseOpsSseData(raw: string): OpsDomainEvent | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch {
+    return null;
+  }
+  if (!isRecord(parsed)) return null;
+  if (typeof parsed.event !== "string" || typeof parsed.created_at !== "string") return null;
+  if (!isRecord(parsed.data)) return null;
+
+  if (parsed.event === "ops.order_changed") {
+    if (typeof parsed.data.order_id !== "string" || typeof parsed.data.status !== "string") {
+      return null;
+    }
+    return {
+      event: "ops.order_changed",
+      data: { order_id: parsed.data.order_id, status: parsed.data.status },
+      created_at: parsed.created_at,
+    };
+  }
+
+  if (parsed.event === "ops.customer_changed") {
+    if (typeof parsed.data.customer_id !== "number" || !Number.isInteger(parsed.data.customer_id)) {
+      return null;
+    }
+    return {
+      event: "ops.customer_changed",
+      data: { customer_id: parsed.data.customer_id },
+      created_at: parsed.created_at,
+    };
+  }
+
+  return null;
+}
+
 function query(params: { limit: number; offset: number; q: string; status?: string; days?: number; clientId?: number }): string {
   const search = new URLSearchParams({
     limit: String(params.limit),
