@@ -30,24 +30,9 @@ export type OpsCopy = {
     lastSeen: string;
   };
   home: {
-    orders: string;
-    revenue: string;
-    customers: string;
-    visitors: string;
     sales: string;
     recent: string;
     viewAll: string;
-    conversion: string;
-    funnelOrders: string;
-    funnelPaid: string;
-    funnelProgress: string;
-    funnelCompleted: string;
-    bot: {
-      title: string;
-      active: string;
-      maintenance: string;
-      open: string;
-    };
   };
   order: {
     actions: Record<OpsAction, string>;
@@ -121,24 +106,9 @@ const ru: OpsCopy = {
     lastSeen: "Был в сети",
   },
   home: {
-    orders: "Выполненные заказы",
-    revenue: "Выручка",
-    customers: "Новые клиенты",
-    visitors: "Посетители",
     sales: "Продажи",
     recent: "Последние заказы",
     viewAll: "Все заказы",
-    conversion: "Конверсия",
-    funnelOrders: "Заказы",
-    funnelPaid: "Оплачены",
-    funnelProgress: "В работе",
-    funnelCompleted: "Завершены",
-    bot: {
-      title: "Телеграм-бот",
-      active: "Активен",
-      maintenance: "В технике",
-      open: "Открыть бота",
-    },
   },
   order: {
     actions: {
@@ -208,7 +178,6 @@ const ru: OpsCopy = {
 };
 
 const en: OpsCopy = {
-  ...ru,
   projects: { all: "All projects", starpay: "StarPay", bitz: "Bitz" },
   nav: { home: "Home", orders: "Orders", customers: "Clients", settings: "Settings" },
   sidebar: { open: "Show sidebar", close: "Hide sidebar", resize: "Resize sidebar" },
@@ -237,24 +206,9 @@ const en: OpsCopy = {
     lastSeen: "Last seen",
   },
   home: {
-    orders: "Completed orders",
-    revenue: "Revenue",
-    customers: "New clients",
-    visitors: "Visitors",
     sales: "Sales",
     recent: "Recent orders",
     viewAll: "View all",
-    conversion: "Conversion",
-    funnelOrders: "Orders",
-    funnelPaid: "Paid",
-    funnelProgress: "In progress",
-    funnelCompleted: "Completed",
-    bot: {
-      title: "Telegram bot",
-      active: "Active",
-      maintenance: "Maintenance",
-      open: "Open bot",
-    },
   },
   order: {
     actions: {
@@ -324,7 +278,6 @@ const en: OpsCopy = {
 };
 
 const uz: OpsCopy = {
-  ...en,
   projects: { all: "Barcha loyihalar", starpay: "StarPay", bitz: "Bitz" },
   nav: { home: "Bosh sahifa", orders: "Buyurtmalar", customers: "Mijozlar", settings: "Sozlamalar" },
   sidebar: {
@@ -357,27 +310,30 @@ const uz: OpsCopy = {
     lastSeen: "Oxirgi tashrif",
   },
   home: {
-    orders: "Yakunlangan buyurtmalar",
-    revenue: "Tushum",
-    customers: "Yangi mijozlar",
-    visitors: "Tashriflar",
     sales: "Savdo",
     recent: "So‘nggi buyurtmalar",
     viewAll: "Barchasi",
-    conversion: "Konversiya",
-    funnelOrders: "Buyurtmalar",
-    funnelPaid: "To‘langan",
-    funnelProgress: "Jarayonda",
-    funnelCompleted: "Yakunlangan",
-    bot: {
-      title: "Telegram-bot",
-      active: "Faol",
-      maintenance: "Texnik ishlar",
-      open: "Botni ochish",
-    },
   },
-  columns: { ...en.columns, number: "Buyurtma", coin: "Tanga", destination: "Manzil", period: "Muddat" },
-  assetTypes: { ...en.assetTypes, STARS: "Yulduzlar", GIFTS: "Sovg‘alar" },
+  columns: {
+    number: "Buyurtma",
+    status: "Holat",
+    amount: "Summa",
+    client: "Mijoz",
+    counterparty: "Oluvchi",
+    date: "Sana",
+    username: "Username",
+    telegram: "Telegram",
+    orders: "Buyurtmalar",
+    spent: "Xaridlar summasi",
+    lastOrder: "Oxirgi buyurtma",
+    activity: "Faollik",
+    type: "Turi",
+    product: "Mahsulot",
+    coin: "Tanga",
+    destination: "Manzil",
+    period: "Muddat",
+  },
+  assetTypes: { STARS: "Yulduzlar", PREMIUM: "Premium", GIFTS: "Sovg‘alar", NFT: "NFT", USDT: "USDT", TON: "TON" },
   order: {
     actions: {
       process: "O‘tkazish",

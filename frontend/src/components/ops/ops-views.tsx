@@ -1,10 +1,11 @@
 "use client";
 
-import { BadgeCheck, Calendar, Check, CheckCircle2, ClipboardList, Clock3, Coins, Crown, ExternalLink, Gift, ShoppingBag, Sparkles, Star, Users, X } from "lucide-react";
+import { BadgeCheck, Calendar, Check, CheckCircle2, ClipboardList, Clock3, Coins, Crown, Gift, ShoppingBag, Sparkles, Star, Users, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { BotSettingsPanel } from "@/components/dashboard/bot-settings-panel";
+import { PartnerDebtBox } from "@/components/ops/partner-debt-box";
 import { ConfirmModal } from "@/components/dashboard/confirm-modal";
 import { CustomerEditView } from "@/components/dashboard/customer-edit-view";
 import { OrderDetailView } from "@/components/dashboard/order-detail-view";
@@ -32,6 +33,9 @@ import { getCustomerEditCopy } from "@/content/dashboard/customer-edit";
 import { getFilterCopy } from "@/content/dashboard/filters";
 import { getOrderDetailCopy } from "@/content/dashboard/order-detail";
 import { getOpsCopy, type OpsCopy } from "@/content/ops";
+import { freezeLabel, getPartnerCopy } from "@/content/partner";
+import { apiErrorMessage } from "@/lib/api-error-message";
+import type { Locale } from "@/types/landing";
 import { cn } from "@/lib/cn";
 import { useCachedQuery } from "@/lib/hooks/use-cached-query";
 import { useOpsFallbackRefreshMs } from "@/lib/hooks/use-ops-events";
@@ -564,45 +568,12 @@ export function OpsHome() {
   }
 
   const cards = [
-    [copy.home.orders, String(stats.data.completed_today)],
-    [copy.home.revenue, formatMoney(stats.data.revenue_today, stats.data.revenue_currency, locale)],
-    [copy.home.customers, String(stats.data.customers_today)],
-    [copy.home.visitors, String(stats.data.visitors_today)],
+    [copy.stats.completedToday, String(stats.data.completed_today)],
+    [copy.stats.revenueToday, formatMoney(stats.data.revenue_today, stats.data.revenue_currency, locale)],
+    [copy.stats.ordersToday, String(stats.data.orders_today)],
+    [copy.stats.inProgress, String(stats.data.in_progress)],
   ] as const;
-  const total = ranged.length;
-  const share = (count: number) => (total === 0 ? 0 : Math.round((count / total) * 100));
-  const paidCount = ranged.filter((order) =>
-    ["paid", "processing", "completed", "frozen"].includes(consoleStatus(order.status)),
-  ).length;
-  const progressCount = ranged.filter((order) =>
-    ["paid", "processing", "frozen"].includes(consoleStatus(order.status)),
-  ).length;
-  const completedCount = ranged.filter((order) => order.status === "completed").length;
-  const funnel = [
-    [copy.home.funnelOrders, share(total)],
-    [copy.home.funnelPaid, share(paidCount)],
-    [copy.home.funnelProgress, share(progressCount)],
-    [copy.home.funnelCompleted, share(completedCount)],
-  ] as const;
-  const conversion = (
-    <section className="flex h-full min-h-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
-      <h2 className="text-sm font-semibold text-ink">{copy.home.conversion}</h2>
-      <p className="mt-1 text-2xl font-semibold tabular-nums tracking-tight text-ink">{share(completedCount)}%</p>
-      <ul className="mt-auto space-y-5 pt-5">
-        {funnel.map(([label, percent]) => (
-          <li key={label}>
-            <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
-              <span className="text-muted">{label}</span>
-              <span className="font-medium tabular-nums text-ink">{percent}%</span>
-            </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-inset">
-              <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
+  const debtBox = <PartnerDebtBox stats={stats.data} locale={locale} retry={copy.retry} />;
 
   return (
     <div className="flex flex-col gap-4">
@@ -632,17 +603,7 @@ export function OpsHome() {
             </div>
             <TrendChart className="h-[300px] w-full" labels={labels} values={values} ariaLabel={copy.home.sales} valueFormat="money" locale={locale} />
           </section>
-          <div className="flex flex-col gap-4 xl:hidden">
-            {concrete ? (
-              <ProjectBotCard
-                project={concrete}
-                active={!stats.data.maintenance}
-                username={stats.data.bot_username || ""}
-                copy={copy.home.bot}
-              />
-            ) : null}
-            {conversion}
-          </div>
+          <div className="xl:hidden">{debtBox}</div>
           <section className="rounded-2xl bg-surface p-4 sm:p-5">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-ink sm:text-base">{copy.home.recent}</h2>
@@ -734,72 +695,10 @@ export function OpsHome() {
           </section>
         </div>
         <div className="hidden xl:sticky xl:top-4 xl:flex xl:flex-col xl:gap-4">
-          {concrete ? (
-            <ProjectBotCard
-              project={concrete}
-              active={!stats.data.maintenance}
-              username={stats.data.bot_username || ""}
-              copy={copy.home.bot}
-            />
-          ) : null}
-          {conversion}
+          {debtBox}
         </div>
       </div>
     </div>
-  );
-}
-
-const PROJECT_BOT: Record<OpsProject, string> = {
-  starpay: "starpay_bot",
-  bitz: "bitz_bot",
-};
-
-function ProjectBotCard({
-  project,
-  active,
-  username,
-  copy,
-}: {
-  project: OpsProject;
-  active: boolean;
-  username: string;
-  copy: OpsCopy["home"]["bot"];
-}) {
-  const handle = (username || PROJECT_BOT[project]).replace(/^@/, "").trim();
-  const href = `https://t.me/${handle}`;
-  return (
-    <section
-      className={cn(
-        "rounded-2xl p-4 sm:p-5",
-        active
-          ? "bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))]"
-          : "bg-surface",
-      )}
-    >
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-ink">{copy.title}</h2>
-        <span
-          className={cn(
-            "inline-flex min-h-7 items-center rounded-full px-2.5 text-[11px] font-semibold",
-            active
-              ? "bg-[color-mix(in_srgb,var(--success)_16%,transparent)] text-success"
-              : "bg-inset text-muted",
-          )}
-        >
-          {active ? copy.active : copy.maintenance}
-        </span>
-      </div>
-      <Button
-        variant="outline"
-        className="mt-4 h-10 w-full rounded-full text-sm"
-        href={href}
-        target="_blank"
-        rel="noreferrer"
-      >
-        <ExternalLink className="h-4 w-4" strokeWidth={1.75} />
-        {copy.open}
-      </Button>
-    </section>
   );
 }
 
@@ -1163,7 +1062,7 @@ function assetLabel(order: OpsOrder, project: OpsProject, copy: OpsCopy): string
   return copy.assetTypes[symbol] || order.asset_symbol || "—";
 }
 
-function opsOrderToStore(order: OpsOrder, project: OpsProject, copy: OpsCopy): OrderDetail {
+function opsOrderToStore(order: OpsOrder, project: OpsProject, copy: OpsCopy, locale: Locale): OrderDetail {
   const identity = orderClient(order);
   const name = `${identity.first} ${identity.last}`.trim() || order.client_name || "—";
   const created = order.created_at || new Date(0).toISOString();
@@ -1182,7 +1081,7 @@ function opsOrderToStore(order: OpsOrder, project: OpsProject, copy: OpsCopy): O
         status === "completed"
           ? order.paid_at || order.updated_at || created
           : order.updated_at || order.paid_at || created,
-      comment: order.freeze_reason || null,
+      comment: order.freeze_code ? freezeLabel(getPartnerCopy(locale), order.freeze_code) : null,
       actor: null,
     });
   }
@@ -1416,14 +1315,15 @@ function OrderActionBar({
 }) {
   const [pending, setPending] = useState<OpsAction | null>(null);
   const [ask, setAsk] = useState<OpsAction | null>(null);
-  const frozen = order.status === "frozen";
+  const { locale } = useOpsLocale();
+  const frozen = order.status === "frozen" && order.can_unfreeze === true;
   const manualPremium =
     (order.asset_symbol || "").toUpperCase() === "PREMIUM" && Number(order.amount_crypto) === 1;
-  const fulfillAction: OpsAction = manualPremium ? "complete" : "process";
-  const canProcess = PROCESSABLE.has(order.status);
-  const canFreeze = !NOT_FREEZABLE.has(order.status);
+  // Manual Premium can only be completed by StarPay staff, so partners get no fulfill button.
+  const canProcess = !manualPremium && PROCESSABLE.has(order.status);
+  const canFreeze = order.status !== "frozen" && !NOT_FREEZABLE.has(order.status);
   const askAllowed =
-    ask === "process" || ask === "complete"
+    ask === "process"
       ? canProcess
       : ask === "freeze"
         ? canFreeze
@@ -1443,7 +1343,7 @@ function OrderActionBar({
         setAsk(null);
       })
       .catch((error: unknown) => {
-        showToast(error instanceof ApiError ? error.message : copy.retry, "error");
+        showToast(apiErrorMessage(error, copy.retry, getPartnerCopy(locale).errors), "error");
       })
       .finally(() => setPending(null));
   };
@@ -1456,9 +1356,9 @@ function OrderActionBar({
           variant="accent"
           className="h-10 min-h-10 shrink-0 rounded-full px-4 text-sm"
           disabled={pending != null}
-          onClick={() => setAsk(fulfillAction)}
+          onClick={() => setAsk("process")}
         >
-          {copy.order.actions[fulfillAction]}
+          {copy.order.actions.process}
         </Button>
       ) : null}
       {frozen ? (
@@ -1483,14 +1383,14 @@ function OrderActionBar({
         </Button>
       ) : null}
       <ConfirmModal
-        open={ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze"}
+        open={ask === "process" || ask === "freeze" || ask === "unfreeze"}
         title={
-          ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze"
+          ask === "process" || ask === "freeze" || ask === "unfreeze"
             ? copy.order.prompts[ask].title
             : ""
         }
         description={
-          ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze"
+          ask === "process" || ask === "freeze" || ask === "unfreeze"
             ? copy.order.prompts[ask].description
             : ""
         }
@@ -1499,13 +1399,26 @@ function OrderActionBar({
         loading={pending != null}
         danger={false}
         onConfirm={() => {
-          if (ask === "process" || ask === "complete" || ask === "freeze" || ask === "unfreeze") run(ask);
+          if (ask === "process" || ask === "freeze" || ask === "unfreeze") run(ask);
         }}
         onClose={() => {
           if (pending == null) setAsk(null);
         }}
       />
     </>
+  );
+}
+
+function FreezeNotice({ order, locale }: { order: OpsOrder; locale: Locale }) {
+  if (order.status !== "frozen") return null;
+  const partner = getPartnerCopy(locale);
+  return (
+    <div className="mb-3 rounded-2xl bg-inset p-4 text-sm">
+      <p className="text-xs font-medium text-muted">{partner.holdReason}</p>
+      <p className="mt-1 font-semibold text-ink">{freezeLabel(partner, order.freeze_code)}</p>
+      {order.freeze_reason ? <p className="mt-1 break-words text-ink">{order.freeze_reason}</p> : null}
+      <p className="mt-1 text-xs text-muted">{order.can_unfreeze ? partner.youCanUnfreeze : partner.staffOnly}</p>
+    </div>
   );
 }
 
@@ -1533,9 +1446,14 @@ export function OpsOrderDetail({ orderId }: { orderId: string }) {
       copy={getOrderDetailCopy(locale)}
       orderId={order.number}
       locale={locale}
-      preset={opsOrderToStore(order, project, copy)}
+      preset={opsOrderToStore(order, project, copy, locale)}
       customerHref={order.client_id ? `/p/${project}/customers/${order.client_id}` : undefined}
-      infoPanel={<OrderInfoPanel order={order} project={project} copy={copy} locale={locale} />}
+      infoPanel={
+        <>
+          <FreezeNotice order={order} locale={locale} />
+          <OrderInfoPanel order={order} project={project} copy={copy} locale={locale} />
+        </>
+      }
       itemsColumnLabel={
         order.gift?.title
           ? copy.columns.product

@@ -5,8 +5,8 @@ from __future__ import annotations
 import logging
 
 from .exceptions import ClientError
-from .models import OpsSharedState, User
-from .ops_proxy import fetch_project, record_audit
+from .models import User
+from .ops_proxy import assert_project, fetch_project, record_audit
 
 logger = logging.getLogger(__name__)
 
@@ -14,21 +14,6 @@ logger = logging.getLogger(__name__)
 def require_owner(user: User) -> None:
     if user.ops_role != User.OpsRole.OWNER:
         raise ClientError("OPS_FORBIDDEN", "Settings require the owner role", 403)
-
-
-def _state() -> OpsSharedState:
-    row, _created = OpsSharedState.objects.get_or_create(pk=1, defaults={"accounts": []})
-    return row
-
-
-def _remember(accounts: list[dict]) -> None:
-    row = _state()
-    row.accounts = [
-        {"phone": item.get("phone") or "", "roles": item.get("roles") or []}
-        for item in accounts
-        if item.get("phone")
-    ]
-    row.save(update_fields=["accounts", "updated_at"])
 
 
 def _mask_phone(value: str) -> str:
@@ -53,64 +38,63 @@ def _hide_secrets(data: dict) -> dict:
     return data
 
 
-def read_settings() -> dict:
-    return _hide_secrets(fetch_project("starpay", "/settings"))
+def partner_scope(user: User) -> str:
+    """StarPay access is required. The partner id comes from the session, never from the browser."""
+    assert_project(user, "starpay")
+    return str(user.pk)
 
 
-def _star(path: str, payload: dict | None, *, timeout: float = 20.0) -> dict:
-    return fetch_project("starpay", path, method="POST", payload=payload, timeout=timeout)
+def _star(user: User, path: str, payload: dict | None = None, *, method: str = "POST", timeout: float = 20.0) -> dict:
+    partner_id = partner_scope(user)
+    return fetch_project("starpay", path, method=method, payload=payload, timeout=timeout, partner_id=partner_id)
 
 
-def save_payment(user: User, payload: dict) -> dict:
-    result = _star("/settings/payment", payload)
-    record_audit(actor=user, project="starpay", action="settings_payment", order_id="")
+def _write(user: User, path: str, payload: dict, action: str) -> dict:
+    result = _hide_secrets(_star(user, path, payload, timeout=30.0))
+    record_audit(actor=user, project="starpay", action=action, order_id="")
     return result
 
 
-def save_payment_brand(user: User, payload: dict) -> dict:
-    result = _star("/settings/payment-brand", payload)
-    record_audit(actor=user, project="starpay", action="settings_payment_brand", order_id="")
+def pay_debt(user: User) -> dict:
+    result = _star(user, "/debt/pay", {})
+    record_audit(actor=user, project="starpay", action="debt_invoice", order_id="")
     return result
+
+
+def read_settings(user: User) -> dict:
+    return _hide_secrets(_star(user, "/settings", method="GET"))
+
+
+def add_card(user: User, payload: dict) -> dict:
+    return _write(user, "/settings/cards", payload, "settings_payment")
+
+
+def remove_card(user: User, card_id: str) -> dict:
+    return _write(user, "/settings/cards/remove", {"id": card_id}, "settings_payment")
+
+
+def add_wallet(user: User, payload: dict) -> dict:
+    return _write(user, "/settings/wallets", payload, "settings_wallet")
+
+
+def remove_wallet(user: User, wallet_id: str) -> dict:
+    return _write(user, "/settings/wallets/remove", {"id": wallet_id}, "settings_wallet")
 
 
 def save_notify(user: User, username: str) -> dict:
-    result = _star("/settings/notify", {"notify_telegram": username})
-    record_audit(actor=user, project="starpay", action="settings_notify", order_id="")
-    return result
+    return _write(user, "/settings/notify", {"notify_telegram": username}, "settings_notify")
 
 
-def check_notify(username: str) -> dict:
-    return _star("/settings/notify/check", {"notify_telegram": username})
-
-
-def save_wallet(user: User, payload: dict) -> dict:
-    result = _hide_secrets(_star("/settings/wallet", payload, timeout=30.0))
-    record_audit(actor=user, project="starpay", action="settings_wallet", order_id="")
-    return result
-
-
-def remove_account(user: User, account_id: str) -> dict:
-    result = fetch_project(
-        "starpay",
-        "/settings/accounts/remove",
-        method="POST",
-        payload={"id": account_id},
-        timeout=20.0,
-    )
-    record_audit(actor=user, project="starpay", action="settings_accounts", order_id="")
-    return {"accounts": result.get("accounts") or []}
+def check_notify(user: User, username: str) -> dict:
+    return _star(user, "/settings/notify/check", {"notify_telegram": username})
 
 
 def save_accounts(user: User, accounts: list[dict]) -> dict:
-    star = fetch_project(
-        "starpay",
-        "/settings/accounts",
-        method="POST",
-        payload={"accounts": accounts},
-        timeout=20.0,
-    )
-    record_audit(actor=user, project="starpay", action="settings_accounts", order_id="")
-    return {"accounts": _hide_secrets({"accounts": star.get("accounts") or []})["accounts"]}
+    return _write(user, "/settings/accounts", {"accounts": accounts}, "settings_accounts")
+
+
+def remove_account(user: User, account_id: str) -> dict:
+    return _write(user, "/settings/accounts/remove", {"id": account_id}, "settings_accounts")
 
 
 def _public_auth(result: dict) -> dict:
@@ -122,37 +106,18 @@ def _public_auth(result: dict) -> dict:
     }
 
 
-def send_code(phone: str, roles: list[str]) -> dict:
-    result = fetch_project(
-        "starpay",
-        "/telegram/code",
-        method="POST",
-        payload={"phone": phone, "roles": roles},
-        timeout=120.0,
-    )
-    return _public_auth(result)
+def send_code(user: User, phone: str, roles: list[str]) -> dict:
+    return _public_auth(_star(user, "/telegram/code", {"phone": phone, "roles": roles}, timeout=120.0))
 
 
-def confirm_code(phone: str, code: str, roles: list[str]) -> dict:
-    result = fetch_project(
-        "starpay",
-        "/telegram/confirm",
-        method="POST",
-        payload={"phone": phone, "code": code, "roles": roles},
-        timeout=120.0,
-    )
-    return _public_auth(result)
+def confirm_code(user: User, phone: str, code: str, roles: list[str]) -> dict:
+    payload = {"phone": phone, "code": code, "roles": roles}
+    return _public_auth(_star(user, "/telegram/confirm", payload, timeout=120.0))
 
 
-def confirm_password(phone: str, password: str, roles: list[str]) -> dict:
-    result = fetch_project(
-        "starpay",
-        "/telegram/password",
-        method="POST",
-        payload={"phone": phone, "password": password, "roles": roles},
-        timeout=120.0,
-    )
-    return _public_auth(result)
+def confirm_password(user: User, phone: str, password: str, roles: list[str]) -> dict:
+    payload = {"phone": phone, "password": password, "roles": roles}
+    return _public_auth(_star(user, "/telegram/password", payload, timeout=120.0))
 
 
 def _status(result: dict) -> dict:
@@ -164,41 +129,25 @@ def _status(result: dict) -> dict:
     return out
 
 
-def check_account(phone: str, account_id: str = "") -> dict:
-    result = fetch_project(
-        "starpay",
-        "/telegram/check",
-        method="POST",
-        payload={"phone": phone, "id": account_id},
-        timeout=20.0,
-    )
-    return _status(result)
+def check_account(user: User, phone: str, account_id: str = "") -> dict:
+    return _status(_star(user, "/telegram/check", {"phone": phone, "id": account_id}))
 
 
-def logout_account(phone: str, account_id: str = "") -> dict:
-    result = fetch_project(
-        "starpay",
-        "/telegram/logout",
-        method="POST",
-        payload={"phone": phone, "id": account_id},
-        timeout=30.0,
-    )
-    return _public_auth(result)
+def logout_account(user: User, phone: str, account_id: str = "") -> dict:
+    return _public_auth(_star(user, "/telegram/logout", {"phone": phone, "id": account_id}, timeout=30.0))
 
 
-def fragment_login(account_id: str) -> dict:
-    return _status(
-        _star("/telegram/fragment/login", {"id": account_id}, timeout=120.0)
-    )
+def fragment_login(user: User, account_id: str) -> dict:
+    return _status(_star(user, "/telegram/fragment/login", {"id": account_id}))
 
 
-def fragment_check(account_id: str) -> dict:
-    return _status(_star("/telegram/fragment/check", {"id": account_id}, timeout=30.0))
+def fragment_check(user: User, account_id: str) -> dict:
+    return _status(_star(user, "/telegram/fragment/check", {"id": account_id}))
 
 
-def fragment_logout(account_id: str) -> dict:
-    return _status(_star("/telegram/fragment/logout", {"id": account_id}))
+def fragment_logout(user: User, account_id: str) -> dict:
+    return _status(_star(user, "/telegram/fragment/logout", {"id": account_id}))
 
 
-def set_monitor(account_id: str, enabled: bool) -> dict:
-    return _status(_star("/telegram/monitor", {"id": account_id, "enabled": enabled}))
+def set_monitor(user: User, account_id: str, enabled: bool) -> dict:
+    return _status(_star(user, "/telegram/monitor", {"id": account_id, "enabled": enabled}))

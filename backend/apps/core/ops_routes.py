@@ -13,6 +13,8 @@ from .models import User
 from .ops_events import acquire_browser_slot, iter_ops_browser_stream, release_browser_slot
 from .ops_proxy import ACTIONS, combined_stats, fetch_project, fetch_project_raw, record_audit, assert_project
 from .ops_settings import (
+    add_card,
+    add_wallet,
     check_account,
     check_notify,
     confirm_code,
@@ -22,13 +24,14 @@ from .ops_settings import (
     fragment_logout,
     logout_account,
     read_settings,
+    partner_scope,
+    pay_debt,
     remove_account,
+    remove_card,
+    remove_wallet,
     require_owner,
     save_accounts,
     save_notify,
-    save_payment,
-    save_payment_brand,
-    save_wallet,
     send_code,
     set_monitor,
 )
@@ -50,14 +53,10 @@ def require_ops_user(request) -> User:
     return user
 
 
-class PaymentIn(Schema):
+class CardIn(Schema):
     card_number: str
     holder_first_name: str
     holder_last_name: str
-    brand: str = ""
-
-
-class PaymentBrandIn(Schema):
     brand: str = "humo"
 
 
@@ -66,7 +65,6 @@ class NotifyIn(Schema):
 
 
 class WalletIn(Schema):
-    clear: bool = False
     mnemonic: str = ""
     version: str = ""
     address: str = ""
@@ -109,123 +107,99 @@ class PasswordIn(Schema):
     roles: list[str] = []
 
 
+@router.post("/debt/pay")
+def debt_pay(request):
+    return pay_debt(require_ops_user(request))
+
+
 @router.get("/settings")
 def settings_read(request):
-    user = require_ops_user(request)
-    require_owner(user)
-    return read_settings()
+    return read_settings(require_ops_user(request))
 
 
-@router.post("/settings/payment")
-def settings_payment(request, payload: PaymentIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return save_payment(user, payload.model_dump())
+@router.post("/settings/cards")
+def settings_card_add(request, payload: CardIn):
+    return add_card(require_ops_user(request), payload.model_dump())
 
 
-@router.post("/settings/payment-brand")
-def settings_payment_brand(request, payload: PaymentBrandIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return save_payment_brand(user, payload.model_dump())
+@router.post("/settings/cards/remove")
+def settings_card_remove(request, payload: AccountIdIn):
+    return remove_card(require_ops_user(request), payload.id)
+
+
+@router.post("/settings/wallets")
+def settings_wallet_add(request, payload: WalletIn):
+    return add_wallet(require_ops_user(request), payload.model_dump())
+
+
+@router.post("/settings/wallets/remove")
+def settings_wallet_remove(request, payload: AccountIdIn):
+    return remove_wallet(require_ops_user(request), payload.id)
 
 
 @router.post("/settings/notify")
 def settings_notify(request, payload: NotifyIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return save_notify(user, payload.notify_telegram)
+    return save_notify(require_ops_user(request), payload.notify_telegram)
 
 
 @router.post("/settings/notify/check")
 def settings_notify_check(request, payload: NotifyIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return check_notify(payload.notify_telegram)
-
-
-@router.post("/settings/wallet")
-def settings_wallet(request, payload: WalletIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return save_wallet(user, payload.model_dump())
+    return check_notify(require_ops_user(request), payload.notify_telegram)
 
 
 @router.post("/settings/accounts")
 def settings_accounts(request, payload: AccountsIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return save_accounts(user, [item.model_dump() for item in payload.accounts])
+    return save_accounts(require_ops_user(request), [item.model_dump() for item in payload.accounts])
 
 
 @router.post("/settings/telegram/remove")
 def settings_telegram_remove(request, payload: AccountIdIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return remove_account(user, payload.id)
+    return remove_account(require_ops_user(request), payload.id)
 
 
 @router.post("/settings/telegram/code")
 def settings_telegram_code(request, payload: PhoneIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return send_code(payload.phone, payload.roles)
+    return send_code(require_ops_user(request), payload.phone, payload.roles)
 
 
 @router.post("/settings/telegram/confirm")
 def settings_telegram_confirm(request, payload: CodeIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return confirm_code(payload.phone, payload.code, payload.roles)
+    return confirm_code(require_ops_user(request), payload.phone, payload.code, payload.roles)
 
 
 @router.post("/settings/telegram/password")
 def settings_telegram_password(request, payload: PasswordIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return confirm_password(payload.phone, payload.password, payload.roles)
+    return confirm_password(require_ops_user(request), payload.phone, payload.password, payload.roles)
 
 
 @router.post("/settings/telegram/check")
 def settings_telegram_check(request, payload: PhoneIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return check_account(payload.phone, payload.id)
+    return check_account(require_ops_user(request), payload.phone, payload.id)
 
 
 @router.post("/settings/telegram/logout")
 def settings_telegram_logout(request, payload: PhoneIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return logout_account(payload.phone, payload.id)
+    return logout_account(require_ops_user(request), payload.phone, payload.id)
 
 
 @router.post("/settings/telegram/fragment/login")
 def settings_fragment_login(request, payload: PhoneIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return fragment_login(payload.id)
+    return fragment_login(require_ops_user(request), payload.id)
 
 
 @router.post("/settings/telegram/fragment/check")
 def settings_fragment_check(request, payload: PhoneIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return fragment_check(payload.id)
+    return fragment_check(require_ops_user(request), payload.id)
 
 
 @router.post("/settings/telegram/fragment/logout")
 def settings_fragment_logout(request, payload: PhoneIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return fragment_logout(payload.id)
+    return fragment_logout(require_ops_user(request), payload.id)
 
 
 @router.post("/settings/telegram/monitor")
 def settings_telegram_monitor(request, payload: MonitorIn):
-    user = require_ops_user(request)
-    require_owner(user)
-    return set_monitor(payload.id, payload.enabled)
+    return set_monitor(require_ops_user(request), payload.id, payload.enabled)
 
 
 def _query(limit: int, offset: int, q: str, status: str = "", days: int = 0, client_id: int = 0) -> str:
@@ -326,23 +300,23 @@ def stats(request, project: str):
     if project == "all":
         if user.ops_role != User.OpsRole.OWNER:
             raise ClientError("OPS_FORBIDDEN", "Project is not allowed", 403)
-        return combined_stats()
+        return combined_stats(partner_scope(user))
     assert_project(user, project)
-    return fetch_project(project, "/stats")
+    return fetch_project(project, "/stats", partner_id=partner_scope(user))
 
 
 @router.get("/{project}/orders")
 def orders(request, project: str, limit: int = 20, offset: int = 0, q: str = "", status: str = "", days: int = 0, client_id: int = 0):
     user = require_ops_user(request)
     assert_project(user, project)
-    return fetch_project(project, f"/orders{_query(limit, offset, q, status, days, client_id)}")
+    return fetch_project(project, f"/orders{_query(limit, offset, q, status, days, client_id)}", partner_id=partner_scope(user))
 
 
 @router.get("/{project}/orders/{order_id}")
 def order_detail(request, project: str, order_id: str):
     user = require_ops_user(request)
     assert_project(user, project)
-    return fetch_project(project, f"/orders/{order_id}")
+    return fetch_project(project, f"/orders/{order_id}", partner_id=partner_scope(user))
 
 
 @router.post("/{project}/orders/{order_id}/{action}")
@@ -352,7 +326,9 @@ def order_action(request, project: str, order_id: str, action: str, payload: Fre
     if action not in ACTIONS:
         raise ClientError("ACTION_NOT_FOUND", "Unknown action", 404)
     body = {"reason": (payload.reason if payload else "")[:255]} if action == "freeze" else None
-    result = fetch_project(project, f"/orders/{order_id}/{action}", method="POST", payload=body)
+    result = fetch_project(
+        project, f"/orders/{order_id}/{action}", method="POST", payload=body, partner_id=partner_scope(user)
+    )
     record_audit(actor=user, project=project, action=action, order_id=order_id)
     return result
 

@@ -100,6 +100,14 @@ export type BotSettingsCopy = {
     address: string;
     words: string;
   };
+  cards: {
+    title: string;
+    add: string;
+    empty: string;
+    remove: string;
+    removeTitle: string;
+    removeBody: string;
+  };
   telegramAccounts: {
     title: string;
     add: string;
@@ -152,6 +160,7 @@ export type BotSettingsCopy = {
     passwordInvalid: string;
     codeHint: string;
     passwordHint: string;
+    unavailable: string;
   };
   copied: string;
   saved: string;
@@ -325,6 +334,15 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       passwordInvalid: "Enter the password",
       codeHint: "Code from Telegram",
       passwordHint: "Cloud password, if it is enabled",
+      unavailable: "Not available for partners yet",
+    },
+    cards: {
+      title: "Bank cards",
+      add: "Add card",
+      empty: "No cards",
+      remove: "Remove",
+      removeTitle: "Remove this card?",
+      removeBody: "The card will be removed from the list.",
     },
     copied: "Copied",
     saved: "Saved",
@@ -496,6 +514,15 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       passwordInvalid: "Укажите пароль",
       codeHint: "Код из Telegram",
       passwordHint: "Облачный пароль, если он включён",
+      unavailable: "Пока недоступно для партнёров",
+    },
+    cards: {
+      title: "Банковские карты",
+      add: "Добавить карту",
+      empty: "Карт нет",
+      remove: "Удалить",
+      removeTitle: "Удалить карту?",
+      removeBody: "Карта будет убрана из списка.",
     },
     copied: "Скопировано",
     saved: "Сохранено",
@@ -667,6 +694,15 @@ export const botSettingsCopy: Record<Locale, BotSettingsCopy> = {
       passwordInvalid: "Parolni kiriting",
       codeHint: "Telegramdagi kod",
       passwordHint: "Bulut paroli, agar u yoqilgan bo‘lsa",
+      unavailable: "Hamkorlar uchun hozircha mavjud emas",
+    },
+    cards: {
+      title: "Bank kartalari",
+      add: "Karta qo‘shish",
+      empty: "Kartalar yo‘q",
+      remove: "O‘chirish",
+      removeTitle: "Karta o‘chirilsinmi?",
+      removeBody: "Karta ro‘yxatdan olib tashlanadi.",
     },
     copied: "Nusxa olindi",
     saved: "Saqlandi",

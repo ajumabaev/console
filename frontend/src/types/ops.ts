@@ -2,17 +2,23 @@
 
 export type OpsProject = "starpay" | "bitz";
 
+export type OpsDebtInvoice = {
+  amount_to_pay: string;
+  currency: string;
+  card_number: string;
+  holder_name: string;
+  expires_at: string | null;
+};
+
+/** The signed-in partner's own figures only. */
 export type OpsStats = {
   orders_today: number;
+  completed_today: number;
+  in_progress: number;
   revenue_today: string;
   revenue_currency: string;
-  in_progress: number;
-  completed_today: number;
-  customers_today: number;
-  visitors_today: number;
-  /** Project is in maintenance. Absent means the project is active. */
-  maintenance?: boolean;
-  bot_username?: string | null;
+  commission: { default: string; stars: string; premium: string; gifts: string };
+  debt: { accrued: string; paid: string; due: string; currency: string; pending: OpsDebtInvoice | null };
 };
 
 export type OpsOrder = {
@@ -37,6 +43,8 @@ export type OpsOrder = {
   failed_at?: string | null;
   failure_reason?: string;
   freeze_reason?: string;
+  freeze_code?: string;
+  can_unfreeze?: boolean;
   /** Fiat discount for the whole order. Decimal string, detail only. */
   discount_fiat?: string | null;
   /** Gift purchase. Detail only. Quantity is how many gifts were received. */

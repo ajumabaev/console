@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 import logging
-from concurrent.futures import ThreadPoolExecutor
-from decimal import ROUND_HALF_UP, Decimal
 
 import httpx
 from django.conf import settings
@@ -15,7 +13,7 @@ from .models import AuditLog, User
 logger = logging.getLogger(__name__)
 
 PROJECTS = ("starpay", "bitz")
-ACTIONS = ("process", "complete", "freeze", "unfreeze")
+ACTIONS = ("process", "freeze", "unfreeze")
 
 
 def assert_project(user: User, project: str) -> None:
@@ -42,16 +40,20 @@ def fetch_project(
     method: str = "GET",
     payload: dict | None = None,
     timeout: float = 10.0,
+    partner_id: str = "",
 ) -> dict:
     base, token = _target(project)
     if not token:
         raise ClientError("OPS_NOT_CONFIGURED", "Ops token is not configured", 503)
     url = f"{base}/api/internal/ops{path}"
+    headers = {"X-Internal-Token": token, "Host": "127.0.0.1"}
+    if partner_id:
+        headers["X-Partner-Id"] = partner_id
     try:
         response = httpx.request(
             method,
             url,
-            headers={"X-Internal-Token": token, "Host": "127.0.0.1"},
+            headers=headers,
             json=payload,
             timeout=timeout,
         )
@@ -88,33 +90,9 @@ def fetch_project_raw(project: str, path: str, *, timeout: float = 20.0) -> http
         raise ClientError("UPSTREAM_UNAVAILABLE", "Project API is unavailable", 502) from None
 
 
-def _money(value: str) -> Decimal:
-    return Decimal(value or "0").quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-def combined_stats() -> dict:
-    def load(project: str) -> dict | None:
-        try:
-            return fetch_project(project, "/stats")
-        except ClientError:
-            if project == "bitz":
-                logger.info("bitz stats skipped; project is off")
-                return None
-            raise
-
-    with ThreadPoolExecutor(max_workers=len(PROJECTS)) as pool:
-        parts = [part for part in pool.map(load, PROJECTS) if part]
-    revenue = sum((_money(part["revenue_today"]) for part in parts), Decimal("0"))
-    return {
-        "orders_today": sum(int(part["orders_today"]) for part in parts),
-        "revenue_today": format(revenue, "f"),
-        "revenue_currency": "UZS",
-        "in_progress": sum(int(part["in_progress"]) for part in parts),
-        "completed_today": sum(int(part["completed_today"]) for part in parts),
-        "customers_today": sum(int(part.get("customers_today") or 0) for part in parts),
-        "visitors_today": sum(int(part.get("visitors_today") or 0) for part in parts),
-    }
-
+def combined_stats(partner_id: str) -> dict:
+    """Bitz is off and has no partner scope, so "all" is the partner's StarPay figures."""
+    return fetch_project("starpay", "/stats", partner_id=partner_id)
 
 def record_audit(*, actor: User, project: str, action: str, order_id: str) -> None:
     AuditLog.objects.create(

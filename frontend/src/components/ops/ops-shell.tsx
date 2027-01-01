@@ -191,10 +191,11 @@ export function OpsShell({ children }: { children: ReactNode }) {
   }, [scope]);
 
   useEffect(() => {
-    if (role !== "owner") return;
+    if (role !== "owner" && role !== "starpay") return;
     if (!isQueryCacheFresh(OPS_SETTINGS_KEY, 120_000)) {
       void fetchQueryCache(OPS_SETTINGS_KEY, fetchOpsSettings).catch(() => undefined);
     }
+    if (role !== "owner") return;
     if (!isQueryCacheFresh(OPS_BOTS_KEY, 10 * 60_000)) {
       void fetchQueryCache(OPS_BOTS_KEY, async () => (await fetchOpsBots()).bots).catch(() => undefined);
     }

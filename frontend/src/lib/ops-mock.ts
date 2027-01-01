@@ -61,7 +61,9 @@ function order(
     completed_at: status === "completed" ? "2026-12-27T09:10:00.000Z" : null,
     failed_at: status === "failed" ? "2026-12-27T09:00:00.000Z" : null,
     failure_reason: status === "failed" ? "Provider error" : "",
-    freeze_reason: status === "frozen" ? "Manual review" : "",
+    freeze_reason: "",
+    freeze_code: status === "frozen" ? "TREASURY_NOT_FUNDED" : "",
+    can_unfreeze: status === "frozen",
     discount_fiat: id === "a1" || id === "b1" ? "15000.00" : "0.00",
   };
 }
@@ -204,12 +206,10 @@ function statsFor(project: OpsProject): OpsStats {
     orders_today: rows.length,
     revenue_today: project === "starpay" ? "240000.00" : "320000.00",
     revenue_currency: "UZS",
+    commission: { default: "5", stars: "5", premium: "7", gifts: "5" },
+    debt: { accrued: "12000.00", paid: "0.00", due: "12000.00", currency: "UZS", pending: null },
     in_progress: rows.filter((row) => row.status !== "completed" && row.status !== "cancelled").length,
     completed_today: rows.filter((row) => row.status === "completed").length,
-    customers_today: customers[project].length,
-    visitors_today: project === "starpay" ? 3 : 1,
-    maintenance: project === "bitz",
-    bot_username: project === "starpay" ? "starpay_bot" : "bitz_bot",
   };
 }
 
@@ -366,20 +366,18 @@ export function opsMockResponse<T>(path: string, method: string): T | null {
 
   const stats = route.match(/^\/api\/ops\/(all|starpay|bitz)\/stats$/);
   if (stats && method === "GET") {
-    if (stats[1] === "all") {
-      const star = statsFor("starpay");
-      const bit = statsFor("bitz");
-      return {
-        orders_today: star.orders_today + bit.orders_today,
-        revenue_today: "560000.00",
-        revenue_currency: "UZS",
-        in_progress: star.in_progress + bit.in_progress,
-        completed_today: star.completed_today + bit.completed_today,
-        customers_today: star.customers_today + bit.customers_today,
-        visitors_today: star.visitors_today + bit.visitors_today,
-      } as T;
-    }
-    return statsFor(stats[1] as OpsProject) as T;
+    // Bitz has no partner scope, so "all" is the partner's StarPay figures.
+    return statsFor(stats[1] === "bitz" ? "bitz" : "starpay") as T;
+  }
+
+  if (route === "/api/ops/debt/pay" && method === "POST") {
+    return {
+      amount_to_pay: "12000.00",
+      currency: "UZS",
+      card_number: "0000000000000000",
+      holder_name: "StarPay Demo",
+      expires_at: null,
+    } as T;
   }
 
   const listOrders = route.match(/^\/api\/ops\/(starpay|bitz)\/orders$/);
@@ -421,20 +419,20 @@ export function opsMockResponse<T>(path: string, method: string): T | null {
 
   if (route === "/api/ops/settings" && method === "GET") {
     return {
-      payment: null,
+      cards: [],
       notify_telegram: "",
       notify_telegram_id: null,
-      wallet: null,
+      wallets: [],
       accounts: [],
     } as T;
   }
 
   if (route.startsWith("/api/ops/settings") && method === "POST") {
     return {
-      payment: null,
+      cards: [],
       notify_telegram: "",
       notify_telegram_id: 1,
-      wallet: null,
+      wallets: [],
       accounts: [],
       id: "1",
       authorized: true,

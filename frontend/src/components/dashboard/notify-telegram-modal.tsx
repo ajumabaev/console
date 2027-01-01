@@ -6,7 +6,9 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ProfileAvatar } from "@/components/dashboard/profile-avatar";
 import { Button } from "@/components/ui/button";
 import { showToast } from "@/components/toast/toast-provider";
+import { getPartnerCopy } from "@/content/partner";
 import { apiErrorMessage } from "@/lib/api-error-message";
+import { DEFAULT_LOCALE, getLocaleFromPathname } from "@/lib/locale";
 import { patchStoreNotify, verifyStoreNotify } from "@/lib/api-queries";
 import { cn } from "@/lib/cn";
 import { useDashboardLayer } from "@/lib/dashboard-layer";
@@ -79,7 +81,8 @@ function telegramBotHref(username: string): string | null {
 }
 
 function apiDetail(error: unknown, fallback: string): string {
-  return apiErrorMessage(error, fallback);
+  const locale = getLocaleFromPathname(window.location.pathname) ?? DEFAULT_LOCALE;
+  return apiErrorMessage(error, fallback, getPartnerCopy(locale).errors);
 }
 
 export function NotifyTelegramModal({

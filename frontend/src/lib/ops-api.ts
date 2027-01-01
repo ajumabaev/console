@@ -4,6 +4,7 @@ import type {
   OpsAction,
   OpsCustomer,
   OpsCustomerList,
+  OpsDebtInvoice,
   OpsOrder,
   OpsOrderList,
   OpsProject,
@@ -248,6 +249,10 @@ export function fetchOpsStats(project: OpsProject | "all"): Promise<OpsStats> {
   return apiFetch<OpsStats>(`/api/ops/${project}/stats`);
 }
 
+export function payOpsDebt(): Promise<OpsDebtInvoice> {
+  return apiFetch<OpsDebtInvoice>("/api/ops/debt/pay", { method: "POST", body: {} });
+}
+
 export function fetchOpsOrders(
   project: OpsProject,
   params: { limit: number; offset: number; q: string; status?: string; days?: number; clientId?: number },
@@ -291,17 +296,22 @@ export type OpsSettingsAccount = {
   payment_active?: boolean | null;
 };
 
+export type OpsSettingsCard = {
+  id: string;
+  card_number: string;
+  holder_first_name: string;
+  holder_last_name: string;
+  last4: string;
+  brand: "humo" | "uzcard";
+};
+
+export type OpsSettingsWallet = { id: string; version: string; address: string };
+
 export type OpsSettings = {
-  payment: {
-    card_number: string;
-    holder_first_name: string;
-    holder_last_name: string;
-    last4: string;
-    brand?: "humo" | "uzcard";
-  } | null;
+  cards: OpsSettingsCard[];
   notify_telegram: string;
   notify_telegram_id: number | null;
-  wallet: { mnemonic?: string; version: string; address: string } | null;
+  wallets: OpsSettingsWallet[];
   accounts: OpsSettingsAccount[];
 };
 
@@ -313,7 +323,7 @@ export type OpsBotCard = {
   photo: string;
 };
 
-export const OPS_SETTINGS_KEY = "ops-settings:v1";
+export const OPS_SETTINGS_KEY = "ops-settings:v2";
 export const OPS_BOTS_KEY = "ops-bots:v1";
 
 export function fetchOpsBots(): Promise<{ bots: OpsBotCard[] }> {
@@ -334,17 +344,17 @@ export function patchRememberedOpsSettings(patch: Partial<OpsSettings>): void {
   writeQueryCache(OPS_SETTINGS_KEY, { ...current, ...patch });
 }
 
-export function saveOpsPayment(payload: {
+export function addOpsCard(payload: {
   card_number: string;
   holder_first_name: string;
   holder_last_name: string;
-  brand?: "humo" | "uzcard";
-}): Promise<OpsSettings> {
-  return apiFetch<OpsSettings>("/api/ops/settings/payment", { method: "POST", body: payload });
+  brand: "humo" | "uzcard";
+}): Promise<{ cards: OpsSettingsCard[] }> {
+  return apiFetch("/api/ops/settings/cards", { method: "POST", body: payload });
 }
 
-export function saveOpsPaymentBrand(brand: "humo" | "uzcard"): Promise<OpsSettings> {
-  return apiFetch<OpsSettings>("/api/ops/settings/payment-brand", { method: "POST", body: { brand } });
+export function removeOpsCard(id: string): Promise<{ cards: OpsSettingsCard[] }> {
+  return apiFetch("/api/ops/settings/cards/remove", { method: "POST", body: { id } });
 }
 
 export function saveOpsNotify(notify_telegram: string): Promise<{
@@ -361,13 +371,16 @@ export function checkOpsNotify(notify_telegram: string): Promise<{
   return apiFetch("/api/ops/settings/notify/check", { method: "POST", body: { notify_telegram } });
 }
 
-export function saveOpsWallet(wallet: { mnemonic: string; version: string; address: string } | null): Promise<{
-  wallet: OpsSettings["wallet"];
-}> {
-  return apiFetch("/api/ops/settings/wallet", {
-    method: "POST",
-    body: wallet ? wallet : { clear: true, mnemonic: "", version: "", address: "" },
-  });
+export function addOpsWallet(wallet: {
+  mnemonic: string;
+  version: string;
+  address: string;
+}): Promise<{ wallets: OpsSettingsWallet[] }> {
+  return apiFetch("/api/ops/settings/wallets", { method: "POST", body: wallet });
+}
+
+export function removeOpsWallet(id: string): Promise<{ wallets: OpsSettingsWallet[] }> {
+  return apiFetch("/api/ops/settings/wallets/remove", { method: "POST", body: { id } });
 }
 
 export function saveOpsAccounts(accounts: OpsSettingsAccount[]): Promise<{ accounts: OpsSettingsAccount[] }> {

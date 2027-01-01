@@ -30,6 +30,7 @@ import {
   getBotSettingsCopy,
   type BotSettingsCopy,
 } from "@/content/dashboard/bot-settings";
+import { getPartnerCopy } from "@/content/partner";
 import { apiErrorMessage } from "@/lib/api-error-message";
 import { shouldWarnTelegramProfilePartial } from "@/lib/bot-telegram";
 import {
@@ -57,12 +58,15 @@ import {
   removeOpsAccount,
   saveOpsAccounts,
   saveOpsNotify,
-  saveOpsPayment,
-  saveOpsPaymentBrand,
-  saveOpsWallet,
+  addOpsCard,
+  addOpsWallet,
+  removeOpsCard,
+  removeOpsWallet,
   type OpsSettings,
+  type OpsSettingsCard,
 } from "@/lib/ops-api";
 import { cn } from "@/lib/cn";
+import { DEFAULT_LOCALE, getLocaleFromPathname } from "@/lib/locale";
 import { useDashboardLayer } from "@/lib/dashboard-layer";
 import { extractUzLocalDigits, formatUzLocalPhone, isValidUzPhone, maskPhone, toE164Uz } from "@/lib/phone";
 import { deriveTonAddresses, maskTonAddress, type DerivedTonAddress } from "@/lib/ton-wallet";
@@ -305,8 +309,6 @@ function TelegramAccountsCard({
   onCommit,
   onReload,
   live,
-  paymentBrand,
-  onPaymentBrand,
 }: {
   copy: BotSettingsCopy["telegramAccounts"];
   accounts: TelegramAccount[];
@@ -315,8 +317,6 @@ function TelegramAccountsCard({
   onCommit?: () => Promise<void>;
   onReload?: () => Promise<void>;
   live?: TelegramLive;
-  paymentBrand?: "humo" | "uzcard";
-  onPaymentBrand?: (brand: "humo" | "uzcard") => Promise<void>;
 }) {
   const titleId = useId();
   const actionsTitleId = useId();
@@ -338,9 +338,6 @@ function TelegramAccountsCard({
   const [removing, setRemoving] = useState(false);
   const phoneRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
-  const taken = new Set(accounts.flatMap((account) => account.roles));
-  const blocked = accounts.length >= 2 || (taken.has("fragment") && taken.has("payment"));
-
   const close = () => {
     setOpen(false);
     setAuthId(null);
@@ -369,9 +366,8 @@ function TelegramAccountsCard({
   }, [layerOpen, open]);
 
   const openModal = () => {
-    const free = (["fragment", "payment"] as const).filter((item) => !taken.has(item));
     setAuthId(null);
-    setRoles(free[0] ? [free[0]] : []);
+    setRoles(["fragment"]);
     setPhone("");
     setCode("");
     setPassword("");
@@ -394,9 +390,7 @@ function TelegramAccountsCard({
     setOpen(true);
   };
 
-  const chosen = () => roles.filter((item) => !taken.has(item));
-
-  const activeRoles = () => (authId ? roles : chosen());
+  const activeRoles = () => roles;
 
   const finish = async (authorized = true) => {
     if (onCommit) {
@@ -413,18 +407,18 @@ function TelegramAccountsCard({
       close();
       return;
     }
-    const selected = chosen();
-    if (selected.length === 0 || blocked) return;
+    if (roles.length === 0) return;
     const value = toE164Uz(enteredPhone());
     onChange([
       ...accounts,
-      { id: value, phone: value, roles: selected, authorized, fragmentActive: null, paymentActive: null },
+      { id: value, phone: value, roles, authorized, fragmentActive: null, paymentActive: null },
     ]);
     close();
   };
 
   const explain = (error: unknown, fallback: string) => {
     const message = apiErrorMessage(error, fallback, {
+      ...getPartnerCopy(getLocaleFromPathname(window.location.pathname) ?? DEFAULT_LOCALE).errors,
       CODE_INVALID: copy.codeRejected,
       CODE_EXPIRED: copy.codeExpired,
       PHONE_INVALID: copy.phoneRejected,
@@ -437,6 +431,7 @@ function TelegramAccountsCard({
       FRAGMENT_NOT_CONFIGURED: copy.fragmentFailed,
       FRAGMENT_AUTH_IN_PROGRESS: copy.fragmentWait,
       FRAGMENT_AUTH_TIMEOUT: copy.fragmentTimeout,
+      FEATURE_UNAVAILABLE: copy.unavailable,
     });
     setError(message);
     showToast(message, "error");
@@ -469,7 +464,7 @@ function TelegramAccountsCard({
         setError(copy.phoneInvalid);
         return;
       }
-      if (!authId && chosen().length === 0) {
+      if (!authId && roles.length === 0) {
         setError(copy.rolesInvalid);
         return;
       }
@@ -594,7 +589,6 @@ function TelegramAccountsCard({
           type="button"
           variant="outline"
           className="h-10 w-full rounded-full text-sm sm:w-fit"
-          disabled={blocked}
           onClick={openModal}
         >
           {copy.add}
@@ -739,34 +733,6 @@ function TelegramAccountsCard({
               (!selected.roles.includes("fragment") || roleTab === "payment")
                 ? (
                   <>
-                    {onPaymentBrand ? (
-                      <div role="radiogroup" aria-label={copy.payment} className="mb-1 flex flex-wrap gap-2">
-                        {(["humo", "uzcard"] as const).map((item) => (
-                          <button
-                            key={item}
-                            type="button"
-                            role="radio"
-                            aria-checked={(paymentBrand || "humo") === item}
-                            className={cn(
-                              "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
-                              (paymentBrand || "humo") === item
-                                ? "bg-accent text-on-accent"
-                                : "bg-inset text-muted hover:text-ink",
-                            )}
-                            disabled={Boolean(actionBusy)}
-                            onClick={() => {
-                              if ((paymentBrand || "humo") === item) return;
-                              setActionBusy("brand");
-                              void onPaymentBrand(item)
-                                .catch((error: unknown) => explain(error, copy.brandFailed))
-                                .finally(() => setActionBusy(""));
-                            }}
-                          >
-                            {item === "humo" ? copy.humo : copy.uzcard}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
                     <Button
                       type="button"
                       variant={selected.paymentActive ? "outline" : "accent"}
@@ -970,12 +936,10 @@ function TelegramAccountsCard({
                   <div className="flex flex-wrap items-center justify-start gap-x-4 gap-y-1">
                   {(["fragment", "payment"] as const).map((item) => {
                     const label = item === "fragment" ? copy.fragment : copy.payment;
-                    const unavailable = taken.has(item);
                     return (
                       <Checkbox
                         key={item}
-                        checked={!unavailable && roles.includes(item)}
-                        disabled={unavailable}
+                        checked={roles.includes(item)}
                         aria-label={label}
                         label={label}
                         onChange={() => {
@@ -1100,7 +1064,6 @@ function TonWalletCard({
   const [editOptions, setEditOptions] = useState<DerivedTonAddress[]>([]);
   const [editVersion, setEditVersion] = useState("");
   const [editAddress, setEditAddress] = useState("");
-  const blocked = wallets.length >= 1;
   const addresses = options.filter((item) => item.version === version);
   const selected = wallets.find((wallet) => wallet.id === selectedId) ?? null;
 
@@ -1173,7 +1136,7 @@ function TonWalletCard({
   const next = async () => {
     if (step === "mnemonic") {
       const value = mnemonic.trim().replace(/\s+/g, " ");
-      if (!value || blocked) {
+      if (!value) {
         setError(copy.invalid);
         return;
       }
@@ -1264,7 +1227,6 @@ function TonWalletCard({
         type="button"
         variant="outline"
         className="h-10 w-full rounded-full text-sm sm:w-fit"
-        disabled={blocked}
         onClick={() => {
           setStep("mnemonic");
           setMnemonic("");
@@ -1496,6 +1458,145 @@ function TonWalletCard({
   );
 }
 
+type CardBrand = OpsSettingsCard["brand"];
+
+const EMPTY_CARD = { card_number: "", holder_first_name: "", holder_last_name: "", brand: "humo" as CardBrand };
+
+function BankCardsCard({
+  copy,
+  fields,
+  cards,
+  onAdd,
+  onRemove,
+}: {
+  copy: BotSettingsCopy;
+  fields: BotSettingsCopy["paymentsModal"];
+  cards: OpsSettingsCard[];
+  onAdd: (card: typeof EMPTY_CARD) => Promise<void>;
+  onRemove: (id: string) => Promise<void>;
+}) {
+  const [draft, setDraft] = useState(EMPTY_CARD);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
+  const brandName = (brand: CardBrand) => (brand === "uzcard" ? copy.telegramAccounts.uzcard : copy.telegramAccounts.humo);
+
+  const submit = async () => {
+    const number = draft.card_number.replace(/\D/g, "");
+    const first = draft.holder_first_name.trim();
+    const last = draft.holder_last_name.trim();
+    const invalid =
+      number.length !== 16
+        ? fields.validation.cardNumberInvalid
+        : first.length < 2
+          ? fields.validation.holderFirstRequired
+          : last.length < 2
+            ? fields.validation.holderLastRequired
+            : "";
+    setError(invalid);
+    if (invalid || busy) return;
+    setBusy(true);
+    try {
+      await onAdd({ ...draft, card_number: number, holder_first_name: first, holder_last_name: last });
+      setDraft(EMPTY_CARD);
+    } catch {
+      return;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="flex min-w-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
+      <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">{copy.cards.title}</h2>
+      {cards.length === 0 ? (
+        <p className="mb-4 text-sm text-muted">{copy.cards.empty}</p>
+      ) : (
+        <ul className="mb-4 space-y-2">
+          {cards.map((card) => (
+            <li key={card.id} className="flex items-center gap-3 rounded-2xl bg-inset px-3 py-3">
+              <span className="shrink-0 text-[11px] font-semibold text-ink">{brandName(card.brand)}</span>
+              <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums text-ink">
+                •••• {card.last4} · {card.holder_first_name} {card.holder_last_name}
+              </span>
+              <button type="button" className="shrink-0 text-xs font-medium text-danger" onClick={() => setPendingRemove(card.id)}>
+                {copy.cards.remove}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="space-y-2">
+        <div role="radiogroup" aria-label={fields.networkLabel} className="flex flex-wrap gap-2">
+          {(["humo", "uzcard"] as const).map((item) => (
+            <button
+              key={item}
+              type="button"
+              role="radio"
+              aria-checked={draft.brand === item}
+              className={cn(
+                "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
+                draft.brand === item ? "bg-accent text-on-accent" : "bg-inset text-muted hover:text-ink",
+              )}
+              onClick={() => setDraft({ ...draft, brand: item })}
+            >
+              {brandName(item)}
+            </button>
+          ))}
+        </div>
+        <input
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label={fields.cardNumber}
+          placeholder={fields.cardNumber}
+          value={draft.card_number.replace(/(\d{4})(?=\d)/g, "$1 ")}
+          onChange={(event) => setDraft({ ...draft, card_number: event.target.value.replace(/\D/g, "").slice(0, 16) })}
+          className={fieldClass}
+        />
+        {(["holder_first_name", "holder_last_name"] as const).map((key) => {
+          const label = key === "holder_first_name" ? fields.holderFirstName : fields.holderLastName;
+          return (
+            <input
+              key={key}
+              autoComplete="off"
+              aria-label={label}
+              placeholder={label}
+              maxLength={64}
+              value={draft[key]}
+              onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
+              className={fieldClass}
+            />
+          );
+        })}
+        {error ? <p className="text-xs text-danger">{error}</p> : null}
+        <Button type="button" variant="outline" className="h-10 w-full rounded-full text-sm sm:w-fit" loading={busy} disabled={busy} onClick={() => void submit()}>
+          {copy.cards.add}
+        </Button>
+      </div>
+      <ConfirmModal
+        open={pendingRemove != null}
+        title={copy.cards.removeTitle}
+        description={copy.cards.removeBody}
+        confirmLabel={copy.wallet.confirm}
+        cancelLabel={copy.wallet.cancel}
+        danger={false}
+        loading={busy}
+        onConfirm={() => {
+          if (!pendingRemove || busy) return;
+          setBusy(true);
+          void onRemove(pendingRemove)
+            .then(() => setPendingRemove(null))
+            .catch(() => undefined)
+            .finally(() => setBusy(false));
+        }}
+        onClose={() => {
+          if (!busy) setPendingRemove(null);
+        }}
+      />
+    </section>
+  );
+}
+
 const EMPTY_MARKET: MarketSetup = {
   required: false,
   store_name: "",
@@ -1520,6 +1621,7 @@ export function BotSettingsPanel({
   opsMode = false,
 }: BotSettingsPanelProps) {
   const copy = useMemo(() => getBotSettingsCopy(locale), [locale]);
+  const partnerErrors = getPartnerCopy(locale).errors;
   const tokenInputRef = useRef<HTMLInputElement>(null);
   const tokenInputId = useId();
 
@@ -1556,30 +1658,17 @@ export function BotSettingsPanel({
   const [walletsBase, setWalletsBase] = useState("[]");
   const [accounts, setAccounts] = useState<TelegramAccount[]>([]);
   const [accountsBase, setAccountsBase] = useState("[]");
-  const [opsCard, setOpsCard] = useState<string | null>(null);
-  const [paymentBrand, setPaymentBrand] = useState<"humo" | "uzcard">("humo");
+  const [cards, setCards] = useState<OpsSettingsCard[]>([]);
   const seenWalletSave = useRef(0);
 
   const applyOpsSettings = (data: OpsSettings) => {
-    const payment = data.payment;
-    setOpsCard(payment?.card_number ?? "");
-    setPaymentBrand(payment?.brand === "uzcard" ? "uzcard" : "humo");
+    setCards(data.cards || []);
     setMarketSetup((current) => ({
       ...current,
-      payment_method: payment
-        ? {
-            last4: payment.last4,
-            holder_first_name: payment.holder_first_name,
-            holder_last_name: payment.holder_last_name,
-            brand: "unknown",
-          }
-        : null,
       notify_telegram: data.notify_telegram || "",
       notify_telegram_id: data.notify_telegram_id,
     }));
-    const nextWallets = data.wallet
-      ? [{ id: "ton", mnemonic: data.wallet.mnemonic || "", version: data.wallet.version, address: data.wallet.address }]
-      : [];
+    const nextWallets = (data.wallets || []).map((wallet) => ({ ...wallet, mnemonic: "" }));
     const nextAccounts = (data.accounts || []).map((account) => toTelegramAccount(account));
     const walletsKey = JSON.stringify(nextWallets);
     const accountsKey = JSON.stringify(nextAccounts);
@@ -1776,22 +1865,6 @@ export function BotSettingsPanel({
   const onSavePayment = async (payload: PaymentMethodPayload) => {
     setSavingPayment(true);
     try {
-      if (opsMode) {
-        rememberOpsSettings(await saveOpsPayment({ ...payload, brand: paymentBrand }));
-        setOpsCard(payload.card_number);
-        setMarketSetup((current) => ({
-          ...current,
-          payment_method: {
-            last4: payload.card_number.slice(-4),
-            holder_first_name: payload.holder_first_name,
-            holder_last_name: payload.holder_last_name,
-            brand: "unknown",
-          },
-        }));
-        showToast(copy.paymentsModal.saved, "success");
-        setPaymentsOpen(false);
-        return;
-      }
       const result = await putPaymentMethod(payload);
       syncMarketSetup(result.market_setup);
       showToast(copy.paymentsModal.saved, "success");
@@ -1837,7 +1910,8 @@ export function BotSettingsPanel({
     if (!inlineIntegrations || saveSignal === seenWalletSave.current) return;
     seenWalletSave.current = saveSignal;
     const walletsKey = JSON.stringify(wallets);
-    const walletDirty = walletsKey !== walletsBase;
+    // Ops wallets are added and removed immediately; there is nothing to save here.
+    const walletDirty = !opsMode && walletsKey !== walletsBase;
     const accountsKey = JSON.stringify(accounts);
     const accountsDirty = accountsKey !== accountsBase;
     if (!walletDirty && !accountsDirty) return;
@@ -1850,18 +1924,9 @@ export function BotSettingsPanel({
     }
     void (async () => {
       try {
-        if (walletDirty) {
-          const wallet = wallets[0];
-          await saveOpsWallet(
-            wallet
-              ? { mnemonic: wallet.mnemonic, version: wallet.version, address: wallet.address }
-              : null,
-          );
-          setWalletsBase(walletsKey);
-        }
         if (accountsDirty) {
           await saveOpsAccounts(
-            accounts.map((account) => ({
+            accounts.filter((account) => !account.phone.includes("•")).map((account) => ({
               id: account.phone,
               phone: account.phone,
               roles: account.roles,
@@ -1872,7 +1937,7 @@ export function BotSettingsPanel({
         }
         if (onlyLocal) showToast(copy.saved, "success");
       } catch (error: unknown) {
-        showToast(apiErrorMessage(error, copy.saveFailed), "error");
+        showToast(apiErrorMessage(error, copy.saveFailed, partnerErrors), "error");
       }
     })();
   }, [accounts, accountsBase, copy.saveFailed, copy.saved, inlineIntegrations, notifyForm.dirty, opsMode, paymentForm.dirty, saveSignal, wallets, walletsBase]);
@@ -1887,6 +1952,35 @@ export function BotSettingsPanel({
     return (
       <div className="flex flex-col gap-4">
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2">
+          {opsMode ? (
+            <BankCardsCard
+              copy={copy}
+              fields={copy.paymentsModal}
+              cards={cards}
+              onAdd={async (card) => {
+                try {
+                  const result = await addOpsCard(card);
+                  patchRememberedOpsSettings({ cards: result.cards });
+                  setCards(result.cards);
+                  showToast(copy.paymentsModal.saved, "success");
+                } catch (error: unknown) {
+                  showToast(apiErrorMessage(error, copy.paymentsModal.saveFailed, partnerErrors), "error");
+                  throw error;
+                }
+              }}
+              onRemove={async (id) => {
+                try {
+                  const result = await removeOpsCard(id);
+                  patchRememberedOpsSettings({ cards: result.cards });
+                  setCards(result.cards);
+                  showToast(copy.saved, "success");
+                } catch (error: unknown) {
+                  showToast(apiErrorMessage(error, copy.saveFailed, partnerErrors), "error");
+                  throw error;
+                }
+              }}
+            />
+          ) : (
           <PaymentMethodModal
             embedded
             hideSave
@@ -1896,11 +1990,11 @@ export function BotSettingsPanel({
             mode="settings"
             copy={copy.paymentsModal}
             initial={marketSetup.payment_method}
-            knownCard={opsMode ? opsCard : undefined}
             submitting={savingPayment}
             onSave={onSavePayment}
             onClose={() => {}}
           />
+          )}
           <div className="flex min-w-0 flex-col gap-4">
           <NotifyTelegramModal
             embedded
@@ -1941,15 +2035,16 @@ export function BotSettingsPanel({
             onChange={setWallets}
             onRemove={
               opsMode
-                ? async () => {
+                ? async (wallet) => {
                     try {
-                      await saveOpsWallet(null);
-                      patchRememberedOpsSettings({ wallet: null });
-                      setWallets([]);
-                      setWalletsBase("[]");
+                      const result = await removeOpsWallet(wallet.id);
+                      patchRememberedOpsSettings({ wallets: result.wallets });
+                      const next = result.wallets.map((item) => ({ ...item, mnemonic: "" }));
+                      setWallets(next);
+                      setWalletsBase(JSON.stringify(next));
                       showToast(copy.saved, "success");
                     } catch (error: unknown) {
-                      showToast(apiErrorMessage(error, copy.saveFailed), "error");
+                      showToast(apiErrorMessage(error, copy.saveFailed, partnerErrors), "error");
                       throw error;
                     }
                   }
@@ -1959,18 +2054,18 @@ export function BotSettingsPanel({
               opsMode
                 ? async (wallet) => {
                     try {
-                      const saved = await saveOpsWallet({
+                      const result = await addOpsWallet({
                         mnemonic: wallet.mnemonic,
                         version: wallet.version,
                         address: wallet.address,
                       });
-                      patchRememberedOpsSettings({ wallet: saved.wallet });
-                      const next = [wallet];
+                      patchRememberedOpsSettings({ wallets: result.wallets });
+                      const next = result.wallets.map((item) => ({ ...item, mnemonic: "" }));
                       setWallets(next);
                       setWalletsBase(JSON.stringify(next));
                       showToast(copy.saved, "success");
                     } catch (error: unknown) {
-                      showToast(apiErrorMessage(error, copy.saveFailed), "error");
+                      showToast(apiErrorMessage(error, copy.saveFailed, partnerErrors), "error");
                       throw error;
                     }
                   }
@@ -1980,17 +2075,6 @@ export function BotSettingsPanel({
           <TelegramAccountsCard
             copy={copy.telegramAccounts}
             accounts={accounts}
-            paymentBrand={opsMode ? paymentBrand : undefined}
-            onPaymentBrand={
-              opsMode
-                ? async (brand) => {
-                    const saved = await saveOpsPaymentBrand(brand);
-                    rememberOpsSettings(saved);
-                    setPaymentBrand(saved.payment?.brand === "uzcard" ? "uzcard" : brand);
-                    showToast(copy.telegramAccounts.brandSaved, "success");
-                  }
-                : undefined
-            }
             onChange={setAccounts}
             onReload={
               opsMode
@@ -2014,7 +2098,7 @@ export function BotSettingsPanel({
                       setAccountsBase(JSON.stringify(next));
                       showToast(copy.saved, "success");
                     } catch (error: unknown) {
-                      showToast(apiErrorMessage(error, copy.saveFailed), "error");
+                      showToast(apiErrorMessage(error, copy.saveFailed, partnerErrors), "error");
                       throw error;
                     }
                   }
@@ -2031,7 +2115,7 @@ export function BotSettingsPanel({
                       setAccountsBase(JSON.stringify(next));
                       showToast(copy.saved, "success");
                     } catch (error: unknown) {
-                      showToast(apiErrorMessage(error, copy.saveFailed), "error");
+                      showToast(apiErrorMessage(error, copy.saveFailed, partnerErrors), "error");
                       throw error;
                     }
                   }
