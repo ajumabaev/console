@@ -46,10 +46,12 @@ class FreezeIn(Schema):
 
 def require_ops_user(request) -> User:
     user = get_user_from_access(extract_access_token(request))
-    if user is None or not user.is_active or user.account_frozen:
+    if user is None or not user.is_active or (user.account_frozen and not user.is_partner):
         raise ClientError("AUTH_REQUIRED", "Authentication required", 401)
     if not user.ops_role:
         raise ClientError("OPS_FORBIDDEN", "Ops access is not allowed", 403)
+    if user.account_frozen and request.method != "GET":
+        raise ClientError("PARTNER_FROZEN", "Your account is frozen: read-only access", 403)
     return user
 
 

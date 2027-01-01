@@ -109,9 +109,11 @@ services:
       retries: 6
       start_period: 30s
     networks:
-      - edge
-      - internal
-      - admin_net
+      edge: {}
+      internal: {}
+      admin_net:
+        aliases:
+          - console-api
     restart: unless-stopped
     security_opt:
       - no-new-privileges:true

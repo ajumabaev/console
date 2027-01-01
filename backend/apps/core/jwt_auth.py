@@ -38,7 +38,7 @@ def _secret() -> str:
     return settings.SECRET_KEY
 
 
-def create_access_token(*, user_id: int, store_id: int | None = None) -> str:
+def create_access_token(*, user_id: int, store_id: int | None = None, session_version: int = 0) -> str:
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "user_id": user_id,
@@ -48,10 +48,12 @@ def create_access_token(*, user_id: int, store_id: int | None = None) -> str:
     }
     if store_id is not None:
         payload["store_id"] = int(store_id)
+    if session_version:
+        payload["sv"] = session_version
     return jwt.encode(payload, _secret(), algorithm="HS256")
 
 
-def create_refresh_token(*, user_id: int, store_id: int | None = None) -> str:
+def create_refresh_token(*, user_id: int, store_id: int | None = None, session_version: int = 0) -> str:
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
         "user_id": user_id,
@@ -62,6 +64,8 @@ def create_refresh_token(*, user_id: int, store_id: int | None = None) -> str:
     }
     if store_id is not None:
         payload["store_id"] = int(store_id)
+    if session_version:
+        payload["sv"] = session_version
     return jwt.encode(payload, _secret(), algorithm="HS256")
 
 

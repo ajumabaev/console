@@ -90,6 +90,7 @@ def allowed_hosts() -> list[str]:
     if sf_domain:
         hosts.append(sf_domain)
         hosts.append(f".{sf_domain}")
+    hosts.append("console-api")  # StarPay admin calls over admin_net
     extra = env("ALLOWED_HOSTS_EXTRA", "")
     if extra:
         hosts.extend(part.strip() for part in extra.split(",") if part.strip())

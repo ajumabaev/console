@@ -16,6 +16,7 @@ from .api_catalog import router as catalog_router
 from .api_notifications import router as notifications_router
 from .api_orders import router as orders_router
 from .ops_routes import router as ops_router
+from .partner_admin import router as partner_admin_router
 from .device_fingerprint import device_fp_from_request
 from .exceptions import ClientError
 from .public_storefront_services import (
@@ -1196,6 +1197,7 @@ api.add_router("", billing_router)
 api.add_router("", notifications_router)
 api.add_router("", platform_router)
 api.add_router("/ops", ops_router)
+api.add_router("/internal/partners", partner_admin_router)
 
 
 @api.exception_handler(ClientError)

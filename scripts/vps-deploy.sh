@@ -54,6 +54,7 @@ fi
 source "${ROOT}/scripts/docker-pull-retry.sh"
 
 docker network inspect web-proxy >/dev/null 2>&1 || docker network create web-proxy
+docker network inspect admin_net >/dev/null 2>&1 || docker network create admin_net
 
 dc() {
   docker compose "${COMPOSE_ENV[@]}" "${COMPOSE_FILES[@]}" "$@"

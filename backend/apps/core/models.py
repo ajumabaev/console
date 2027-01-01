@@ -229,6 +229,8 @@ class User(AbstractUser):
         db_index=True,
     )
     account_frozen = models.BooleanField(default=False)
+    # Bumped to sign out every issued token.
+    session_version = models.PositiveIntegerField(default=0)
     phone_verified = models.BooleanField(default=False)
     last_seen = models.DateTimeField(null=True, blank=True, db_index=True)
     current_store = models.ForeignKey(
@@ -252,6 +254,11 @@ class User(AbstractUser):
             self.username = f"u_{uuid.uuid4().hex[:12]}"[:150]
         # Do not sync is_staff/is_superuser from is_platform_admin — Django Admin is off.
         super().save(*args, **kwargs)
+
+    @property
+    def is_partner(self) -> bool:
+        """StarPay partner: account and credentials are managed in StarPay admin."""
+        return self.ops_role == self.OpsRole.STARPAY and not self.is_platform_admin
 
     @property
     def account_status(self) -> str:

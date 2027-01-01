@@ -206,8 +206,8 @@ def resolve_current_membership(
 
 
 def issue_tokens(*, user: User, store_id: int | None) -> tuple[str, str]:
-    access = create_access_token(user_id=user.id, store_id=store_id)
-    refresh = create_refresh_token(user_id=user.id, store_id=store_id)
+    access = create_access_token(user_id=user.id, store_id=store_id, session_version=user.session_version)
+    refresh = create_refresh_token(user_id=user.id, store_id=store_id, session_version=user.session_version)
     return access, refresh
 
 
@@ -350,6 +350,8 @@ def refresh_session(*, refresh_token: str) -> tuple[User, Store | None, StoreMem
 
     if not user.is_active:
         raise ClientError("USER_BLOCKED", "User is blocked", 403)
+    if int(payload.get("sv") or 0) != user.session_version:
+        raise ClientError("AUTH_REQUIRED", "Authentication required", 401)
 
     preferred = payload.get("store_id")
     preferred_id = int(preferred) if preferred is not None else None
@@ -374,9 +376,10 @@ def get_user_from_access(token: str | None) -> User | None:
     if not user_id:
         return None
     try:
-        return User.objects.get(pk=int(user_id))
+        user = User.objects.get(pk=int(user_id))
     except (User.DoesNotExist, TypeError, ValueError):
         return None
+    return user if int(payload.get("sv") or 0) == user.session_version else None
 
 
 def _build_me_payload(user: User, *, view: MeView) -> dict[str, Any]:
@@ -542,6 +545,8 @@ def change_password(
     current_password: str,
     new_password: str,
 ) -> dict[str, Any]:
+    if user.is_partner:
+        raise ClientError("CREDENTIALS_MANAGED", "Your login and password are managed by StarPay", 403)
     current = (current_password or "").strip()
     nxt = (new_password or "").strip()
     if not current:

@@ -186,6 +186,8 @@ def reset_password_with_token(
         r.delete(key)
         raise ClientError("INVALID_TOKEN", "Reset session expired. Start again.", 400)
 
+    if user.is_partner:
+        raise ClientError("CREDENTIALS_MANAGED", "Your login and password are managed by StarPay", 403)
     user.set_password(nxt)
     user.save(update_fields=["password"])
     invalidate_user_read_cache(user.id)

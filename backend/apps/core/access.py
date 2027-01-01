@@ -35,6 +35,9 @@ def enforce_client_access(*, user, path: str, method: str) -> None:
     if user is not None and not getattr(user, "is_active", True):
         raise ClientError("USER_BLOCKED", "User is blocked", 403)
 
+    if getattr(user, "is_partner", False) and user.account_frozen and method.upper() in MUTATION_METHODS:
+        raise ClientError("PARTNER_FROZEN", "Your account is frozen: read-only access", 403)
+
     if not is_maintenance_active():
         return
 
