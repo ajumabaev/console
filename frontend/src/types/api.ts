@@ -254,6 +254,7 @@ export type MeSettingsResponse = {
   locale: string;
   timezone: string;
   is_platform_admin: boolean;
+  ops_role?: OpsRole;
   account_status: AccountStatus;
   permissions: string[];
   current_store: MeStore | null;

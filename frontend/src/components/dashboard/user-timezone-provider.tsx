@@ -8,10 +8,21 @@ import {
   type ReactNode,
 } from "react";
 
-import { clientTimezone } from "@/lib/preferences";
+import { clientTimezone, isPlaceholderTimezone } from "@/lib/preferences";
 import { registerReportingTimezoneProvider } from "@/lib/reporting-timezone";
 
 const UserTimezoneContext = createContext<string>("UTC");
+
+function usableTimezone(name: string): string {
+  const zone = name.trim();
+  if (!zone || isPlaceholderTimezone(zone)) return "";
+  try {
+    Intl.DateTimeFormat("en-US", { timeZone: zone }).format(new Date());
+    return zone;
+  } catch {
+    return "";
+  }
+}
 
 export function UserTimezoneProvider({
   profileTimezone,
@@ -25,7 +36,8 @@ export function UserTimezoneProvider({
     setDeviceTz(clientTimezone().trim());
   }, []);
   const profile = (profileTimezone || "").trim();
-  const effectiveTz = profile || deviceTz || "UTC";
+  const chosen = isPlaceholderTimezone(profile) ? "" : profile;
+  const effectiveTz = usableTimezone(chosen) || usableTimezone(deviceTz) || "UTC";
 
   if (typeof window !== "undefined") {
     registerReportingTimezoneProvider(() => effectiveTz);

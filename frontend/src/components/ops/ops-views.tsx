@@ -26,7 +26,9 @@ import { TrendChart } from "@/components/dashboard/trend-chart";
 import { TablePagination } from "@/components/dashboard/table-pagination";
 import { Button } from "@/components/ui/button";
 import { TableRowsSkeleton } from "@/components/ui/skeleton";
-import { readOpsProject, readSavedProject } from "@/components/ops/ops-shell";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
+import { readOpsProject, readSavedProject, useOpsAccountFrozen } from "@/components/ops/ops-shell";
+import { getReportingTimezone } from "@/lib/reporting-timezone";
 import { showToast } from "@/components/toast/toast-provider";
 import { LocalizedLink, useLocalizedRouter } from "@/components/ui/localized-link";
 import { getCustomerEditCopy } from "@/content/dashboard/customer-edit";
@@ -260,13 +262,24 @@ export function formatWhen(value: string | null | undefined, locale: string): st
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date
-    .toLocaleString(localeTag(locale), {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone: "Asia/Tashkent",
-    })
-    .replace(/[\u202f\u00a0]/g, " ");
+  const zone = getReportingTimezone() || "UTC";
+  try {
+    return date
+      .toLocaleString(localeTag(locale), {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: zone,
+      })
+      .replace(/[\u202f\u00a0]/g, " ");
+  } catch {
+    return date
+      .toLocaleString(localeTag(locale), {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "UTC",
+      })
+      .replace(/[\u202f\u00a0]/g, " ");
+  }
 }
 
 const STATUS_TONE: Record<string, string> = {
@@ -464,24 +477,29 @@ export function ActivityBadge({ online, copy }: { online: boolean; copy: OpsCopy
   );
 }
 
-function tashkentDay(value: string | null | undefined): string {
+function localDay(value: string | null | undefined, timeZone: string): string {
   if (!value) return "";
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) return "";
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Tashkent",
+  const zone = timeZone || "UTC";
+  const opts: Intl.DateTimeFormatOptions = {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(at);
+  };
+  try {
+    return new Intl.DateTimeFormat("en-CA", { ...opts, timeZone: zone }).format(at);
+  } catch {
+    return new Intl.DateTimeFormat("en-CA", { ...opts, timeZone: "UTC" }).format(at);
+  }
 }
 
-function chartDays(period: PeriodKey): string[] {
+function chartDays(period: PeriodKey, timeZone: string): string[] {
   const count = periodMaxDays(period) ?? 90;
   const days: string[] = [];
   const now = Date.now();
   for (let index = count - 1; index >= 0; index -= 1) {
-    days.push(tashkentDay(new Date(now - index * 86_400_000).toISOString()));
+    days.push(localDay(new Date(now - index * 86_400_000).toISOString(), timeZone));
   }
   return days;
 }
@@ -529,6 +547,7 @@ export function OpsHome() {
     () => fetchOpsOrders(concrete as OpsProject, { limit: LIST_LIMIT, offset: 0, q: "" }),
     { bypassStoreGate: true, refreshMs, staleMs: 5_000 },
   );
+  const timeZone = useUserTimezone();
   const periodOptions = useMemo(
     () => PERIOD_ORDER.map((value) => ({ value, label: filters.periods[value] })),
     [filters.periods],
@@ -536,16 +555,16 @@ export function OpsHome() {
   const ranged = useMemo(
     () =>
       (ordersQuery.data?.items ?? []).filter((order) =>
-        withinPeriodInTimezone(order.created_at, period, "Asia/Tashkent"),
+        withinPeriodInTimezone(order.created_at, period, timeZone),
       ),
-    [ordersQuery.data?.items, period],
+    [ordersQuery.data?.items, period, timeZone],
   );
-  const labels = useMemo(() => chartDays(period), [period]);
+  const labels = useMemo(() => chartDays(period, timeZone), [period, timeZone]);
   const values = useMemo(() => {
     const totals = new Map(labels.map((day) => [day, 0]));
     for (const order of ranged) {
       if (order.status !== "completed") continue;
-      const day = tashkentDay(order.completed_at || order.created_at);
+      const day = localDay(order.completed_at || order.created_at, timeZone);
       if (!totals.has(day)) continue;
       totals.set(day, (totals.get(day) ?? 0) + Number(order.amount_fiat || 0));
     }
@@ -573,7 +592,9 @@ export function OpsHome() {
     [copy.stats.ordersToday, String(stats.data.orders_today)],
     [copy.stats.inProgress, String(stats.data.in_progress)],
   ] as const;
-  const debtBox = <PartnerDebtBox stats={stats.data} locale={locale} retry={copy.retry} />;
+  const debtBox = (
+    <PartnerDebtBox stats={stats.data} locale={locale} retry={copy.retry} readOnly={me.data?.account_status === "frozen"} />
+  );
 
   return (
     <div className="flex flex-col gap-4">
@@ -727,15 +748,18 @@ export function OpsStoreSettings() {
   const { locale } = useOpsLocale();
   const scope = useProject();
   const project = scope === "bitz" ? "bitz" : "starpay";
+  const readOnly = useOpsAccountFrozen();
   return (
-    <BotSettingsPanel
-      locale={locale}
-      bot={storeBotPreset(project)}
-      hideWelcome
-      hideDelivery
-      inlineIntegrations
-      opsMode
-    />
+    <div className={readOnly ? "pointer-events-none opacity-70" : undefined} aria-disabled={readOnly || undefined}>
+      <BotSettingsPanel
+        locale={locale}
+        bot={storeBotPreset(project)}
+        hideWelcome
+        hideDelivery
+        inlineIntegrations
+        opsMode
+      />
+    </div>
   );
 }
 
@@ -1315,6 +1339,7 @@ function OrderActionBar({
 }) {
   const [pending, setPending] = useState<OpsAction | null>(null);
   const [ask, setAsk] = useState<OpsAction | null>(null);
+  const accountFrozen = useOpsAccountFrozen();
   const { locale } = useOpsLocale();
   const frozen = order.status === "frozen" && order.can_unfreeze === true;
   const manualPremium =
@@ -1331,7 +1356,7 @@ function OrderActionBar({
           ? frozen
           : false;
   if (ask !== null && !askAllowed && pending === null) setAsk(null);
-  if (!canProcess && !canFreeze && !frozen) return null;
+  if (accountFrozen || (!canProcess && !canFreeze && !frozen)) return null;
 
   const run = (action: OpsAction) => {
     if (pending) return;

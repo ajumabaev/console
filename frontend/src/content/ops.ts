@@ -46,6 +46,7 @@ export type OpsCopy = {
     payment: string;
   };
   forbidden: string;
+  readOnly: string;
   retry: string;
   copied: string;
   columns: {
@@ -132,6 +133,7 @@ const ru: OpsCopy = {
     payment: "Оплата",
   },
   forbidden: "Этот проект вам недоступен",
+  readOnly: "Аккаунт заморожен: только просмотр",
   retry: "Повторить",
   copied: "Скопировано",
   columns: {
@@ -232,6 +234,7 @@ const en: OpsCopy = {
     payment: "Payment",
   },
   forbidden: "You cannot open this project",
+  readOnly: "Account is frozen: read-only access",
   retry: "Retry",
   copied: "Copied",
   columns: {
@@ -356,6 +359,7 @@ const uz: OpsCopy = {
     payment: "To‘lov",
   },
   forbidden: "Bu loyiha sizga yopiq",
+  readOnly: "Hisob muzlatilgan: faqat ko‘rish",
   retry: "Qayta",
   copied: "Nusxa olindi",
   statuses: {

@@ -4,6 +4,7 @@ import { Monitor } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { FilterMenu } from "@/components/dashboard/filter-menu";
+import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
 import {
   formatMobileCardTitle,
   MobileTableCard,
@@ -84,6 +85,7 @@ export function CustomerSessionsTable({
   suspended = false,
   items = null,
 }: CustomerSessionsTableProps) {
+  const timeZone = useUserTimezone();
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const [page, setPage] = useState(1);
   const [period, setPeriod] = useState<PeriodKey>("all");
@@ -122,7 +124,7 @@ export function CustomerSessionsTable({
   }, [period]);
 
   const localSessions = items
-    ? items.filter((row) => withinPeriodInTimezone(row.started_at, period, "Asia/Tashkent"))
+    ? items.filter((row) => withinPeriodInTimezone(row.started_at, period, timeZone))
     : null;
   const localPage = localSessions
     ? localSessions.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
@@ -218,7 +220,7 @@ export function CustomerSessionsTable({
                     label={copy.sessions.columns.started}
                     value={
                       <span className="tabular-nums">
-                        {formatLocaleDateTime(session.started_at, locale) ||
+                        {formatLocaleDateTime(session.started_at, locale, { timeZone }) ||
                           "—"}
                       </span>
                     }
@@ -237,7 +239,7 @@ export function CustomerSessionsTable({
                         </span>
                       ) : (
                         <span className="tabular-nums text-muted">
-                          {formatLocaleDateTime(session.ended_at, locale) ||
+                          {formatLocaleDateTime(session.ended_at, locale, { timeZone }) ||
                             "—"}
                         </span>
                       )
@@ -297,7 +299,7 @@ export function CustomerSessionsTable({
                         {location}
                       </td>
                       <td className="py-3.5 pr-3 text-sm tabular-nums text-muted">
-                        {formatLocaleDateTime(session.started_at, locale) ||
+                        {formatLocaleDateTime(session.started_at, locale, { timeZone }) ||
                           "—"}
                       </td>
                       <td className="py-3.5 pr-3">
@@ -312,7 +314,7 @@ export function CustomerSessionsTable({
                           </span>
                         ) : (
                           <span className="text-sm tabular-nums text-muted">
-                            {formatLocaleDateTime(session.ended_at, locale) ||
+                            {formatLocaleDateTime(session.ended_at, locale, { timeZone }) ||
                               "—"}
                           </span>
                         )}

@@ -196,6 +196,7 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
   );
   const [tab, setTab] = useDashboardTab(tabOrder, "account", initialTab);
   const showStoreAccountBlock = Boolean(me?.current_store) && !isPlatformAdmin;
+  const credentialsManaged = me?.ops_role === "starpay" && !me.is_platform_admin;
   const [profileBaseline, setProfileBaseline] = useState({
     firstName: "",
     lastName: "",
@@ -632,14 +633,18 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-10 rounded-full px-4 text-sm"
-              onClick={() => setPasswordOpen(true)}
-            >
-              {copy.account.changePassword}
-            </Button>
+            {credentialsManaged ? (
+              <p className="text-sm text-muted">{copy.account.credentialsManaged}</p>
+            ) : (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-10 rounded-full px-4 text-sm"
+                onClick={() => setPasswordOpen(true)}
+              >
+                {copy.account.changePassword}
+              </Button>
+            )}
             <Button
               type="submit"
               variant="accent"
@@ -652,11 +657,13 @@ export function SettingsView({ copy, locale, initialTab }: SettingsViewProps) {
           </div>
         </form>
 
-          <ChangePasswordModal
-            open={passwordOpen}
-            onClose={() => setPasswordOpen(false)}
-            copy={copy.changePasswordModal}
-          />
+          {credentialsManaged ? null : (
+            <ChangePasswordModal
+              open={passwordOpen}
+              onClose={() => setPasswordOpen(false)}
+              copy={copy.changePasswordModal}
+            />
+          )}
         </>
       ) : null}
 

@@ -21,6 +21,7 @@ export type SettingsPageCopy = {
     phoneValue: string;
     changePhoto: string;
     changePassword: string;
+    credentialsManaged: string;
     photoInvalid: string;
     photoTooLarge: string;
   };
@@ -109,6 +110,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       phoneValue: "901234567",
       changePhoto: "Change photo",
       changePassword: "Change password",
+      credentialsManaged: "Your login and password are managed by StarPay",
       photoInvalid: "Choose an image file",
       photoTooLarge: "Image must be under 5 MB",
     },
@@ -225,6 +227,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       phoneValue: "901234567",
       changePhoto: "Сменить фото",
       changePassword: "Сменить пароль",
+      credentialsManaged: "Логин и пароль меняет StarPay",
       photoInvalid: "Выберите файл изображения",
       photoTooLarge: "Размер изображения до 5 МБ",
     },
@@ -341,6 +344,7 @@ export const settingsPageCopy: Record<Locale, SettingsPageCopy> = {
       phoneValue: "901234567",
       changePhoto: "Fotosuratni almashtirish",
       changePassword: "Parolni almashtirish",
+      credentialsManaged: "Login va parolni StarPay o‘zgartiradi",
       photoInvalid: "Rasm faylini tanlang",
       photoTooLarge: "Rasm hajmi 5 MB dan oshmasin",
     },

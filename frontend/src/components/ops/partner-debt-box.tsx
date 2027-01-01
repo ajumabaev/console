@@ -13,7 +13,17 @@ import type { Locale } from "@/types/landing";
 
 const CURRENCY: Record<Locale, string> = { en: "UZS", ru: "сум", uz: "so'm" };
 
-export function PartnerDebtBox({ stats, locale, retry }: { stats: OpsStats; locale: Locale; retry: string }) {
+export function PartnerDebtBox({
+  stats,
+  locale,
+  retry,
+  readOnly = false,
+}: {
+  stats: OpsStats;
+  locale: Locale;
+  retry: string;
+  readOnly?: boolean;
+}) {
   const copy = getPartnerCopy(locale);
   const [invoice, setInvoice] = useState<OpsDebtInvoice | null>(null);
   const [loading, setLoading] = useState(false);
@@ -61,15 +71,17 @@ export function PartnerDebtBox({ stats, locale, retry }: { stats: OpsStats; loca
       </dl>
       <p className="mt-3 text-xs text-muted">{copy.due}</p>
       <p className="text-2xl font-semibold tabular-nums tracking-tight text-ink">{money(debt.due)}</p>
-      <Button
-        type="button"
-        variant="accent"
-        className="mt-3 h-10 w-full rounded-full text-sm"
-        disabled={loading || Number(debt.due) <= 0}
-        onClick={pay}
-      >
-        {copy.pay}
-      </Button>
+      {readOnly ? null : (
+        <Button
+          type="button"
+          variant="accent"
+          className="mt-3 h-10 w-full rounded-full text-sm"
+          disabled={loading || Number(debt.due) <= 0}
+          onClick={pay}
+        >
+          {copy.pay}
+        </Button>
+      )}
       {invoice ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"

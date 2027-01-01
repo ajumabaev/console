@@ -71,6 +71,8 @@ const en: PartnerCopy = {
     NO_DEBT: "There is nothing to pay",
     PAYMENT_CARD_UNAVAILABLE: "Payment is temporarily unavailable",
     PAYMENT_CAPACITY: "Too many open payments. Try again shortly",
+    CREDENTIALS_MANAGED: "Your login and password are managed by StarPay",
+    PARTNER_FROZEN: "Your account is frozen: read-only access",
   },
 };
 
@@ -121,6 +123,8 @@ const ru: PartnerCopy = {
     NO_DEBT: "Долга нет",
     PAYMENT_CARD_UNAVAILABLE: "Оплата временно недоступна",
     PAYMENT_CAPACITY: "Слишком много открытых платежей. Повторите позже",
+    CREDENTIALS_MANAGED: "Логин и пароль меняет StarPay",
+    PARTNER_FROZEN: "Аккаунт заморожен: только просмотр",
   },
 };
 
@@ -171,6 +175,8 @@ const uz: PartnerCopy = {
     NO_DEBT: "Qarz yo‘q",
     PAYMENT_CARD_UNAVAILABLE: "To‘lov vaqtincha mavjud emas",
     PAYMENT_CAPACITY: "Ochiq to‘lovlar juda ko‘p. Keyinroq urinib ko‘ring",
+    CREDENTIALS_MANAGED: "Login va parolni StarPay o‘zgartiradi",
+    PARTNER_FROZEN: "Hisob muzlatilgan: faqat ko‘rish",
   },
 };
 

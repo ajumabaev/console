@@ -18,6 +18,7 @@ import {
 } from "react";
 
 import { Logo } from "@/components/brand/logo";
+import { UserTimezoneProvider } from "@/components/dashboard/user-timezone-provider";
 import {
   DashboardPageTitleProvider,
   useDashboardHeaderActions,
@@ -66,6 +67,15 @@ const OpsChromeContext = createContext<{
   setTitle: (value: string | null) => void;
   setActions: (value: ReactNode | null) => void;
 } | null>(null);
+
+export function useOpsAccountFrozen(): boolean {
+  const me = useCachedQuery(
+    "ops-me:v2",
+    () => apiFetch<MeShellResponse>("/api/me?view=shell"),
+    { bypassStoreGate: true, staleMs: 15_000 },
+  );
+  return me.data?.account_status === "frozen";
+}
 
 export function useOpsChrome() {
   const value = useContext(OpsChromeContext);
@@ -155,6 +165,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
     { bypassStoreGate: true, staleMs: 15_000 },
   );
   const role: OpsRole = me.data?.ops_role ?? "";
+  const accountFrozen = me.data?.account_status === "frozen";
   const eventsLive = useOpsEvents(role === "owner" || role === "starpay");
   const showSwitcher = role === "owner";
   const [fallback, setFallback] = useState<OpsProject>("starpay");
@@ -454,6 +465,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
   const bootOffset = "var(--sidebar-boot-offset, 0px)";
 
   return (
+    <UserTimezoneProvider profileTimezone={me.data?.timezone}>
     <OpsEventsLiveProvider live={eventsLive}>
     <OpsChromeContext.Provider value={chrome}>
     <DashboardPageTitleProvider>
@@ -642,12 +654,18 @@ export function OpsShell({ children }: { children: ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="px-4 py-5 sm:px-6">{children}</main>
+        <main className="px-4 py-5 sm:px-6">
+          {accountFrozen ? (
+            <p className="mb-4 rounded-2xl bg-inset px-4 py-3 text-sm text-ink">{copy.readOnly}</p>
+          ) : null}
+          {children}
+        </main>
         </div>
       </div>
     </div>
     </DashboardPageTitleProvider>
     </OpsChromeContext.Provider>
     </OpsEventsLiveProvider>
+    </UserTimezoneProvider>
   );
 }

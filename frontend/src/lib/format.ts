@@ -47,13 +47,12 @@ export function formatLocaleDate(
     month: "short",
     day: "numeric",
   };
-  const tz = options?.timeZone?.trim();
-  if (tz) opts.timeZone = tz;
+  opts.timeZone = options?.timeZone?.trim() || "UTC";
   try {
     return tidyLocaleText(date.toLocaleDateString(localeTag(locale), opts));
   } catch {
     try {
-      delete opts.timeZone;
+      opts.timeZone = "UTC";
       return tidyLocaleText(date.toLocaleDateString(localeTag(locale), opts));
     } catch {
       return "";
@@ -77,9 +76,13 @@ export function formatLocaleDateTime(
     hour: "2-digit",
     minute: "2-digit",
   };
-  const tz = options?.timeZone?.trim();
-  if (tz) opts.timeZone = tz;
-  return tidyLocaleText(date.toLocaleString(localeTag(locale), opts));
+  opts.timeZone = options?.timeZone?.trim() || "UTC";
+  try {
+    return tidyLocaleText(date.toLocaleString(localeTag(locale), opts));
+  } catch {
+    opts.timeZone = "UTC";
+    return tidyLocaleText(date.toLocaleString(localeTag(locale), opts));
+  }
 }
 
 /** Compact timeline stamp: `17 нояб., 14:32` (no year). */
@@ -98,11 +101,14 @@ export function formatTimelineDateTime(
     minute: "2-digit",
     hour12: false,
   };
-  const tz = options?.timeZone?.trim();
-  if (tz) opts.timeZone = tz;
-  const parts = new Intl.DateTimeFormat(localeTag(locale), opts).formatToParts(
-    date,
-  );
+  opts.timeZone = options?.timeZone?.trim() || "UTC";
+  let parts: Intl.DateTimeFormatPart[];
+  try {
+    parts = new Intl.DateTimeFormat(localeTag(locale), opts).formatToParts(date);
+  } catch {
+    opts.timeZone = "UTC";
+    parts = new Intl.DateTimeFormat(localeTag(locale), opts).formatToParts(date);
+  }
   const day = parts.find((p) => p.type === "day")?.value ?? "";
   const month = (parts.find((p) => p.type === "month")?.value ?? "").replace(
     /\.$/,
