@@ -23,6 +23,8 @@ console.jumabaev.com {
 		health_timeout 5s
 		health_fails 3
 		fail_duration 10s
+		# A browser closing /api/ops/events is not an upstream failure.
+		max_fails 0
 		transport http {
 			dial_timeout 5s
 			# Next.js RSC soft-nav in Telegram WebView — avoid premature upstream cuts

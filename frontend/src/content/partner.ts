@@ -1,7 +1,8 @@
 import type { Locale } from "@/types/landing";
 
 export type PartnerCopy = {
-  commissionTitle: string;
+  commissions: string;
+  debtTitle: string;
   rates: { default: string; stars: string; premium: string; gifts: string };
   accrued: string;
   paid: string;
@@ -25,12 +26,13 @@ export type PartnerCopy = {
 };
 
 const en: PartnerCopy = {
-  commissionTitle: "Debt & commissions",
+  commissions: "Commissions",
+  debtTitle: "Debt",
   rates: { default: "Default", stars: "Stars", premium: "Premium", gifts: "Gifts" },
   accrued: "Accrued",
   paid: "Paid",
   due: "To pay",
-  pay: "Pay / Send",
+  pay: "Pay",
   modalTitle: "Pay commission to StarPay",
   amount: "Exact amount",
   card: "StarPay card",
@@ -77,12 +79,13 @@ const en: PartnerCopy = {
 };
 
 const ru: PartnerCopy = {
-  commissionTitle: "Долг и комиссии",
+  commissions: "Комиссии",
+  debtTitle: "Долг",
   rates: { default: "Общая", stars: "Звезды", premium: "Premium", gifts: "Подарки" },
   accrued: "Начислено",
   paid: "Оплачено",
   due: "К оплате",
-  pay: "Оплатить / Отправить",
+  pay: "Оплатить",
   modalTitle: "Оплата комиссии StarPay",
   amount: "Точная сумма",
   card: "Карта StarPay",
@@ -129,12 +132,13 @@ const ru: PartnerCopy = {
 };
 
 const uz: PartnerCopy = {
-  commissionTitle: "Qarz va komissiyalar",
+  commissions: "Komissiyalar",
+  debtTitle: "Qarz",
   rates: { default: "Umumiy", stars: "Yulduzlar", premium: "Premium", gifts: "Sovg‘alar" },
   accrued: "Hisoblangan",
   paid: "To‘langan",
   due: "To‘lanishi kerak",
-  pay: "To‘lash / Yuborish",
+  pay: "To‘lash",
   modalTitle: "StarPay komissiyasini to‘lash",
   amount: "Aniq summa",
   card: "StarPay kartasi",

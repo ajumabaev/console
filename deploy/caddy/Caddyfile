@@ -86,7 +86,8 @@
 			health_timeout 8s
 			health_fails 3
 			fail_duration 5s
-			max_fails 3
+			# A browser closing /api/ops/events is not an upstream failure.
+			max_fails 0
 			flush_interval -1
 			transport http {
 				dial_timeout 5s

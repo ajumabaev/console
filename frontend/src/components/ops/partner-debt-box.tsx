@@ -51,8 +51,9 @@ export function PartnerDebtBox({
     : [];
 
   return (
+    <div className="flex flex-col gap-4">
     <section className="rounded-2xl bg-surface p-4 sm:p-5">
-      <h2 className="text-sm font-semibold text-ink">{copy.commissionTitle}</h2>
+      <h2 className="text-sm font-semibold text-ink">{copy.commissions}</h2>
       <dl className="mt-3 space-y-2 text-xs">
         {(["default", "stars", "premium", "gifts"] as const).map((key) => (
           <div key={key} className="flex justify-between gap-2">
@@ -60,7 +61,12 @@ export function PartnerDebtBox({
             <dd className="font-medium tabular-nums text-ink">{Number(commission[key])}%</dd>
           </div>
         ))}
-        <div className="flex justify-between gap-2 border-t border-border pt-2">
+      </dl>
+    </section>
+    <section className="rounded-2xl bg-surface p-4 sm:p-5">
+      <h2 className="text-sm font-semibold text-ink">{copy.debtTitle}</h2>
+      <dl className="mt-3 space-y-2 text-xs">
+        <div className="flex justify-between gap-2">
           <dt className="text-muted">{copy.accrued}</dt>
           <dd className="font-medium tabular-nums text-ink">{money(debt.accrued)}</dd>
         </div>
@@ -82,6 +88,7 @@ export function PartnerDebtBox({
           {copy.pay}
         </Button>
       )}
+    </section>
       {invoice ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
@@ -115,6 +122,6 @@ export function PartnerDebtBox({
           </div>
         </div>
       ) : null}
-    </section>
+    </div>
   );
 }
