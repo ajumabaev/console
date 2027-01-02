@@ -653,7 +653,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
                     "inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-medium transition-colors duration-200",
                     key === "bitz"
                       ? "cursor-not-allowed text-muted opacity-40"
-                      : scope === key || (scope !== "bitz" && scope !== "starpay" && key === fallback)
+                      : scope === "starpay" || ((scope === "all" || scope === null) && fallback === "starpay")
                         ? PROJECT_ACTIVE[key]
                         : "text-muted hover:text-ink",
                     locked && key !== "bitz" && "cursor-not-allowed",
