@@ -30,7 +30,7 @@ def _ops_user(phone: str, role: str) -> User:
     return user
 
 
-def _fake_ops_stream():
+def _fake_ops_stream(*_args, **_kwargs):
     return iter(['event: connected\ndata: {"ok": true}\n\n'])
 
 
