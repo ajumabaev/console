@@ -78,10 +78,10 @@ const ru: OpsCopy = {
   nav: { home: "Главная", orders: "Заказы", customers: "Клиенты", settings: "Настройки" },
   sidebar: { open: "Показать меню", close: "Скрыть меню", resize: "Изменить ширину меню" },
   stats: {
-    ordersToday: "Заказы сегодня",
-    revenueToday: "Выручка сегодня",
+    ordersToday: "Всего заказов",
+    revenueToday: "Выручка",
     inProgress: "В работе",
-    completedToday: "Завершено сегодня",
+    completedToday: "Завершенные заказы",
   },
   orders: {
     title: "Заказы",
@@ -184,10 +184,10 @@ const en: OpsCopy = {
   nav: { home: "Home", orders: "Orders", customers: "Clients", settings: "Settings" },
   sidebar: { open: "Show sidebar", close: "Hide sidebar", resize: "Resize sidebar" },
   stats: {
-    ordersToday: "Orders today",
-    revenueToday: "Revenue today",
+    ordersToday: "Total orders",
+    revenueToday: "Revenue",
     inProgress: "In progress",
-    completedToday: "Completed today",
+    completedToday: "Completed orders",
   },
   orders: { title: "Orders", empty: "No orders", search: "Search by number, client, or recipient", open: "Open" },
   customers: {
@@ -289,10 +289,10 @@ const uz: OpsCopy = {
     resize: "Menyu kengligini o‘zgartirish",
   },
   stats: {
-    ordersToday: "Bugungi buyurtmalar",
-    revenueToday: "Bugungi tushum",
+    ordersToday: "Jami buyurtmalar",
+    revenueToday: "Tushum",
     inProgress: "Jarayonda",
-    completedToday: "Bugun yakunlangan",
+    completedToday: "Yakunlangan buyurtmalar",
   },
   orders: { title: "Buyurtmalar", empty: "Buyurtma yo‘q", search: "Raqam, mijoz yoki oluvchi bo‘yicha qidirish", open: "Ochish" },
   customers: {

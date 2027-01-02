@@ -60,7 +60,6 @@ import {
   saveOpsNotify,
   addOpsCard,
   addOpsWallet,
-  removeOpsCard,
   removeOpsWallet,
   type OpsSettings,
   type OpsSettingsCard,
@@ -1458,145 +1457,6 @@ function TonWalletCard({
   );
 }
 
-type CardBrand = OpsSettingsCard["brand"];
-
-const EMPTY_CARD = { card_number: "", holder_first_name: "", holder_last_name: "", brand: "humo" as CardBrand };
-
-function BankCardsCard({
-  copy,
-  fields,
-  cards,
-  onAdd,
-  onRemove,
-}: {
-  copy: BotSettingsCopy;
-  fields: BotSettingsCopy["paymentsModal"];
-  cards: OpsSettingsCard[];
-  onAdd: (card: typeof EMPTY_CARD) => Promise<void>;
-  onRemove: (id: string) => Promise<void>;
-}) {
-  const [draft, setDraft] = useState(EMPTY_CARD);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [pendingRemove, setPendingRemove] = useState<string | null>(null);
-  const brandName = (brand: CardBrand) => (brand === "uzcard" ? copy.telegramAccounts.uzcard : copy.telegramAccounts.humo);
-
-  const submit = async () => {
-    const number = draft.card_number.replace(/\D/g, "");
-    const first = draft.holder_first_name.trim();
-    const last = draft.holder_last_name.trim();
-    const invalid =
-      number.length !== 16
-        ? fields.validation.cardNumberInvalid
-        : first.length < 2
-          ? fields.validation.holderFirstRequired
-          : last.length < 2
-            ? fields.validation.holderLastRequired
-            : "";
-    setError(invalid);
-    if (invalid || busy) return;
-    setBusy(true);
-    try {
-      await onAdd({ ...draft, card_number: number, holder_first_name: first, holder_last_name: last });
-      setDraft(EMPTY_CARD);
-    } catch {
-      return;
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <section className="flex min-w-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
-      <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">{copy.cards.title}</h2>
-      <ul className="mb-4 space-y-2">
-        {cards.length === 0 ? (
-          <li className="flex min-h-12 items-center rounded-2xl bg-inset px-3 py-3 text-sm text-muted">{copy.cards.empty}</li>
-        ) : (
-          cards.map((card) => (
-            <li key={card.id} className="flex min-h-12 items-center gap-3 rounded-2xl bg-inset px-3 py-3">
-              <span className="shrink-0 text-[11px] font-semibold text-ink">{brandName(card.brand)}</span>
-              <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums text-ink">
-                •••• {card.last4} · {card.holder_first_name} {card.holder_last_name}
-              </span>
-              <button type="button" className="shrink-0 text-xs font-medium text-danger" onClick={() => setPendingRemove(card.id)}>
-                {copy.cards.remove}
-              </button>
-            </li>
-          ))
-        )}
-      </ul>
-      <div className="space-y-2">
-        <div role="radiogroup" aria-label={fields.networkLabel} className="flex flex-wrap gap-2">
-          {(["humo", "uzcard"] as const).map((item) => (
-            <button
-              key={item}
-              type="button"
-              role="radio"
-              aria-checked={draft.brand === item}
-              className={cn(
-                "inline-flex min-h-10 items-center rounded-full px-3.5 text-sm font-medium transition-colors",
-                draft.brand === item ? "bg-accent text-on-accent" : "bg-inset text-muted hover:text-ink",
-              )}
-              onClick={() => setDraft({ ...draft, brand: item })}
-            >
-              {brandName(item)}
-            </button>
-          ))}
-        </div>
-        <input
-          inputMode="numeric"
-          autoComplete="off"
-          aria-label={fields.cardNumber}
-          placeholder={fields.cardNumber}
-          value={draft.card_number.replace(/(\d{4})(?=\d)/g, "$1 ")}
-          onChange={(event) => setDraft({ ...draft, card_number: event.target.value.replace(/\D/g, "").slice(0, 16) })}
-          className={fieldClass}
-        />
-        {(["holder_first_name", "holder_last_name"] as const).map((key) => {
-          const label = key === "holder_first_name" ? fields.holderFirstName : fields.holderLastName;
-          return (
-            <input
-              key={key}
-              autoComplete="off"
-              aria-label={label}
-              placeholder={label}
-              maxLength={64}
-              value={draft[key]}
-              onChange={(event) => setDraft({ ...draft, [key]: event.target.value })}
-              className={fieldClass}
-            />
-          );
-        })}
-        {error ? <p className="text-xs text-danger">{error}</p> : null}
-        <Button type="button" variant="outline" className="h-10 w-full rounded-full text-sm sm:w-fit" loading={busy} disabled={busy} onClick={() => void submit()}>
-          {copy.cards.add}
-        </Button>
-      </div>
-      <ConfirmModal
-        open={pendingRemove != null}
-        title={copy.cards.removeTitle}
-        description={copy.cards.removeBody}
-        confirmLabel={copy.wallet.confirm}
-        cancelLabel={copy.wallet.cancel}
-        danger={false}
-        loading={busy}
-        onConfirm={() => {
-          if (!pendingRemove || busy) return;
-          setBusy(true);
-          void onRemove(pendingRemove)
-            .then(() => setPendingRemove(null))
-            .catch(() => undefined)
-            .finally(() => setBusy(false));
-        }}
-        onClose={() => {
-          if (!busy) setPendingRemove(null);
-        }}
-      />
-    </section>
-  );
-}
-
 const EMPTY_MARKET: MarketSetup = {
   required: false,
   store_name: "",
@@ -1862,6 +1722,30 @@ export function BotSettingsPanel({
     }
   };
 
+  const onSaveOpsPayment = async (payload: PaymentMethodPayload) => {
+    const number = payload.card_number;
+    const current = cards[0];
+    const brand: "humo" | "uzcard" = number.startsWith("8600")
+      ? "uzcard"
+      : number.startsWith("9860")
+        ? "humo"
+        : current?.brand === "uzcard"
+          ? "uzcard"
+          : "humo";
+    setSavingPayment(true);
+    try {
+      const result = await addOpsCard({ ...payload, brand });
+      patchRememberedOpsSettings({ cards: result.cards });
+      setCards(result.cards);
+      showToast(copy.paymentsModal.saved, "success");
+    } catch (error: unknown) {
+      showToast(apiErrorMessage(error, copy.paymentsModal.saveFailed, partnerErrors), "error");
+      throw error instanceof Error ? error : new Error(String(error));
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
   const onSavePayment = async (payload: PaymentMethodPayload) => {
     setSavingPayment(true);
     try {
@@ -1952,54 +1836,36 @@ export function BotSettingsPanel({
     return (
       <div className="flex flex-col gap-4">
         <div className="grid min-w-0 grid-cols-1 items-start gap-4 sm:grid-cols-2">
-          {opsMode ? (
-            <BankCardsCard
-              copy={copy}
-              fields={copy.paymentsModal}
-              cards={cards}
-              onAdd={async (card) => {
-                try {
-                  const result = await addOpsCard(card);
-                  patchRememberedOpsSettings({ cards: result.cards });
-                  setCards(result.cards);
-                  showToast(copy.paymentsModal.saved, "success");
-                } catch (error: unknown) {
-                  showToast(apiErrorMessage(error, copy.paymentsModal.saveFailed, partnerErrors), "error");
-                  throw error;
-                }
-              }}
-              onRemove={async (id) => {
-                try {
-                  const result = await removeOpsCard(id);
-                  patchRememberedOpsSettings({ cards: result.cards });
-                  setCards(result.cards);
-                  showToast(copy.saved, "success");
-                } catch (error: unknown) {
-                  showToast(apiErrorMessage(error, copy.saveFailed, partnerErrors), "error");
-                  throw error;
-                }
-              }}
-            />
-          ) : (
           <PaymentMethodModal
             embedded
-            hideSave
-            submitSignal={saveSignal}
+            hideSave={!opsMode}
+            submitSignal={opsMode ? 0 : saveSignal}
+            knownCard={opsMode ? (cards[0]?.card_number ?? null) : undefined}
             onState={setPaymentForm}
             open
             mode="settings"
             copy={copy.paymentsModal}
-            initial={marketSetup.payment_method}
+            initial={
+              opsMode
+                ? cards[0]
+                  ? {
+                      last4: cards[0].last4,
+                      holder_first_name: cards[0].holder_first_name,
+                      holder_last_name: cards[0].holder_last_name,
+                      brand: cards[0].brand === "uzcard" ? "uzcard" : "humo",
+                    }
+                  : null
+                : marketSetup.payment_method
+            }
             submitting={savingPayment}
-            onSave={onSavePayment}
+            onSave={opsMode ? onSaveOpsPayment : onSavePayment}
             onClose={() => {}}
           />
-          )}
           <div className="flex min-w-0 flex-col gap-4">
           <NotifyTelegramModal
             embedded
-            hideSave
-            submitSignal={saveSignal}
+            hideSave={!opsMode}
+            submitSignal={opsMode ? 0 : saveSignal}
             onState={setNotifyForm}
             open
             copy={copy.notificationsModal}
@@ -2149,6 +2015,7 @@ export function BotSettingsPanel({
           />
           </div>
         </div>
+        {opsMode ? null : (
         <div className="flex justify-end max-sm:block">
           <Button
             type="button"
@@ -2161,6 +2028,7 @@ export function BotSettingsPanel({
             {copy.save}
           </Button>
         </div>
+        )}
       </div>
     );
   }

@@ -54,9 +54,9 @@ export function PartnerDebtBox({
     <div className="flex flex-col gap-4">
     <section className="rounded-2xl bg-surface p-4 sm:p-5">
       <h2 className="text-sm font-semibold text-ink">{copy.commissions}</h2>
-      <dl className="mt-3 space-y-2 text-xs">
-        {(["default", "stars", "premium", "gifts"] as const).map((key) => (
-          <div key={key} className="flex justify-between gap-2">
+      <dl className="mt-3 divide-y divide-border text-xs">
+        {(["stars", "premium", "gifts"] as const).map((key) => (
+          <div key={key} className="flex justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
             <dt className="text-muted">{copy.rates[key]}</dt>
             <dd className="font-medium tabular-nums text-ink">{Number(commission[key])}%</dd>
           </div>
@@ -65,18 +65,20 @@ export function PartnerDebtBox({
     </section>
     <section className="rounded-2xl bg-surface p-4 sm:p-5">
       <h2 className="text-sm font-semibold text-ink">{copy.debtTitle}</h2>
-      <dl className="mt-3 space-y-2 text-xs">
-        <div className="flex justify-between gap-2">
+      <dl className="mt-3 divide-y divide-border text-xs">
+        <div className="flex justify-between gap-2 py-2.5 first:pt-0">
           <dt className="text-muted">{copy.accrued}</dt>
           <dd className="font-medium tabular-nums text-ink">{money(debt.accrued)}</dd>
         </div>
-        <div className="flex justify-between gap-2">
+        <div className="flex justify-between gap-2 py-2.5">
           <dt className="text-muted">{copy.paid}</dt>
           <dd className="font-medium tabular-nums text-ink">{money(debt.paid)}</dd>
         </div>
+        <div className="flex items-end justify-between gap-2 py-2.5 last:pb-0">
+          <dt className="text-muted">{copy.due}</dt>
+          <dd className="text-lg font-semibold tabular-nums tracking-tight text-ink">{money(debt.due)}</dd>
+        </div>
       </dl>
-      <p className="mt-3 text-xs text-muted">{copy.due}</p>
-      <p className="text-2xl font-semibold tabular-nums tracking-tight text-ink">{money(debt.due)}</p>
       {readOnly ? null : (
         <Button
           type="button"

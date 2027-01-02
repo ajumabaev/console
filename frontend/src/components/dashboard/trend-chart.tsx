@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { cn } from "@/lib/cn";
 import {
@@ -188,6 +188,18 @@ export function TrendChart({
 }: TrendChartProps) {
   const reactId = useId();
   const fillId = `trend-fill-${reactId.replace(/:/g, "")}`;
+  const axisRef = useRef<HTMLDivElement>(null);
+  const [axisWidth, setAxisWidth] = useState(0);
+
+  useEffect(() => {
+    const node = axisRef.current;
+    if (!node) return;
+    const measure = () => setAxisWidth(node.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   const series = useMemo(() => {
     const safeValues =
@@ -202,9 +214,12 @@ export function TrendChart({
   }, [labels.length, values]);
 
   const xTicks = useMemo(() => {
-    const indices = pickChartAxisTickIndices(labels, MAX_X_TICKS);
+    const sample = formatChartAxisTicks(labels, labels.length ? [0] : [], locale ?? "en")[0]?.label ?? "";
+    const labelWidth = Math.max(64, sample.length * 7 + 18);
+    const fit = axisWidth > 0 ? Math.max(2, Math.floor(axisWidth / labelWidth)) : MAX_X_TICKS;
+    const indices = pickChartAxisTickIndices(labels, Math.min(MAX_X_TICKS, fit));
     return formatChartAxisTicks(labels, indices, locale ?? "en");
-  }, [labels, locale]);
+  }, [axisWidth, labels, locale]);
 
   const chart = useMemo(() => {
     const width = 640;
@@ -358,7 +373,7 @@ export function TrendChart({
         ) : null}
       </div>
 
-      <div className="relative mt-2 h-5 w-full min-w-0 overflow-hidden">
+      <div ref={axisRef} className="relative mt-2 h-5 w-full min-w-0 overflow-hidden">
         {xTicks.map((tick) => {
           const left =
             series.length <= 1
@@ -374,7 +389,7 @@ export function TrendChart({
             <span
               key={`${tick.raw}-${tick.index}`}
               className={cn(
-                "absolute top-0 max-w-[4.75rem] truncate text-[10px] font-medium text-muted sm:max-w-[5.5rem] sm:text-xs",
+                "absolute top-0 whitespace-nowrap text-[10px] font-medium text-muted sm:text-xs",
                 isFirst && isLast && "-translate-x-1/2 text-center",
                 isFirst && !isLast && "translate-x-0 text-left",
                 isLast && !isFirst && "-translate-x-full text-right",

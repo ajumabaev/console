@@ -181,7 +181,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
   const role: OpsRole = me.data?.ops_role ?? "";
   const accountFrozen = me.data?.account_status === "frozen";
   const eventsLive = useOpsEvents(role === "owner" || role === "starpay");
-  const showSwitcher = role === "owner";
+  const canSwitchProject = role === "owner";
   const [fallback, setFallback] = useState<OpsProject>("starpay");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(SIDEBAR_DEFAULT_WIDTH);
@@ -609,6 +609,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
         }
       >
         <div className="min-h-0 min-w-0 flex-1 overflow-x-clip overflow-y-auto">
+        <div className="mx-auto w-full min-w-0 max-w-[1152px]">
         <header className="z-30 bg-canvas">
           <div className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
@@ -628,46 +629,41 @@ export function OpsShell({ children }: { children: ReactNode }) {
             </div>
             <div className="flex min-w-0 items-center justify-end gap-2">
               {detailActions ? <div className="hidden items-center gap-2 lg:flex">{detailActions}</div> : null}
-            {showSwitcher ? (
-              <div
-                className={cn(
-                  "flex shrink-0 gap-1 rounded-full bg-surface p-1",
-                  projectLocked && "opacity-80",
-                )}
-                aria-disabled={projectLocked}
-              >
-                {(["starpay", "bitz"] as const).map((key) => {
-                  const unavailable = key === "bitz";
-                  return (
-                  <button
-                    key={key}
-                    type="button"
-                    disabled={projectLocked || unavailable}
-                    aria-disabled={unavailable || projectLocked}
-                    onClick={() => {
-                      if (unavailable) return;
-                      choose(key);
-                    }}
-                    className={cn(
-                      "inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-medium transition-colors duration-200",
-                      unavailable
-                        ? "cursor-not-allowed text-muted opacity-40"
-                        : scope === key
-                          ? PROJECT_ACTIVE[key]
-                          : "text-muted hover:text-ink",
-                      projectLocked && !unavailable && "cursor-not-allowed",
-                    )}
-                  >
-                    {copy.projects[key]}
-                  </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="shrink-0 text-sm font-medium">
-                {copy.projects[scope === "bitz" ? "bitz" : scope === "starpay" ? "starpay" : fallback]}
-              </p>
-            )}
+            <div
+              className={cn(
+                "flex shrink-0 gap-1 rounded-full bg-surface p-1",
+                projectLocked && "opacity-80",
+              )}
+              aria-disabled={projectLocked || !canSwitchProject}
+            >
+              {(["starpay", "bitz"] as const).map((key) => {
+                const unavailable = key === "bitz" || !canSwitchProject && key !== scope;
+                const locked = projectLocked || !canSwitchProject;
+                return (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={locked || key === "bitz"}
+                  aria-disabled={unavailable || locked}
+                  onClick={() => {
+                    if (key === "bitz" || !canSwitchProject) return;
+                    choose(key);
+                  }}
+                  className={cn(
+                    "inline-flex min-h-9 items-center rounded-full px-3.5 text-sm font-medium transition-colors duration-200",
+                    key === "bitz"
+                      ? "cursor-not-allowed text-muted opacity-40"
+                      : scope === key || (scope !== "bitz" && scope !== "starpay" && key === fallback)
+                        ? PROJECT_ACTIVE[key]
+                        : "text-muted hover:text-ink",
+                    locked && key !== "bitz" && "cursor-not-allowed",
+                  )}
+                >
+                  {copy.projects[key]}
+                </button>
+                );
+              })}
+            </div>
             </div>
           </div>
         </header>
@@ -677,6 +673,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
           ) : null}
           {children}
         </main>
+        </div>
         </div>
       </div>
     </div>
