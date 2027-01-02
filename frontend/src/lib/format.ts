@@ -201,9 +201,8 @@ export function formatChartAxisLabel(
 }
 
 /**
- * Choose up to `maxTicks` indices evenly along the series (first…last).
- * Positions stay uniform in plot space — never bucket-by-month (that left
- * uneven gaps and duplicate month labels).
+ * Indices with a constant stride, the same rule as Python range(0, n, step).
+ * Rounding each tick onto the series left neighbors like 29 дек. and 30 дек.
  */
 export function pickChartAxisTickIndices(
   labels: readonly string[],
@@ -211,8 +210,13 @@ export function pickChartAxisTickIndices(
 ): number[] {
   const n = labels.length;
   if (n <= 0) return [];
-  if (n <= maxTicks) return Array.from({ length: n }, (_, i) => i);
-  return evenlyPickIndices(n, maxTicks);
+  const budget = Math.max(1, Math.floor(maxTicks));
+  if (n <= budget) return Array.from({ length: n }, (_, i) => i);
+  let step = Math.ceil(n / budget);
+  while (Math.ceil(n / step) > budget) step += 1;
+  const indices: number[] = [];
+  for (let index = 0; index < n; index += step) indices.push(index);
+  return indices;
 }
 
 /**
@@ -242,19 +246,6 @@ export function formatChartAxisTicks(
     ticks = attempt("day");
   }
   return ticks;
-}
-
-/** Evenly spaced indices in `0 … n-1`, always including endpoints. */
-function evenlyPickIndices(n: number, maxTicks: number): number[] {
-  if (n <= 0) return [];
-  if (n <= maxTicks) return Array.from({ length: n }, (_, i) => i);
-  const out: number[] = [];
-  const last = n - 1;
-  for (let t = 0; t < maxTicks; t += 1) {
-    const i = Math.round((t / (maxTicks - 1)) * last);
-    if (out[out.length - 1] !== i) out.push(i);
-  }
-  return out;
 }
 
 /** Replace `{date}` in copy templates. */
