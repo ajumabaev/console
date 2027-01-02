@@ -24,7 +24,7 @@ Schedule daily `pg_dump` to off-box storage (S3 / B2). Target RPO: 24h.
 Named volume `backend_media`. Snapshot with:
 
 ```bash
-docker run --rm -v storebox_backend_media:/data -v "$PWD":/backup alpine \
+docker run --rm -v console_backend_media:/data -v "$PWD":/backup alpine \
   tar czf /backup/media-$(date +%Y%m%d).tgz -C /data .
 ```
 

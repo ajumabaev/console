@@ -1,8 +1,8 @@
 #!/bin/bash
-# Generate /opt/apps/storebox/.env for production (idempotent if file exists).
+# Generate /opt/apps/console/.env for production (idempotent if file exists).
 set -euo pipefail
 
-APP_DIR="${APP_DIR:-/opt/apps/storebox}"
+APP_DIR="${APP_DIR:-/opt/apps/console}"
 ENV_FILE="${APP_DIR}/.env"
 
 if [[ -f "$ENV_FILE" ]]; then
@@ -23,9 +23,9 @@ mkdir -p "$APP_DIR"
 umask 077
 cat >"$ENV_FILE" <<EOF
 ENVIRONMENT=production
-PUBLIC_ORIGIN=https://storebox.com.uz
-WEBHOOK_BASE_URL=https://storebox.com.uz
-STOREFRONT_BASE_DOMAIN=storebox.com.uz
+PUBLIC_ORIGIN=https://console.jumabaev.com
+WEBHOOK_BASE_URL=https://console.jumabaev.com
+STOREFRONT_BASE_DOMAIN=console.jumabaev.com
 SECRET_KEY=${SECRET_KEY}
 INTERNAL_SERVICE_TOKEN=${INTERNAL_SERVICE_TOKEN}
 FERNET_KEY=${FERNET_KEY}

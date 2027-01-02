@@ -1,4 +1,4 @@
-name: storebox
+name: console
 
 services:
   db:
@@ -34,7 +34,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG && redis-cli -a \"$$REDIS_PASSWORD\" SET storebox:health:ping 1 EX 10",
+          "redis-cli -a \"$$REDIS_PASSWORD\" ping | grep -q PONG && redis-cli -a \"$$REDIS_PASSWORD\" SET console:health:ping 1 EX 10",
         ]
       interval: 10s
       timeout: 5s
@@ -46,7 +46,7 @@ services:
       - no-new-privileges:true
 
   backend:
-    image: ${STOREBOX_BACKEND_IMAGE:-storebox-backend:local}
+    image: ${CONSOLE_BACKEND_IMAGE:-console-backend:local}
     build:
       context: ./backend
     # env_file feeds backend/celery only (never frontend). USMS_* stay server-side.
@@ -94,6 +94,7 @@ services:
         condition: service_healthy
     volumes:
       - backend_media:/app/media
+      - ./.env:/var/lib/console/host.env:ro
       - ./.env:/var/lib/storebox/host.env:ro
     # Migrations run as a one-shot deploy step (`npm run migrate`), not on every web boot.
     command: >
@@ -119,7 +120,7 @@ services:
       - no-new-privileges:true
 
   celery_worker:
-    image: ${STOREBOX_BACKEND_IMAGE:-storebox-backend:local}
+    image: ${CONSOLE_BACKEND_IMAGE:-console-backend:local}
     build:
       context: ./backend
     env_file:
@@ -133,6 +134,7 @@ services:
         condition: service_healthy
     volumes:
       - backend_media:/app/media
+      - ./.env:/var/lib/console/host.env:ro
       - ./.env:/var/lib/storebox/host.env:ro
     command: >
       python /app/scripts/inject_host_env.py
@@ -144,7 +146,7 @@ services:
       - no-new-privileges:true
 
   celery_beat:
-    image: ${STOREBOX_BACKEND_IMAGE:-storebox-backend:local}
+    image: ${CONSOLE_BACKEND_IMAGE:-console-backend:local}
     build:
       context: ./backend
     env_file:
@@ -157,6 +159,7 @@ services:
       redis:
         condition: service_healthy
     volumes:
+      - ./.env:/var/lib/console/host.env:ro
       - ./.env:/var/lib/storebox/host.env:ro
     command: >
       python /app/scripts/inject_host_env.py
@@ -168,7 +171,7 @@ services:
       - no-new-privileges:true
 
   frontend:
-    image: ${STOREBOX_FRONTEND_IMAGE:-storebox-frontend:local}
+    image: ${CONSOLE_FRONTEND_IMAGE:-console-frontend:local}
     build:
       context: ./frontend
       # Build args: public only. Never ARG USMS_* / SECRET_KEY / DB / Redis.

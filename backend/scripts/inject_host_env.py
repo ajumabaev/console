@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 
 _ENV_PATHS = (
+    Path("/var/lib/console/host.env"),
+    Path("/run/secrets/console.env"),
     Path("/var/lib/storebox/host.env"),
     Path("/run/secrets/storebox.env"),
     Path("/app/.env"),

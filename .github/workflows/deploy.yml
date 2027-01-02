@@ -66,7 +66,7 @@ jobs:
             origin="${PUBLIC_ORIGIN_VAR:-}"
           fi
           if [ -z "$origin" ]; then
-            origin="https://storebox.com.uz"
+            origin="https://console.jumabaev.com"
             echo "::warning::PUBLIC_ORIGIN not set; using ${origin}"
           fi
           origin="$(printf '%s' "$origin" | tr -d '\r' | xargs)"
@@ -108,7 +108,7 @@ jobs:
           VPS_APP_PATH: ${{ secrets.VPS_APP_PATH }}
         run: |
           set -euo pipefail
-          APP_DIR="${VPS_APP_PATH:-/opt/apps/storebox}"
+          APP_DIR="${VPS_APP_PATH:-/opt/apps/console}"
           cd "$APP_DIR" || { echo "App directory not found: $APP_DIR"; exit 1; }
 
           # Refresh compose/scripts from the checked-out workspace when runner
@@ -139,8 +139,8 @@ jobs:
               "$WORKSPACE"/ "$APP_DIR"/
           fi
 
-          export STOREBOX_BACKEND_IMAGE="ghcr.io/${IMAGE_OWNER}/console-backend:${IMAGE_TAG}"
-          export STOREBOX_FRONTEND_IMAGE="ghcr.io/${IMAGE_OWNER}/console-frontend:${IMAGE_TAG}"
+          export CONSOLE_BACKEND_IMAGE="ghcr.io/${IMAGE_OWNER}/console-backend:${IMAGE_TAG}"
+          export CONSOLE_FRONTEND_IMAGE="ghcr.io/${IMAGE_OWNER}/console-frontend:${IMAGE_TAG}"
 
           echo "[deploy] GHCR login as ${GHCR_USER}"
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
@@ -148,16 +148,16 @@ jobs:
           # shellcheck disable=SC1091
           source "${GITHUB_WORKSPACE}/scripts/docker-pull-retry.sh"
 
-          echo "[deploy] Pull backend  → ${STOREBOX_BACKEND_IMAGE}"
-          docker_pull_retry "$STOREBOX_BACKEND_IMAGE"
-          echo "[deploy] Pull frontend → ${STOREBOX_FRONTEND_IMAGE}"
-          docker_pull_retry "$STOREBOX_FRONTEND_IMAGE"
+          echo "[deploy] Pull backend  → ${CONSOLE_BACKEND_IMAGE}"
+          docker_pull_retry "$CONSOLE_BACKEND_IMAGE"
+          echo "[deploy] Pull frontend → ${CONSOLE_FRONTEND_IMAGE}"
+          docker_pull_retry "$CONSOLE_FRONTEND_IMAGE"
           docker logout ghcr.io >/dev/null 2>&1 || true
 
           mkdir -p deploy
           printf '%s\n' \
-            "STOREBOX_BACKEND_IMAGE=${STOREBOX_BACKEND_IMAGE}" \
-            "STOREBOX_FRONTEND_IMAGE=${STOREBOX_FRONTEND_IMAGE}" \
+            "CONSOLE_BACKEND_IMAGE=${CONSOLE_BACKEND_IMAGE}" \
+            "CONSOLE_FRONTEND_IMAGE=${CONSOLE_FRONTEND_IMAGE}" \
             "STATIC_ASSET_VERSION=${IMAGE_TAG}" \
             > deploy/images.env
 

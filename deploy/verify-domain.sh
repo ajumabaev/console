@@ -1,6 +1,6 @@
 #!/bin/bash
 set -eu
-docker exec caddy-proxy wget -qO- --header "Host: console.jumabaev.com" http://storebox-caddy/ | grep -o "<title>[^<]*</title>"
+docker exec caddy-proxy wget -qO- --header "Host: console.jumabaev.com" http://console-caddy/ | grep -o "<title>[^<]*</title>"
 echo
 curl -skI --max-time 20 https://console.jumabaev.com | head -8
 echo "---trace---"
@@ -10,4 +10,4 @@ u = User.objects.filter(analytics_events__event_type="session_start").distinct()
 d = get_customer(u.id)
 print("sessions", len(d["sessions"]), "activity", len(d["activity"]))
 print("device", d["sessions"][0]["device_label"] if d["sessions"] else "-")'
-docker inspect -f "{{.Name}} {{.State.Health.Status}}" starpay-backend-1 bitz-backend-1 storebox-backend-1
+docker inspect -f "{{.Name}} {{.State.Health.Status}}" starpay-backend-1 bitz-backend-1 console-backend-1

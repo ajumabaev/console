@@ -2,7 +2,7 @@
 # Origin uses internal TLS; set Cloudflare SSL/TLS mode to Full (not Flexible).
 # Clients see Cloudflare certs; CF↔origin uses this cert (Full accepts it).
 
-console.jumabaev.com, storebox.com.uz, *.storebox.com.uz {
+console.jumabaev.com {
 	tls internal
 
 	header {
@@ -11,7 +11,7 @@ console.jumabaev.com, storebox.com.uz, *.storebox.com.uz {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
 	}
 
-	reverse_proxy storebox-caddy:80 {
+	reverse_proxy console-caddy:80 {
 		flush_interval -1
 		header_up Host {host}
 		header_up X-Real-IP {http.request.header.CF-Connecting-IP}

@@ -11,6 +11,7 @@ services:
     # Dev still auto-migrates for convenience; prod/web entrypoint does not.
     volumes:
       - ./backend:/app
+      - ./.env:/var/lib/console/host.env:ro
       - ./.env:/var/lib/storebox/host.env:ro
     ports:
       - "8000:8000"
@@ -21,6 +22,7 @@ services:
     volumes:
       - ./backend:/app
       - backend_media:/app/media
+      - ./.env:/var/lib/console/host.env:ro
       - ./.env:/var/lib/storebox/host.env:ro
 
   celery_beat:
@@ -28,10 +30,11 @@ services:
       ENVIRONMENT: development
     volumes:
       - ./backend:/app
+      - ./.env:/var/lib/console/host.env:ro
       - ./.env:/var/lib/storebox/host.env:ro
 
   frontend:
-    image: storebox-frontend:dev
+    image: console-frontend:dev
     build:
       target: dev
     # Forward SIGTERM so Next can flush manifests before Docker SIGKILL.

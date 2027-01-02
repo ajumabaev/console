@@ -5,6 +5,8 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 _HOST_ENV_PATHS = (
+    Path("/var/lib/console/host.env"),
+    Path("/run/secrets/console.env"),
     Path("/var/lib/storebox/host.env"),
     Path("/run/secrets/storebox.env"),
     Path("/app/.env"),

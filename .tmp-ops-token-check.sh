@@ -34,7 +34,7 @@ pairs = [
     ("starpay OPS_INTERNAL_TOKEN", *env_len("starpay-backend-1", "OPS_INTERNAL_TOKEN")),
     ("starpay INTERNAL_SERVICE_TOKEN", *env_len("starpay-backend-1", "INTERNAL_SERVICE_TOKEN")),
     ("starpay file", *file_info("starpay-backend-1", "/app/ops_internal_token")),
-    ("console STARPAY_OPS_TOKEN", *env_len("storebox-backend-1", "STARPAY_OPS_TOKEN")),
+    ("console STARPAY_OPS_TOKEN", *env_len("console-backend-1", "STARPAY_OPS_TOKEN")),
 ]
 for name, digest_value, length in pairs:
     print(f"{name}: hash={digest_value} len={length}")

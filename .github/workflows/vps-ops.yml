@@ -9,7 +9,7 @@ on:
         required: false
         default: ""
       prune_local_images:
-        description: "Remove unused storebox-*:local images"
+        description: "Remove unused console-*:local images"
         type: boolean
         default: true
       recreate_backend:
@@ -49,7 +49,7 @@ on:
         type: boolean
         default: false
       install_disk_cron:
-        description: "Install /etc/cron.d/storebox-disk (daily 04:15 UTC maintenance)"
+        description: "Install /etc/cron.d/console-disk (daily 04:15 UTC maintenance)"
         type: boolean
         default: false
 
@@ -68,17 +68,17 @@ jobs:
         if: ${{ inputs.install_disk_cron }}
         run: |
           set -euo pipefail
-          cd /opt/apps/storebox
+          cd /opt/apps/console
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/vps-disk-maintenance.sh" deploy/vps-disk-maintenance.sh
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/install-vps-disk-cron.sh" deploy/install-vps-disk-cron.sh
-          bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
+          bash deploy/install-vps-disk-cron.sh /opt/apps/console
           bash deploy/vps-disk-maintenance.sh | tail -5
 
       - name: Recover stack (Redis MISCONF / disk / deploy runner)
         if: ${{ inputs.recover_stack }}
         run: |
           set -euo pipefail
-          cd /opt/apps/storebox
+          cd /opt/apps/console
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/recover-vps-stack.sh" deploy/recover-vps-stack.sh
           bash deploy/recover-vps-stack.sh
 
@@ -107,7 +107,7 @@ jobs:
           ALLOW_PROMOTE: ${{ inputs.platform_admin_allow_promote && '1' || '' }}
         run: |
           set -euo pipefail
-          cd /opt/apps/storebox
+          cd /opt/apps/console
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/bootstrap-platform-admin.sh" deploy/bootstrap-platform-admin.sh
           bash deploy/bootstrap-platform-admin.sh
 
@@ -119,26 +119,26 @@ jobs:
           STORE_NAME: ${{ inputs.store_owner_name }}
         run: |
           set -euo pipefail
-          cd /opt/apps/storebox
+          cd /opt/apps/console
           install -m 0755 "${GITHUB_WORKSPACE}/deploy/bootstrap-store-owner.sh" deploy/bootstrap-store-owner.sh
           bash deploy/bootstrap-store-owner.sh
 
       - name: Verify GHCR-only running stack
         run: |
           set -euo pipefail
-          cd /opt/apps/storebox
+          cd /opt/apps/console
           cat deploy/images.env
-          grep -q '^STOREBOX_BACKEND_IMAGE=ghcr.io/' deploy/images.env
-          grep -q '^STOREBOX_FRONTEND_IMAGE=ghcr.io/' deploy/images.env
-          docker inspect storebox-backend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
-          docker inspect storebox-frontend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
+          grep -q '^CONSOLE_BACKEND_IMAGE=ghcr.io/' deploy/images.env
+          grep -q '^CONSOLE_FRONTEND_IMAGE=ghcr.io/' deploy/images.env
+          docker inspect console-backend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
+          docker inspect console-frontend-1 --format '{{.Config.Image}}' | grep -q '^ghcr.io/'
           echo GHCR_OK
 
       - name: Recreate backend after .env change
         if: ${{ inputs.recreate_backend }}
         run: |
           set -euo pipefail
-          cd /opt/apps/storebox
+          cd /opt/apps/console
           docker compose --env-file .env --env-file deploy/images.env \
             -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
             up -d --force-recreate --no-deps backend celery_worker celery_beat
@@ -158,7 +158,7 @@ jobs:
         if: ${{ inputs.yandex_smoke }}
         run: |
           set -euo pipefail
-          cd /opt/apps/storebox
+          cd /opt/apps/console
           docker compose --env-file .env --env-file deploy/images.env \
             -f docker-compose.yml -f docker-compose.prod.yml -f docker-compose.proxy.yml \
             exec -T backend python - <<'PY'
@@ -191,7 +191,7 @@ jobs:
           print("YANDEX_SMOKE_OK")
           PY
 
-      - name: Prune local storebox images
+      - name: Prune local console images
         if: ${{ inputs.prune_local_images }}
         run: |
           set -euo pipefail
@@ -199,12 +199,12 @@ jobs:
             name="${line%% *}"
             id="${line##* }"
             case "$name" in
-              storebox-backend:local|storebox-frontend:local)
+              console-backend:local|console-frontend:local)
                 echo "[prune] $name ($id)"
                 docker rmi "$id" 2>/dev/null || docker image rm -f "$name" 2>/dev/null || true
                 ;;
             esac
           done
           docker image prune -f >/dev/null || true
-          docker images --format '{{.Repository}}:{{.Tag}}' | grep storebox || echo '(no storebox tags left besides running digests)'
+          docker images --format '{{.Repository}}:{{.Tag}}' | grep console || echo '(no console tags left besides running digests)'
           echo PRUNE_OK

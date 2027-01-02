@@ -1,8 +1,8 @@
-# Merged on VPS with prod. Parent caddy-proxy: import common_proxy storebox-caddy
+# Merged on VPS with prod. Parent caddy-proxy: import common_proxy console-caddy
 # Base compose keeps caddy on `edge` (backend/frontend). This file ADDS web-proxy.
 services:
   caddy:
-    container_name: storebox-caddy
+    container_name: console-caddy
     ports: !reset []
     expose:
       - "80"

@@ -1,6 +1,6 @@
 # Console VPS (MVPS)
 
-Host: `86.107.197.220` (Ubuntu). App path: `/opt/apps/storebox`.
+Host: `86.107.197.220` (Ubuntu). App path: `/opt/apps/console`.
 Edge proxy: `/opt/caddy-proxy` (multi-app). Docker network: `web-proxy`.
 
 ## SSH
@@ -24,7 +24,7 @@ Symptoms: logs `MISCONF Redis ... unable to persist`, Postgres `not yet acceptin
 On the VPS (SSH or MVPS console):
 
 ```bash
-cd /opt/apps/storebox
+cd /opt/apps/console
 bash deploy/recover-vps-stack.sh   # after pull; or run commands inside the script
 ```
 
@@ -47,16 +47,16 @@ After merge: **Actions → VPS ops** → `recover_stack` + `recreate_backend`.
 
 Daily **04:15 UTC**: truncate large docker logs, vacuum journal, and **prune unused images** when disk ≥70% or on Sundays.
 
-`/opt/apps/storebox` is **not a git clone** on prod — `deploy/` is rsync’d from GitHub Actions on each deploy.
+`/opt/apps/console` is **not a git clone** on prod — `deploy/` is rsync’d from GitHub Actions on each deploy.
 
 **One-time install** (SSH root, after deploy syncs scripts):
 
 ```bash
-cd /opt/apps/storebox
+cd /opt/apps/console
 # Root → /etc/cron.d + /var/log/... ; runner user → crontab + logs/disk-maintenance.log
-bash deploy/install-vps-disk-cron.sh /opt/apps/storebox
+bash deploy/install-vps-disk-cron.sh /opt/apps/console
 bash deploy/vps-disk-maintenance.sh
-tail /opt/apps/storebox/logs/disk-maintenance.log 2>/dev/null || tail /var/log/storebox-disk-maintenance.log
+tail /opt/apps/console/logs/disk-maintenance.log 2>/dev/null || tail /var/log/console-disk-maintenance.log
 ```
 
 Or **Actions → VPS ops** → `install_disk_cron` (after workflow is on `main`).
@@ -99,9 +99,9 @@ docker compose up -d
 Manual:
 
 ```bash
-cd /opt/apps/storebox
+cd /opt/apps/console
 export GHCR_USER=... GHCR_TOKEN=...   # or docker login ghcr.io
-# ensure deploy/images.env has STOREBOX_*_IMAGE
+# ensure deploy/images.env has CONSOLE_*_IMAGE
 bash scripts/vps-deploy.sh
 ```
 

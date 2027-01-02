@@ -2,7 +2,7 @@
 # Install GitHub Actions runner as non-root user `actions`.
 set -euo pipefail
 TOKEN="${1:?registration token required}"
-RUNNER_DIR=/opt/actions-runner
+RUNNER_DIR=/opt/actions-runner-console
 USER_NAME=actions
 
 if ! id "$USER_NAME" >/dev/null 2>&1; then
@@ -25,7 +25,7 @@ if [[ -f "$RUNNER_DIR/.runner" ]]; then
   su -s /bin/bash "$USER_NAME" -c "cd '$RUNNER_DIR' && ./config.sh remove --token '$TOKEN'" || true
 fi
 
-su -s /bin/bash "$USER_NAME" -c "cd '$RUNNER_DIR' && ./config.sh --url https://github.com/ajumabaev/storebox --token '$TOKEN' --name storebox-vps --labels vps --work _work --unattended --replace"
+su -s /bin/bash "$USER_NAME" -c "cd '$RUNNER_DIR' && ./config.sh --url https://github.com/ajumabaev/console --token '$TOKEN' --name console-vps --labels vps --work _work --unattended --replace"
 
 # Install service as root, run as actions user
 cd "$RUNNER_DIR"

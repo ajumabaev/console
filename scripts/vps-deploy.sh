@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pull pre-built GHCR images and restart Console on VPS (no docker build on server).
-# Always merges proxy overlay (container_name storebox-caddy → web-proxy).
+# Always merges proxy overlay (container_name console-caddy → web-proxy).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -26,8 +26,8 @@ require_var() {
   fi
 }
 
-require_var STOREBOX_BACKEND_IMAGE
-require_var STOREBOX_FRONTEND_IMAGE
+require_var CONSOLE_BACKEND_IMAGE
+require_var CONSOLE_FRONTEND_IMAGE
 
 require_ghcr() {
   local name="$1"
@@ -38,11 +38,11 @@ require_ghcr() {
     exit 1
   fi
 }
-require_ghcr STOREBOX_BACKEND_IMAGE
-require_ghcr STOREBOX_FRONTEND_IMAGE
+require_ghcr CONSOLE_BACKEND_IMAGE
+require_ghcr CONSOLE_FRONTEND_IMAGE
 
-echo "[vps-deploy] Backend  → ${STOREBOX_BACKEND_IMAGE}"
-echo "[vps-deploy] Frontend → ${STOREBOX_FRONTEND_IMAGE}"
+echo "[vps-deploy] Backend  → ${CONSOLE_BACKEND_IMAGE}"
+echo "[vps-deploy] Frontend → ${CONSOLE_FRONTEND_IMAGE}"
 
 if [[ -n "${GHCR_TOKEN:-}" && -n "${GHCR_USER:-}" ]]; then
   echo "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin
@@ -78,8 +78,8 @@ if [[ "${VPS_DEPLOY_SKIP_PULL:-}" == "1" ]]; then
   echo "[vps-deploy] Using local app images only (--pull never)"
   dc up -d --no-build --pull never --wait
 else
-  docker_pull_retry "${STOREBOX_BACKEND_IMAGE}"
-  docker_pull_retry "${STOREBOX_FRONTEND_IMAGE}"
+  docker_pull_retry "${CONSOLE_BACKEND_IMAGE}"
+  docker_pull_retry "${CONSOLE_FRONTEND_IMAGE}"
   dc up -d --no-build --wait
 fi
 
@@ -88,8 +88,8 @@ BACKEND_CID="$(dc ps -q backend | head -1)"
 if [[ -n "${BACKEND_CID}" ]]; then
   APP_NET="$(docker inspect "${BACKEND_CID}" --format '{{range $k,$v := .NetworkSettings.Networks}}{{println $k}}{{end}}' | grep -v '^web-proxy$' | head -1 || true)"
   if [[ -n "${APP_NET}" ]]; then
-    echo "[vps-deploy] ensure storebox-caddy on ${APP_NET}"
-    docker network connect "${APP_NET}" storebox-caddy 2>/dev/null || true
+    echo "[vps-deploy] ensure console-caddy on ${APP_NET}"
+    docker network connect "${APP_NET}" console-caddy 2>/dev/null || true
   fi
 fi
 

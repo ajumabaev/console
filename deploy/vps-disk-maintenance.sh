@@ -3,7 +3,7 @@
 # Installed via deploy/install-vps-disk-cron.sh (daily 04:15 UTC).
 set -uo pipefail
 
-LOG_TAG="storebox-disk"
+LOG_TAG="console-disk"
 ts() { date -Is 2>/dev/null || date; }
 
 log() { echo "[$(ts)] $*"; }
