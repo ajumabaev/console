@@ -44,6 +44,7 @@ class AuthOtpFlowTests(SimpleTestCase):
     def test_reset_token_device_binding(self) -> None:
         user = MagicMock()
         user.id = 7
+        user.is_partner = False
 
         with patch("apps.core.password_otp.get_redis", return_value=self.fake):
             with patch("apps.core.otp_session.get_redis", return_value=self.fake):
