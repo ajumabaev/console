@@ -92,7 +92,7 @@ docker compose up -d
 
 ## Deploy (NikoVella-style)
 
-1. GitHub Actions `deploy.yml` builds/pushes `ghcr.io/<owner>/storebox-backend` + `storebox-frontend`.
+1. GitHub Actions `deploy.yml` builds/pushes `ghcr.io/<owner>/console-backend` + `console-frontend`.
 2. Self-hosted runner label `vps` on this machine pulls images and runs `scripts/vps-deploy.sh`.
 3. Compose merge: `docker-compose.yml` + `docker-compose.prod.yml` + `docker-compose.proxy.yml`.
 
