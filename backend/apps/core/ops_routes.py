@@ -39,6 +39,17 @@ from .services import get_user_from_access
 
 router = Router()
 
+_EMPTY_STATS = {
+    "orders_today": 0,
+    "completed_today": 0,
+    "in_progress": 0,
+    "revenue_today": "0.00",
+    "revenue_currency": "UZS",
+    "commission": {"default": "0.00", "stars": "0.00", "premium": "0.00", "gifts": "0.00"},
+    "debt": {"accrued": "0.00", "paid": "0.00", "due": "0.00", "currency": "UZS", "pending": None},
+    "clients_hidden": True,
+}
+
 
 class FreezeIn(Schema):
     reason: str = ""
@@ -296,29 +307,48 @@ def bot_photo(request, project: str):
     return photo
 
 
+def _starpay_partner(user: User, project: str) -> str:
+    """Header for StarPay only. The owner is not a partner and must not mint a row."""
+    if project not in ("starpay", "all"):
+        return ""
+    return partner_scope(user)
+
+
 @router.get("/{project}/stats")
 def stats(request, project: str):
     user = require_ops_user(request)
     if project == "all":
         if user.ops_role != User.OpsRole.OWNER:
             raise ClientError("OPS_FORBIDDEN", "Project is not allowed", 403)
-        return combined_stats(partner_scope(user))
+        scope = _starpay_partner(user, project)
+        if not scope:
+            return dict(_EMPTY_STATS)
+        return combined_stats(scope)
     assert_project(user, project)
-    return fetch_project(project, "/stats", partner_id=partner_scope(user))
+    scope = _starpay_partner(user, project)
+    if project == "starpay" and not scope:
+        return dict(_EMPTY_STATS)
+    return fetch_project(project, "/stats", partner_id=scope)
 
 
 @router.get("/{project}/orders")
 def orders(request, project: str, limit: int = 20, offset: int = 0, q: str = "", status: str = "", days: int = 0, client_id: int = 0):
     user = require_ops_user(request)
     assert_project(user, project)
-    return fetch_project(project, f"/orders{_query(limit, offset, q, status, days, client_id)}", partner_id=partner_scope(user))
+    scope = _starpay_partner(user, project)
+    if project == "starpay" and not scope:
+        return {"items": [], "total": 0}
+    return fetch_project(project, f"/orders{_query(limit, offset, q, status, days, client_id)}", partner_id=scope)
 
 
 @router.get("/{project}/orders/{order_id}")
 def order_detail(request, project: str, order_id: str):
     user = require_ops_user(request)
     assert_project(user, project)
-    return fetch_project(project, f"/orders/{order_id}", partner_id=partner_scope(user))
+    scope = _starpay_partner(user, project)
+    if project == "starpay" and not scope:
+        raise ClientError("ORDER_NOT_FOUND", "Order not found", 404)
+    return fetch_project(project, f"/orders/{order_id}", partner_id=scope)
 
 
 @router.post("/{project}/orders/{order_id}/{action}")
@@ -327,9 +357,12 @@ def order_action(request, project: str, order_id: str, action: str, payload: Fre
     assert_project(user, project)
     if action not in ACTIONS:
         raise ClientError("ACTION_NOT_FOUND", "Unknown action", 404)
+    scope = _starpay_partner(user, project)
+    if project == "starpay" and not scope:
+        raise ClientError("ORDER_NOT_FOUND", "Order not found", 404)
     body = {"reason": (payload.reason if payload else "")[:255]} if action == "freeze" else None
     result = fetch_project(
-        project, f"/orders/{order_id}/{action}", method="POST", payload=body, partner_id=partner_scope(user)
+        project, f"/orders/{order_id}/{action}", method="POST", payload=body, partner_id=scope
     )
     record_audit(actor=user, project=project, action=action, order_id=order_id)
     return result

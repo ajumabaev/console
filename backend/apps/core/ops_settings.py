@@ -39,13 +39,17 @@ def _hide_secrets(data: dict) -> dict:
 
 
 def partner_scope(user: User) -> str:
-    """StarPay access is required. The partner id comes from the session, never from the browser."""
+    """StarPay partner id is the Console user id, and only for an account created in StarPay admin."""
     assert_project(user, "starpay")
+    if not user.is_partner:
+        return ""
     return str(user.pk)
 
 
 def _star(user: User, path: str, payload: dict | None = None, *, method: str = "POST", timeout: float = 20.0) -> dict:
     partner_id = partner_scope(user)
+    if not partner_id:
+        raise ClientError("PARTNER_REQUIRED", "This account is not a StarPay partner", 403)
     return fetch_project("starpay", path, method=method, payload=payload, timeout=timeout, partner_id=partner_id)
 
 
