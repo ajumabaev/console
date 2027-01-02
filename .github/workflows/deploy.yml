@@ -116,7 +116,7 @@ jobs:
           WORKSPACE="${GITHUB_WORKSPACE:-}"
           if [ -n "$WORKSPACE" ] && [ "$WORKSPACE" != "$APP_DIR" ]; then
             echo "[deploy] sync compose + deploy scripts from workspace"
-            rsync -a --delete \
+            rsync -a --no-owner --no-group --delete \
               --exclude '.env' \
               --exclude 'deploy/images.env' \
               --exclude '.git' \
@@ -125,11 +125,11 @@ jobs:
               "$WORKSPACE"/docker-compose.proxy.yml \
               "$APP_DIR"/ 2>/dev/null || true
             mkdir -p "$APP_DIR/deploy" "$APP_DIR/scripts" "$APP_DIR/deploy/caddy"
-            rsync -a "$WORKSPACE/deploy/caddy/" "$APP_DIR/deploy/caddy/"
-            rsync -a "$WORKSPACE/scripts/vps-deploy.sh" "$APP_DIR/scripts/vps-deploy.sh"
+            rsync -a --no-owner --no-group "$WORKSPACE/deploy/caddy/" "$APP_DIR/deploy/caddy/"
+            rsync -a --no-owner --no-group "$WORKSPACE/scripts/vps-deploy.sh" "$APP_DIR/scripts/vps-deploy.sh"
             chmod +x "$APP_DIR/scripts/vps-deploy.sh"
             # Prefer full tree sync for reliable deploys
-            rsync -a \
+            rsync -a --no-owner --no-group \
               --exclude '.env' \
               --exclude 'deploy/images.env' \
               --exclude '.git' \
