@@ -23,6 +23,8 @@ class Command(BaseCommand):
             raise CommandError("login and password are required")
         if role not in ROLES:
             raise CommandError("role must be owner, starpay, or bitz")
+        if role == User.OpsRole.STARPAY:
+            raise CommandError("StarPay partners are created in the StarPay admin")
 
         first_name = (options["first_name"] or "").strip()
         last_name = (options["last_name"] or "").strip()

@@ -13,6 +13,7 @@ from apps.core.services import get_user_from_access, issue_tokens
 
 TOKEN = "starpay-ops-test-token"
 PHONE = "+998901110001"
+USERNAME = "ada"
 PASSWORD = "partner-pass"
 
 
@@ -38,24 +39,38 @@ def partner(db):
 @pytest.mark.django_db
 def test_create_change_and_reject_foreign_token():
     client = _client()
-    denied = _post(client, "/api/internal/partners", {"phone": PHONE, "password": PASSWORD}, token="nope")
+    denied = _post(client, "/api/internal/partners", {"username": USERNAME, "password": PASSWORD}, token="nope")
     assert denied.status_code == 403
 
-    created = _post(client, "/api/internal/partners", {"phone": PHONE, "password": PASSWORD, "name": "Ada"})
+    rejected = _post(client, "/api/internal/partners", {"username": "+998901110001", "password": PASSWORD})
+    assert rejected.status_code == 400
+    assert rejected.json()["code"] == "INVALID_USERNAME"
+
+    created = _post(client, "/api/internal/partners", {"username": USERNAME, "password": PASSWORD, "name": "Ada"})
     assert created.status_code == 200
+    assert created.json()["username"] == USERNAME
     user = User.objects.get(pk=created.json()["id"])
     assert user.ops_role == User.OpsRole.STARPAY
+    assert user.username == USERNAME
+    assert user.phone != USERNAME
     assert user.is_partner is True
     assert user.check_password(PASSWORD)
+
+    signed_in = client.post(
+        "/api/auth/login",
+        data={"phone": USERNAME, "password": PASSWORD},
+        content_type="application/json",
+    )
+    assert signed_in.status_code == 200
 
     changed = _post(
         client,
         f"/api/internal/partners/{user.pk}",
-        {"phone": "+998901110002", "password": "new-secret"},
+        {"username": "bea", "password": "new-secret"},
     )
     assert changed.status_code == 200
     user.refresh_from_db()
-    assert user.phone == "+998901110002"
+    assert user.username == "bea"
     assert user.check_password("new-secret")
     assert user.session_version == 1
 

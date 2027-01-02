@@ -27,7 +27,7 @@ import { TablePagination } from "@/components/dashboard/table-pagination";
 import { Button } from "@/components/ui/button";
 import { TableRowsSkeleton } from "@/components/ui/skeleton";
 import { useUserTimezone } from "@/components/dashboard/user-timezone-provider";
-import { readOpsProject, readSavedProject, useOpsAccountFrozen } from "@/components/ops/ops-shell";
+import { readOpsProject, readSavedProject, useOpsAccountFrozen, useOpsClientsHidden } from "@/components/ops/ops-shell";
 import { getReportingTimezone } from "@/lib/reporting-timezone";
 import { showToast } from "@/components/toast/toast-provider";
 import { LocalizedLink, useLocalizedRouter } from "@/components/ui/localized-link";
@@ -1536,13 +1536,19 @@ export function OpsCustomers() {
   const { locale, copy } = useOpsLocale();
   const router = useLocalizedRouter();
   const scope = useProject();
+  const clientsHidden = useOpsClientsHidden();
   const project = scope === "starpay" || scope === "bitz" ? scope : null;
   const filters = useMemo(() => getFilterCopy(locale), [locale]);
   const list = useOpsTableQuery(["active", "frozen", "blocked"]);
   const { page, status, period, setPage, setStatus, setPeriod } = list;
   const [openMenu, setOpenMenu] = useState<"period" | "status" | null>(null);
   const days = periodMaxDays(period) ?? 0;
-  const customersKey = project ? opsCustomersKey(project, page, list.q, status, period) : null;
+  const customersKey =
+    project && clientsHidden === false ? opsCustomersKey(project, page, list.q, status, period) : null;
+
+  useEffect(() => {
+    if (clientsHidden && project) router.replace(`/p/${project}`);
+  }, [clientsHidden, project, router]);
   const refreshMs = useOpsFallbackRefreshMs();
   const query = useCachedQuery(
     customersKey,
@@ -1611,6 +1617,7 @@ export function OpsCustomers() {
 
   if (!project) return <p className="text-sm text-muted">{copy.forbidden}</p>;
   if (query.error && !shownCustomers) return <QueryError error={query.error} onRetry={() => query.reload()} />;
+  if (clientsHidden !== false) return null;
   if (!shownCustomers) return <TableRowsSkeleton columns={5} label={copy.customers.title} />;
 
   const statusButtonLabel =
@@ -1855,15 +1862,20 @@ export function OpsCustomerDetail({ customerId }: { customerId: string }) {
   const { locale, copy } = useOpsLocale();
   const scope = useProject();
   const router = useLocalizedRouter();
+  const clientsHidden = useOpsClientsHidden();
   const project = scope === "starpay" || scope === "bitz" ? scope : null;
   const refreshMs = useOpsFallbackRefreshMs();
+  useEffect(() => {
+    if (clientsHidden && project) router.replace(`/p/${project}`);
+  }, [clientsHidden, project, router]);
+
   const query = useCachedQuery(
-    project ? `ops-customer:v7:${project}:${customerId}` : null,
+    project && clientsHidden === false ? `ops-customer:v7:${project}:${customerId}` : null,
     () => fetchOpsCustomer(project as OpsProject, customerId),
     { bypassStoreGate: true, refreshMs, staleMs: 10_000 },
   );
   const orders = useCachedQuery(
-    project ? `ops-customer-orders:v1:${project}:${customerId}` : null,
+    project && clientsHidden === false ? `ops-customer-orders:v1:${project}:${customerId}` : null,
     () =>
       fetchOpsOrders(project as OpsProject, {
         limit: 100,
@@ -1876,6 +1888,7 @@ export function OpsCustomerDetail({ customerId }: { customerId: string }) {
   const customer = query.data ?? null;
   const rows = (orders.data?.items ?? []).filter((item) => String(item.client_id) === customerId);
 
+  if (clientsHidden !== false) return null;
   if (!project) return <p className="text-sm text-muted">{copy.forbidden}</p>;
   if (query.error && !query.data) return <QueryError error={query.error} onRetry={() => query.reload()} />;
   if (orders.error && !orders.data) return <QueryError error={orders.error} onRetry={() => orders.reload()} />;

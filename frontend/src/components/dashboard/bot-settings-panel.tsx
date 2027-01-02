@@ -1509,12 +1509,12 @@ function BankCardsCard({
   return (
     <section className="flex min-w-0 flex-col rounded-2xl bg-surface p-4 sm:p-5">
       <h2 className="mb-4 text-sm font-semibold text-ink sm:text-base">{copy.cards.title}</h2>
-      {cards.length === 0 ? (
-        <p className="mb-4 text-sm text-muted">{copy.cards.empty}</p>
-      ) : (
-        <ul className="mb-4 space-y-2">
-          {cards.map((card) => (
-            <li key={card.id} className="flex items-center gap-3 rounded-2xl bg-inset px-3 py-3">
+      <ul className="mb-4 space-y-2">
+        {cards.length === 0 ? (
+          <li className="flex min-h-12 items-center rounded-2xl bg-inset px-3 py-3 text-sm text-muted">{copy.cards.empty}</li>
+        ) : (
+          cards.map((card) => (
+            <li key={card.id} className="flex min-h-12 items-center gap-3 rounded-2xl bg-inset px-3 py-3">
               <span className="shrink-0 text-[11px] font-semibold text-ink">{brandName(card.brand)}</span>
               <span className="min-w-0 flex-1 truncate text-sm font-medium tabular-nums text-ink">
                 •••• {card.last4} · {card.holder_first_name} {card.holder_last_name}
@@ -1523,9 +1523,9 @@ function BankCardsCard({
                 {copy.cards.remove}
               </button>
             </li>
-          ))}
-        </ul>
-      )}
+          ))
+        )}
+      </ul>
       <div className="space-y-2">
         <div role="radiogroup" aria-label={fields.networkLabel} className="flex flex-wrap gap-2">
           {(["humo", "uzcard"] as const).map((item) => (

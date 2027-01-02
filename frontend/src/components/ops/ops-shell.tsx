@@ -30,7 +30,7 @@ import { LocalizedLink, useLocalizedRouter } from "@/components/ui/localized-lin
 import { getAccountMenuCopy } from "@/content/dashboard/account-menu";
 import { getOpsCopy } from "@/content/ops";
 import { apiFetch } from "@/lib/api-client";
-import { fetchOpsBots, fetchOpsSettings, OPS_BOTS_KEY, OPS_SETTINGS_KEY } from "@/lib/ops-api";
+import { fetchOpsBots, fetchOpsSettings, fetchOpsStats, OPS_BOTS_KEY, OPS_SETTINGS_KEY } from "@/lib/ops-api";
 import { OpsEventsLiveProvider, useOpsEvents } from "@/lib/hooks/use-ops-events";
 import { refreshOpsListIfStale, warmOpsList, type OpsListSection } from "@/lib/ops-live";
 import { fetchQueryCache, isQueryCacheFresh } from "@/lib/query-cache";
@@ -75,6 +75,20 @@ export function useOpsAccountFrozen(): boolean {
     { bypassStoreGate: true, staleMs: 15_000 },
   );
   return me.data?.account_status === "frozen";
+}
+
+/** null while stats are still loading. True means the clients section must stay hidden. */
+export function useOpsClientsHidden(): boolean | null {
+  const pathname = usePathname() || "/";
+  const scope = readOpsProject(pathname);
+  const project: OpsProject = scope === "bitz" || scope === "starpay" ? scope : "starpay";
+  const stats = useCachedQuery(
+    `ops-stats:v3:${project}`,
+    () => fetchOpsStats(project),
+    { bypassStoreGate: true, staleMs: 15_000 },
+  );
+  if (!stats.data) return null;
+  return stats.data.clients_hidden === true;
 }
 
 export function useOpsChrome() {
@@ -357,6 +371,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
     };
   }, [dragging]);
 
+  const clientsHidden = useOpsClientsHidden();
   const projectForLists: OpsProject = scope === "bitz" || scope === "starpay" ? scope : fallback;
   const homeHref = scope === "starpay" || scope === "bitz" ? `/p/${scope}` : "/all";
   const ordersHref = `/p/${projectForLists}/orders`;
@@ -379,7 +394,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
         return;
       }
       await warmOpsList("orders", "starpay");
-      if (cancelled) return;
+      if (cancelled || clientsHidden !== false) return;
       if (!visible()) {
         document.addEventListener("visibilitychange", onVisible);
         return;
@@ -404,7 +419,7 @@ export function OpsShell({ children }: { children: ReactNode }) {
       if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [canWarmLists]);
+  }, [canWarmLists, clientsHidden]);
 
   const warmOnIntent = (section: OpsListSection) => {
     if (!canWarmLists || document.visibilityState !== "visible") return;
@@ -521,7 +536,9 @@ export function OpsShell({ children }: { children: ReactNode }) {
           <ul className={cn("space-y-1", iconMode && "flex flex-col items-center")}>
             <li>{item(homeHref, copy.nav.home, <LayoutDashboard className="h-4 w-4" strokeWidth={1.75} />, !onOrders && !onCustomers && !onSettings)}</li>
             <li>{item(ordersHref, copy.nav.orders, <ShoppingBag className="h-4 w-4" strokeWidth={1.75} />, onOrders, "orders")}</li>
-            <li>{item(customersHref, copy.nav.customers, <Users className="h-4 w-4" strokeWidth={1.75} />, onCustomers, "customers")}</li>
+            {clientsHidden === false ? (
+              <li>{item(customersHref, copy.nav.customers, <Users className="h-4 w-4" strokeWidth={1.75} />, onCustomers, "customers")}</li>
+            ) : null}
             <li>{item(settingsHref, copy.nav.settings, <Settings className="h-4 w-4" strokeWidth={1.75} />, onSettings)}</li>
           </ul>
         </nav>

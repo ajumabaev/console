@@ -39,9 +39,9 @@ export type PaymentMethodPayload = {
 type PaymentTab = "card" | "provider";
 
 const cardInputClass =
-  "min-h-10 rounded-full border-0 bg-white/10 px-4 py-2 font-medium text-white outline-none placeholder:text-white/45 focus-visible:ring-2 focus-visible:ring-white/35";
+  "h-10 w-full min-w-0 rounded-full border-0 bg-white/10 px-4 font-medium text-white outline-none placeholder:text-white/45 focus-visible:ring-2 focus-visible:ring-white/35";
 
-const nameInputClass = cn(cardInputClass, "w-full text-sm");
+const nameInputClass = cn(cardInputClass, "text-sm");
 
 export function digitsOnly(value: string): string {
   return value.replace(/\D/g, "");
@@ -119,7 +119,6 @@ export function PaymentMethodBody({
 }) {
   const [tab, setTab] = useState<PaymentTab>("card");
   const formattedCard = formatCardGroups(cardNumber);
-  const cardWidthChars = CARD_NUMBER_SAMPLE.length;
   const showCard = hideTabs || tab === "card";
 
   return (
@@ -188,12 +187,9 @@ export function PaymentMethodBody({
                     onClearError("card_number");
                   }}
                   aria-invalid={Boolean(errors.card_number)}
-                  style={{
-                    width: `min(100%, calc(${cardWidthChars}ch + ${cardWidthChars * 0.12}em + 2rem))`,
-                  }}
                   className={cn(
                     cardInputClass,
-                    "max-w-full font-mono text-xl tracking-[0.12em] tabular-nums sm:text-2xl",
+                    "overflow-hidden text-ellipsis whitespace-nowrap font-mono text-base tracking-[0.08em] tabular-nums sm:text-xl sm:tracking-[0.12em]",
                     errors.card_number && "ring-2 ring-danger",
                   )}
                 />

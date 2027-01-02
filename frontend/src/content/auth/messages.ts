@@ -50,6 +50,7 @@ export type AuthCopy = {
   errors: {
     firstNameRequired: string;
     phoneRequired: string;
+    loginRequired: string;
     phoneInvalid: string;
     passwordRequired: string;
     passwordShort: string;
@@ -120,6 +121,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     errors: {
       firstNameRequired: "Enter your first name",
       phoneRequired: "Enter your phone number",
+      loginRequired: "Enter your login",
       phoneInvalid: "Enter a complete number: 9 digits after +998",
       passwordRequired: "Enter your password",
       passwordShort: "Password must be at least 8 characters",
@@ -130,7 +132,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       codeWrong: "Wrong code. Please try again.",
       codeLocked: "Too many attempts. Request a new code.",
       codeExpired: "Code expired. Request a new one.",
-      invalidCredentials: "Wrong phone or password",
+      invalidCredentials: "Wrong login or password",
       phoneTaken: "This phone is already registered",
       smsSendFailed: "Could not send the code. Try again later.",
       rateLimited: "Too many requests. Please wait and try again.",
@@ -188,6 +190,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     errors: {
       firstNameRequired: "Введите имя",
       phoneRequired: "Введите номер телефона",
+      loginRequired: "Введите логин",
       phoneInvalid: "Введите полный номер: 9 цифр после +998",
       passwordRequired: "Введите пароль",
       passwordShort: "Пароль должен быть не короче 8 символов",
@@ -198,7 +201,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       codeWrong: "Неверный код. Попробуйте ещё раз.",
       codeLocked: "Слишком много попыток. Запросите новый код.",
       codeExpired: "Код истёк. Запросите новый.",
-      invalidCredentials: "Неверный телефон или пароль",
+      invalidCredentials: "Неверный логин или пароль",
       phoneTaken: "Этот номер уже зарегистрирован",
       smsSendFailed: "Не удалось отправить код. Попробуйте позже.",
       rateLimited: "Слишком много запросов. Подождите и попробуйте снова.",
@@ -256,6 +259,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
     errors: {
       firstNameRequired: "Ismingizni kiriting",
       phoneRequired: "Telefon raqamingizni kiriting",
+      loginRequired: "Loginni kiriting",
       phoneInvalid: "To'liq raqam kiriting: +998 dan keyin 9 ta raqam",
       passwordRequired: "Parolni kiriting",
       passwordShort: "Parol kamida 8 belgidan iborat bo'lishi kerak",
@@ -266,7 +270,7 @@ export const authCopy: Record<Locale, AuthCopy> = {
       codeWrong: "Kod noto'g'ri. Qayta urinib ko'ring.",
       codeLocked: "Urinishlar ko'p. Yangi kod so'rang.",
       codeExpired: "Kod muddati tugadi. Yangi kod so'rang.",
-      invalidCredentials: "Telefon yoki parol noto'g'ri",
+      invalidCredentials: "Login yoki parol noto'g'ri",
       phoneTaken: "Bu raqam allaqachon ro'yxatdan o'tgan",
       smsSendFailed: "Kod yuborilmadi. Keyinroq urinib ko'ring.",
       rateLimited: "So'rovlar ko'p. Biroz kuting va qayta urinib ko'ring.",

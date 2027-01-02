@@ -210,6 +210,7 @@ function statsFor(project: OpsProject): OpsStats {
     debt: { accrued: "12000.00", paid: "0.00", due: "12000.00", currency: "UZS", pending: null },
     in_progress: rows.filter((row) => row.status !== "completed" && row.status !== "cancelled").length,
     completed_today: rows.filter((row) => row.status === "completed").length,
+    clients_hidden: true,
   };
 }
 

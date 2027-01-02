@@ -19,6 +19,8 @@ export type OpsStats = {
   revenue_currency: string;
   commission: { default: string; stars: string; premium: string; gifts: string };
   debt: { accrued: string; paid: string; due: string; currency: string; pending: OpsDebtInvoice | null };
+  /** True when StarPay refuses to send client profiles to this panel. */
+  clients_hidden?: boolean;
 };
 
 export type OpsOrder = {

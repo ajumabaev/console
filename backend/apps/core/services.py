@@ -289,10 +289,15 @@ def login_user(*, phone: str, password: str) -> tuple[User, Store | None, StoreM
     try:
         phone_key = normalize_uz_phone(raw)
     except ClientError:
-        phone_key = raw
-    user = authenticate(username=phone_key, password=password)
+        phone_key = ""
+    user = authenticate(username=phone_key or raw, password=password) if (phone_key or raw) else None
+    if user is None and raw and not phone_key:
+        # Partners sign in with the username StarPay admin assigned, not a phone.
+        partner = User.objects.filter(username__iexact=raw, ops_role=User.OpsRole.STARPAY).first()
+        if partner is not None and partner.check_password(password):
+            user = partner
     if user is None:
-        existing = User.objects.filter(phone=phone_key).first()
+        existing = User.objects.filter(phone=phone_key or raw).first()
         if existing is not None and not existing.is_active:
             raise ClientError("USER_BLOCKED", "User is blocked", 403)
         raise ClientError("INVALID_CREDENTIALS", "Invalid phone or password", 401)

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import hmac
+import re
+import uuid
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -10,20 +12,22 @@ from ninja import Router, Schema
 
 from .exceptions import ClientError
 from .models import User
-from .phones import normalize_uz_phone
 from .services import invalidate_user_read_cache
 
 router = Router()
 
+# Login is a username. Merchants still sign in with a phone; partners do not.
+_USERNAME = re.compile(r"^[a-z][a-z0-9._-]{2,31}$")
+
 
 class PartnerCreateIn(Schema):
-    phone: str
+    username: str
     password: str
     name: str = ""
 
 
 class PartnerUpdateIn(Schema):
-    phone: str = ""
+    username: str = ""
     password: str = ""
     blocked: bool | None = None
     frozen: bool | None = None
@@ -44,31 +48,40 @@ def _check_password(password: str) -> str:
     return value
 
 
-def _free_phone(phone: str, *, pk: int | None = None) -> str:
-    value = normalize_uz_phone(phone)
-    if not value:
-        raise ClientError("INVALID_PHONE", "Enter a complete Uzbekistan number", 400)
-    if User.objects.filter(phone=value).exclude(pk=pk).exists():
-        raise ClientError("PHONE_TAKEN", "Phone is already in use", 409)
+def _free_username(username: str, *, pk: int | None = None) -> str:
+    value = username.strip().lower()
+    if not _USERNAME.fullmatch(value):
+        raise ClientError("INVALID_USERNAME", "Use 3–32 letters, numbers, a dot, underscore or hyphen", 400)
+    if User.objects.filter(username__iexact=value).exclude(pk=pk).exists():
+        raise ClientError("USERNAME_TAKEN", "Username is already in use", 409)
     return value
 
 
+def _internal_phone() -> str:
+    # The phone column stays unique and required. It is not the partner login.
+    return ("p" + uuid.uuid4().hex)[:16]
+
+
 def _out(user: User) -> dict:
-    return {"id": user.pk, "phone": user.phone, "status": user.account_status}
+    return {"id": user.pk, "username": user.username, "status": user.account_status}
 
 
 @router.post("")
 def create_partner(request, body: PartnerCreateIn):
     _require_starpay(request)
     password = _check_password(body.password)
-    phone = _free_phone(body.phone)
+    username = _free_username(body.username)
     try:
         with transaction.atomic():
             user = User.objects.create_user(
-                phone, password, ops_role=User.OpsRole.STARPAY, first_name=body.name.strip()[:150]
+                _internal_phone(),
+                password,
+                username=username,
+                ops_role=User.OpsRole.STARPAY,
+                first_name=body.name.strip()[:150],
             )
     except IntegrityError as exc:
-        raise ClientError("PHONE_TAKEN", "Phone is already in use", 409) from exc
+        raise ClientError("USERNAME_TAKEN", "Username is already in use", 409) from exc
     return _out(user)
 
 
@@ -86,12 +99,13 @@ def update_partner(request, user_id: int, body: PartnerUpdateIn):
         if body.deleted:
             # The row stays for audit; the login is released and can never sign in.
             user.is_active = False
-            user.phone = f"del{user.pk}"
+            user.phone = f"d{user.pk:015d}"[:16]
+            user.username = f"deleted{user.pk}"
             user.set_unusable_password()
             revoke = True
         else:
-            if body.phone:
-                user.phone = _free_phone(body.phone, pk=user.pk)
+            if body.username:
+                user.username = _free_username(body.username, pk=user.pk)
                 revoke = True
             if body.password:
                 user.set_password(_check_password(body.password))

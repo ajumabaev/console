@@ -69,7 +69,7 @@ export function LoginForm({
     }
 
     if (!phone.trim()) {
-      next.phone = copy.errors.phoneRequired;
+      next.phone = copy.errors.loginRequired;
     }
 
     if (!password.trim()) {

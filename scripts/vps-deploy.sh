@@ -86,7 +86,8 @@ fi
 # Ensure app-caddy can resolve backend/frontend on compose edge network.
 BACKEND_CID="$(dc ps -q backend | head -1)"
 if [[ -n "${BACKEND_CID}" ]]; then
-  APP_NET="$(docker inspect "${BACKEND_CID}" --format '{{range $k,$v := .NetworkSettings.Networks}}{{println $k}}{{end}}' | grep -v '^web-proxy$' | head -1 || true)"
+  # Never admin_net: StarPay's backend is also aliased `backend` there.
+  APP_NET="$(docker inspect "${BACKEND_CID}" --format '{{range $k,$v := .NetworkSettings.Networks}}{{println $k}}{{end}}' | grep -v -E '^(web-proxy|admin_net)$' | head -1 || true)"
   if [[ -n "${APP_NET}" ]]; then
     echo "[vps-deploy] ensure console-caddy on ${APP_NET}"
     docker network connect "${APP_NET}" console-caddy 2>/dev/null || true
