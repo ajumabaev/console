@@ -10,7 +10,12 @@ from ninja import Router, Schema
 from .exceptions import ClientError
 from .jwt_auth import extract_access_token
 from .models import User
-from .ops_events import acquire_browser_slot, iter_ops_browser_stream, release_browser_slot
+from .ops_events import (
+    browser_stream_current,
+    close_browser_stream,
+    iter_ops_browser_stream,
+    open_browser_stream,
+)
 from .ops_proxy import ACTIONS, combined_stats, fetch_project, fetch_project_raw, record_audit, assert_project
 from .ops_settings import (
     add_card,
@@ -228,10 +233,18 @@ def _query(limit: int, offset: int, q: str, status: str = "", days: int = 0, cli
     return "?" + urlencode(params)
 
 
+def _bot_projects(user: User) -> tuple[str, ...]:
+    if user.ops_role in {User.OpsRole.OWNER, User.OpsRole.STARPAY}:
+        return ("starpay",)
+    return ()
+
+
 @router.get("/bots")
 def bots(request):
     user = require_ops_user(request)
-    require_owner(user)
+    projects = _bot_projects(user)
+    if not projects:
+        raise ClientError("OPS_FORBIDDEN", "Project is not allowed", 403)
 
     def one(project: str) -> dict | None:
         try:
@@ -248,8 +261,8 @@ def bots(request):
             "photo": f"/api/ops/{project}/bot/photo" if card.get("has_photo") else "",
         }
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        cards = [card for card in pool.map(one, ("starpay", "bitz")) if card]
+    with ThreadPoolExecutor(max_workers=len(projects)) as pool:
+        cards = [card for card in pool.map(one, projects) if card]
     return {"bots": cards}
 
 
@@ -258,7 +271,8 @@ def events(request):
     user = require_ops_user(request)
     if user.ops_role not in {User.OpsRole.OWNER, User.OpsRole.STARPAY}:
         raise ClientError("OPS_FORBIDDEN", "Project is not allowed", 403)
-    if not acquire_browser_slot():
+    generation = open_browser_stream(user.pk)
+    if generation is None:
         raise ClientError(
             "OPS_EVENTS_BUSY",
             "Ops events are busy",
@@ -272,7 +286,7 @@ def events(request):
 
         def __iter__(self):
             try:
-                yield from iter_ops_browser_stream()
+                yield from iter_ops_browser_stream(lambda: browser_stream_current(user.pk, generation))
             finally:
                 self.close()
 
@@ -280,7 +294,7 @@ def events(request):
             if self._released:
                 return
             self._released = True
-            release_browser_slot()
+            close_browser_stream(user.pk, generation)
 
     stream = _BrowserSseStream()
     try:

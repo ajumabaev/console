@@ -13,7 +13,9 @@
 }
 
 {$CADDY_SITE_ADDRESS::80} {
-	encode zstd gzip
+	# Gzip on the ops stream turns a closed HTTP/2 stream into ERR_CONNECTION_RESET for the tab.
+	@not_sse not path /api/ops/events
+	encode @not_sse zstd gzip
 
 	handle /.caddy-health {
 		respond "ok" 200
@@ -77,6 +79,9 @@
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Forwarded-Proto {http.request.header.X-Forwarded-Proto}
 			health_uri /api/health
+			health_headers {
+				Host console.jumabaev.com
+			}
 			health_interval 20s
 			health_timeout 8s
 			health_fails 3

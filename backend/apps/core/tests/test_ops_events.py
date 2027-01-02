@@ -9,9 +9,10 @@ from apps.core.exceptions import ClientError
 from apps.core.jwt_auth import ACCESS_COOKIE
 from apps.core.models import User
 from apps.core.ops_events import (
+    BROWSER_STREAM_CAP,
     acquire_browser_slot,
     browser_stream_count,
-    release_browser_slot,
+    reset_browser_streams,
 )
 from apps.core.services import issue_tokens
 
@@ -19,8 +20,7 @@ from apps.core.services import issue_tokens
 @pytest.fixture(autouse=True)
 def _drain_ops_browser_slots():
     yield
-    while browser_stream_count() > 0:
-        release_browser_slot()
+    reset_browser_streams()
 
 
 def _ops_user(phone: str, role: str) -> User:
@@ -70,8 +70,8 @@ def test_ops_events_without_ops_role_is_403():
 
 @pytest.mark.django_db
 @override_settings(STARPAY_OPS_TOKEN="super-secret-ops-token")
-@patch("apps.core.ops_routes.release_browser_slot")
-@patch("apps.core.ops_routes.acquire_browser_slot", return_value=True)
+@patch("apps.core.ops_routes.close_browser_stream")
+@patch("apps.core.ops_routes.open_browser_stream", return_value=1)
 @patch(
     "apps.core.ops_routes.iter_ops_browser_stream",
     return_value=iter(["event: connected\ndata: {\"ok\": true}\n\n"]),
@@ -110,25 +110,17 @@ def test_ops_events_bitz_role_is_403():
 @pytest.mark.django_db
 @override_settings(STARPAY_OPS_TOKEN="super-secret-ops-token")
 @patch("apps.core.ops_routes.iter_ops_browser_stream", side_effect=_fake_ops_stream)
-def test_ops_events_third_overlapping_stream_is_busy(_stream):
+def test_ops_events_reconnect_replaces_the_previous_stream(_stream):
     user = _ops_user("+998901110005", User.OpsRole.OWNER)
     client = _auth_client(user)
-    held = []
-    try:
-        for _ in range(2):
-            opened = client.get("/api/ops/events")
-            assert opened.status_code == 200
-            held.append(opened)
-        assert browser_stream_count() == 2
-        busy = client.get("/api/ops/events")
-        assert busy.status_code == 503
-        assert busy.json() == {"detail": "Ops events are busy", "code": "OPS_EVENTS_BUSY"}
-        assert busy["Retry-After"] == "5"
-        _assert_no_ops_token(busy)
-        assert browser_stream_count() == 2
-    finally:
-        for opened in held:
-            opened.close()
+    first = client.get("/api/ops/events")
+    second = client.get("/api/ops/events")
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert browser_stream_count() == 1
+    first.close()
+    second.close()
+    assert browser_stream_count() == 0
 
 
 @pytest.mark.django_db
@@ -137,34 +129,24 @@ def test_ops_events_third_overlapping_stream_is_busy(_stream):
 def test_ops_events_slot_reusable_after_stream_closed(_stream):
     user = _ops_user("+998901110006", User.OpsRole.OWNER)
     client = _auth_client(user)
-    held = []
-    try:
-        for _ in range(2):
-            opened = client.get("/api/ops/events")
-            assert opened.status_code == 200
-            held.append(opened)
-        busy = client.get("/api/ops/events")
-        assert busy.status_code == 503
-        first = held.pop()
-        b"".join(first.streaming_content)
-        assert browser_stream_count() == 1
-        reopened = client.get("/api/ops/events")
-        assert reopened.status_code == 200
-        held.append(reopened)
-        assert browser_stream_count() == 2
-    finally:
-        for opened in held:
-            opened.close()
+    opened = client.get("/api/ops/events")
+    assert opened.status_code == 200
+    assert browser_stream_count() == 1
+    b"".join(opened.streaming_content)
+    assert browser_stream_count() == 0
+    reopened = client.get("/api/ops/events")
+    assert reopened.status_code == 200
+    assert browser_stream_count() == 1
+    reopened.close()
 
 
 def test_ops_events_failed_acquire_does_not_increment_counter():
-    assert acquire_browser_slot() is True
-    assert acquire_browser_slot() is True
-    assert browser_stream_count() == 2
+    for _ in range(BROWSER_STREAM_CAP):
+        assert acquire_browser_slot() is True
+    assert browser_stream_count() == BROWSER_STREAM_CAP
     assert acquire_browser_slot() is False
-    assert browser_stream_count() == 2
-    release_browser_slot()
-    release_browser_slot()
+    assert browser_stream_count() == BROWSER_STREAM_CAP
+    reset_browser_streams()
     assert browser_stream_count() == 0
 
 

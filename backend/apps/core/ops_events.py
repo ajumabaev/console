@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 CONNECT_TIMEOUT_SECONDS = 5.0
 READ_TIMEOUT_SECONDS = 110.0
 RECONNECT_PAUSE_SECONDS = 1.5
-BROWSER_STREAM_CAP = 2
-HEARTBEAT_SECONDS = 15.0
+BROWSER_STREAM_CAP = 8
+HEARTBEAT_SECONDS = 5.0
 MAX_DURATION_SECONDS = 90.0
 CLIENT_RETRY_MS = 30_000
 QUEUE_MAX = 64
@@ -32,6 +32,7 @@ _lock = threading.Lock()
 _subscribers: list[queue.Queue] = []
 _thread: threading.Thread | None = None
 _browser_streams = 0
+_stream_generation: dict[int, int] = {}
 _upstream_ready = False
 UPSTREAM_WAIT_SECONDS = 5.0
 
@@ -43,19 +44,56 @@ def _web_worker_allowed() -> bool:
     return args.isdisjoint(_BLOCKED_COMMANDS)
 
 
-def acquire_browser_slot() -> bool:
+def open_browser_stream(user_id: int) -> int | None:
+    """One live stream per user. A new request replaces the previous one instead of returning busy."""
     global _browser_streams
     with _lock:
+        current = _stream_generation.get(user_id)
+        if current is not None:
+            generation = current + 1
+            _stream_generation[user_id] = generation
+            return generation
         if _browser_streams >= BROWSER_STREAM_CAP:
-            return False
+            return None
         _browser_streams += 1
-        return True
+        _stream_generation[user_id] = 1
+        return 1
+
+
+def browser_stream_current(user_id: int, generation: int) -> bool:
+    with _lock:
+        return _stream_generation.get(user_id) == generation
+
+
+def close_browser_stream(user_id: int, generation: int) -> None:
+    global _browser_streams
+    with _lock:
+        if _stream_generation.get(user_id) != generation:
+            return
+        _stream_generation.pop(user_id, None)
+        _browser_streams = max(0, _browser_streams - 1)
+
+
+def reset_browser_streams() -> None:
+    global _browser_streams
+    with _lock:
+        _stream_generation.clear()
+        _browser_streams = 0
+
+
+def acquire_browser_slot() -> bool:
+    """Test helper: occupy one anonymous seat. Prefer open_browser_stream."""
+    return open_browser_stream(-(browser_stream_count() + 1)) is not None
 
 
 def release_browser_slot() -> None:
-    global _browser_streams
+    """Test helper: drop the newest anonymous seat."""
     with _lock:
-        _browser_streams = max(0, _browser_streams - 1)
+        anonymous = [user_id for user_id in _stream_generation if user_id < 0]
+    if not anonymous:
+        return
+    user_id = max(anonymous)
+    close_browser_stream(user_id, _stream_generation.get(user_id, 0))
 
 
 def browser_stream_count() -> int:
@@ -182,21 +220,31 @@ def _sse_event(event: str, data: dict) -> str:
     return f"event: {event}\ndata: {json.dumps(data, default=str)}\n\n"
 
 
-def iter_ops_browser_stream() -> Iterator[str]:
+def iter_ops_browser_stream(is_current=None) -> Iterator[str]:
     """Yield browser SSE frames for up to MAX_DURATION_SECONDS."""
     frames = subscribe()
     started = time.monotonic()
     last_beat = time.monotonic()
+
+    def replaced() -> bool:
+        return is_current is not None and not is_current()
+
     try:
         yield f"retry: {CLIENT_RETRY_MS}\n\n"
         wait_until = time.monotonic() + UPSTREAM_WAIT_SECONDS
         while not upstream_ready() and time.monotonic() < wait_until:
+            if replaced():
+                return
             time.sleep(0.2)
+        if replaced():
+            return
         if not upstream_ready():
             yield _sse_event("error", {"ok": False})
             return
         yield _sse_event("connected", {"ok": True, "retry_ms": CLIENT_RETRY_MS})
         while True:
+            if replaced():
+                return
             if time.monotonic() - started >= MAX_DURATION_SECONDS:
                 yield _sse_event("reconnect", {"ok": True, "reason": "max_duration"})
                 break
